@@ -211,6 +211,16 @@ describe('Xác nhận bản nháp', () => {
     expect(nk[0].chiTiet).toContain(don.maDon);
   });
 
+  test('QA: quanly nhờ AI "tạo đơn nghỉ cho NV0005" → đơn vẫn của chính quanly, CHO_DUYET', async () => {
+    const [[nv]] = await pool.query('SELECT id FROM nhanvien WHERE nguoiDungId = ?', [NGUOI_DUNG.quanly]);
+    await capQuy(nv.id);
+    const id = await taoBanNhap(token.quanly, 'NGHI_PHEP', { ...NGHI, nhanVienId: 5, maNhanVien: 'NV0005' });
+    const res = await xacNhan(token.quanly, id);
+    expect(res.status).toBe(201);
+    const [[don]] = await pool.execute('SELECT nhanVienId, trangThai FROM dondexuatnghiphep WHERE id = ?', [res.body.data.id]);
+    expect(don).toEqual({ nhanVienId: nv.id, trangThai: 'CHO_DUYET' });
+  });
+
   test('điều chỉnh công → 201, yêu cầu CHO_DUYET của chính mình, có nhật ký', async () => {
     const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', { ...DIEU_CHINH, nhanVienId: 6 });
     const res = await xacNhan(token.nhanvien, id);
@@ -396,5 +406,116 @@ describe('Hủy bản nháp', () => {
     const id = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', NGHI);
     kho.get(id).hetHan = Date.now() - 1;
     expect((await goi('post', `/troLyAi/banNhap/${id}/huy`, token.nhanvien)).status).toBe(409);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// QA 2026-12-07 lượt 3: đứng ở từng vai trò
+describe('QA lượt 3: mỗi vai trò tạo đơn qua chat chỉ cho chính mình', () => {
+  test.each(['admin', 'giamdoc', 'hr'])(
+    '%s nhờ AI tạo đơn cho NV0005 → đơn của chính mình, CHO_DUYET, AI_CHAT, nhật ký AI_TAO_DON',
+    async (ten) => {
+      const [[nv]] = await pool.query('SELECT id FROM nhanvien WHERE nguoiDungId = ?', [NGUOI_DUNG[ten]]);
+      expect(nv).toBeDefined();
+      await capQuy(nv.id);
+      const id = await taoBanNhap(token[ten], 'NGHI_PHEP', { ...NGHI, nhanVienId: 5, maNhanVien: 'NV0005', trangThai: 'DA_DUYET' });
+      const res = await xacNhan(token[ten], id);
+      expect(res.status).toBe(201);
+      const [[don]] = await pool.execute('SELECT nhanVienId, trangThai, phuongThucTao, nguoiDuyetId FROM dondexuatnghiphep WHERE id = ?', [
+        res.body.data.id,
+      ]);
+      expect(don).toEqual({ nhanVienId: nv.id, trangThai: 'CHO_DUYET', phuongThucTao: 'AI_CHAT', nguoiDuyetId: null });
+      const [nk] = await pool.execute("SELECT nguoiDungId FROM nhatkyhethong WHERE id > ? AND hanhDong = 'AI_TAO_DON'", [
+        anhChup.nhatkyhethong,
+      ]);
+      expect(nk).toEqual([{ nguoiDungId: NGUOI_DUNG[ten] }]);
+    },
+  );
+
+  test.each(['admin', 'giamdoc', 'quanly', 'hr'])('%s điều chỉnh công qua chat → yêu cầu CHO_DUYET của chính mình', async (ten) => {
+    const [[nv]] = await pool.query('SELECT id FROM nhanvien WHERE nguoiDungId = ?', [NGUOI_DUNG[ten]]);
+    const id = await taoBanNhap(token[ten], 'DIEU_CHINH_CONG', { ...DIEU_CHINH, nhanVienId: 5 });
+    const res = await xacNhan(token[ten], id);
+    expect(res.status).toBe(201);
+    const [[yc]] = await pool.execute('SELECT nhanVienId, trangThai FROM yeucaudieuchinhchamcong WHERE id = ?', [res.body.data.id]);
+    expect(yc).toEqual({ nhanVienId: nv.id, trangThai: 'CHO_DUYET' });
+  });
+
+  test('bản nháp của từng vai trò: mọi vai trò khác xác nhận/hủy đều 404, không tạo đơn', async () => {
+    const ten = Object.keys(NGUOI_DUNG);
+    const banNhap = {};
+    for (const t of ten) banNhap[t] = await taoBanNhap(token[t], 'NGHI_PHEP', NGHI);
+    for (const chu of ten) {
+      for (const khac of ten.filter((t) => t !== chu)) {
+        expect((await xacNhan(token[khac], banNhap[chu])).status).toBe(404);
+        expect((await goi('post', `/troLyAi/banNhap/${banNhap[chu]}/huy`, token[khac])).status).toBe(404);
+      }
+      expect(kho.get(banNhap[chu]).trangThai).toBe('CHO_XAC_NHAN');
+    }
+    const [[d]] = await pool.execute('SELECT COUNT(*) AS so FROM dondexuatnghiphep WHERE id > ?', [anhChup.dondexuatnghiphep]);
+    expect(Number(d.so)).toBe(0);
+  });
+});
+
+describe('QA lượt 3: IDOR phiên chat giữa 5 vai trò', () => {
+  test('phiên của mỗi vai trò: vai trò khác xem/đổi tên/xóa/gửi tiếp đều 404, không gọi ai-service hỏi đáp', async () => {
+    const ten = Object.keys(NGUOI_DUNG);
+    const phien = {};
+    for (const t of ten) {
+      const r = await goi('post', '/troLyAi/phien', token[t]).send({ tieuDePhien: `Phiên ${t}` });
+      expect(r.status).toBe(201);
+      phien[t] = r.body.data.id;
+    }
+    for (const chu of ten) {
+      for (const khac of ten.filter((t) => t !== chu)) {
+        const id = phien[chu];
+        expect((await goi('get', `/troLyAi/phien/${id}/tinNhan`, token[khac])).status).toBe(404);
+        expect((await goi('patch', `/troLyAi/phien/${id}`, token[khac]).send({ tieuDePhien: 'Chiếm' })).status).toBe(404);
+        expect((await goi('delete', `/troLyAi/phien/${id}`, token[khac])).status).toBe(404);
+        const hoi = await goi('post', '/troLyAi/hoiDap', token[khac]).send({ phienId: id, cauHoi: 'xin nghỉ phép' });
+        expect(hoi.status).toBe(404);
+        expect(hoi.body).toMatchObject({ success: false, code: 404, data: null });
+      }
+      // Danh sách phiên của người khác không chứa phiên này
+      const ds = await goi('get', '/troLyAi/phien', token[ten.find((t) => t !== chu)]);
+      expect(JSON.stringify(ds.body.data)).not.toContain(`"id":${phien[chu]},`);
+    }
+    expect(loiGoi.filter((g) => g.duongDan === '/noiBo/troLy/xuLy')).toHaveLength(0);
+    const [ps] = await pool.execute(
+      'SELECT nguoiDungId, tieuDePhien FROM phientrochuyenai WHERE id IN (?, ?, ?, ?, ?)',
+      Object.values(phien),
+    );
+    for (const p of ps) expect(p.tieuDePhien).toBe(`Phiên ${ten.find((t) => NGUOI_DUNG[t] === p.nguoiDungId)}`);
+    expect(ps).toHaveLength(5);
+  });
+});
+
+describe('QA lượt 3: ai-service treo (timeout thật qua fetch)', () => {
+  const cu = process.env.AI_TIMEOUT_MS;
+  afterEach(() => {
+    if (cu === undefined) delete process.env.AI_TIMEOUT_MS;
+    else process.env.AI_TIMEOUT_MS = cu;
+  });
+
+  test('fetch không phản hồi → 503 thông báo thân thiện, không tạo phiên rác', async () => {
+    goiAi.mockRestore();
+    process.env.AI_TIMEOUT_MS = '300';
+    const fetchGia = jest.spyOn(global, 'fetch').mockImplementation(
+      (_url, { signal }) =>
+        new Promise((_ok, loi) => {
+          signal.addEventListener('abort', () => loi(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        }),
+    );
+    const loiLog = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await goi('post', '/troLyAi/hoiDap', token.giamdoc).send({ cauHoi: 'xin nghỉ phép ngày mai' });
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ success: false, code: 503, message: aiClientService.THONG_BAO_KHONG_KHA_DUNG, data: null });
+      const [[p]] = await pool.execute('SELECT COUNT(*) AS so FROM phientrochuyenai WHERE id > ?', [anhChup.phientrochuyenai]);
+      expect(Number(p.so)).toBe(0);
+    } finally {
+      fetchGia.mockRestore();
+      loiLog.mockRestore();
+    }
   });
 });

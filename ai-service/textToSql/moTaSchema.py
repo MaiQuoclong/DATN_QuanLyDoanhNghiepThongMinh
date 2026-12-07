@@ -7,6 +7,9 @@ Tên bảng/cột giữ đúng database/schema.sql. Quyền DB thật nằm ở 
 # Vai trò hiệu lực do Express tính (không tin dữ liệu trong câu hỏi)
 TOAN_CONG_TY = "TOAN_CONG_TY"  # giamDoc, HR
 PHONG_BAN = "PHONG_BAN"  # quanLy: giới hạn phòng ban mình làm trưởng (kể cả phòng con)
+CA_NHAN = "CA_NHAN"  # nhanVien: chỉ dữ liệu của chính mình
+HE_THONG = "HE_THONG"  # Admin: chỉ thống kê tài khoản, vai trò, nhật ký (không có dữ liệu nhân sự)
+CHE_DO_PHAM_VI = (TOAN_CONG_TY, PHONG_BAN, CA_NHAN, HE_THONG)
 
 # Cột nhanvien không bao giờ lộ qua báo cáo (aiReadonly cũng không được GRANT)
 COT_NHAN_VIEN_CAM = {"nguoiDungId", "soTaiKhoanNganHang", "tenNganHang"}
@@ -298,6 +301,42 @@ BANG: dict[str, tuple[str, dict[str, str]]] = {
 }
 
 BANG_CHI_TOAN_CONG_TY = {"hopdonglaodong", "lichsuhopdong", "bangtonghopluong", "phieuluongnhanvien"}
+# quanLy được xem phần CỦA CHÍNH MÌNH ở các bảng lương/hợp đồng (kiemTraSql ép nhanVienId = người hỏi)
+BANG_BAN_THAN_PHONG_BAN = {"hopdonglaodong", "bangtonghopluong", "phieuluongnhanvien"}
+# nhanVien: mọi bảng trừ đề xuất KT/KL (chưa ban hành, nhạy cảm) và lịch sử hợp đồng
+BANG_CAM_CA_NHAN = {"dexuatkhenthuongkyluat", "lichsuhopdong"}
+# bangtonghopluong khi không phải TOAN_CONG_TY: chỉ thông tin kỳ lương, ẩn tổng quỹ lương và người lập/duyệt
+COT_BANG_LUONG_GIOI_HAN = ["id", "maBangLuong", "thang", "nam", "trangThai"]
+
+# Admin (HE_THONG): bảng hệ thống, chỉ cột được GRANT (không matKhauMaHoa, không nhatkyhethong.chiTiet)
+BANG_HE_THONG_BAO_CAO: dict[str, tuple[str, dict[str, str]]] = {
+    "nguoidung": (
+        "Tài khoản đăng nhập",
+        {
+            "id": "",
+            "tenDangNhap": "",
+            "email": "",
+            "trangThai": "DANG_HOAT_DONG | KHOA",
+            "ngayTao": "",
+            "lanDangNhapCuoi": "lần đăng nhập gần nhất",
+        },
+    ),
+    "vaitro": ("Vai trò", {"id": "", "maVaiTro": "Admin | giamDoc | quanLy | HR | nhanVien", "tenVaiTro": "", "moTa": ""}),
+    "nguoidungvaitro": (
+        "Gán vai trò cho tài khoản (N-N)",
+        {"nguoiDungId": "→ nguoidung.id", "vaiTroId": "→ vaitro.id", "ngayGan": ""},
+    ),
+    "nhatkyhethong": (
+        "Nhật ký hệ thống",
+        {
+            "id": "",
+            "nguoiDungId": "→ nguoidung.id",
+            "hanhDong": "VD DANG_NHAP, DANG_NHAP_THAT_BAI, DANG_NHAP_BI_KHOA, THEM_NHAN_VIEN, DUYET_BANG_LUONG...",
+            "diaChiIP": "",
+            "thoiGianTao": "",
+        },
+    ),
+}
 
 # Bảng có cột nhanVienId (dữ liệu cá nhân) → quanLy lọc theo nhân viên trong phạm vi
 BANG_CO_NHAN_VIEN_ID = {ten for ten, (_, cot) in BANG.items() if "nhanVienId" in cot}
@@ -305,17 +344,32 @@ BANG_CO_NHAN_VIEN_ID = {ten for ten, (_, cot) in BANG.items() if "nhanVienId" in
 
 def bangDuocPhep(cheDoPhamVi: str) -> set[str]:
     tatCa = set(BANG)
-    return tatCa if cheDoPhamVi == TOAN_CONG_TY else tatCa - BANG_CHI_TOAN_CONG_TY
+    if cheDoPhamVi == TOAN_CONG_TY:
+        return tatCa
+    if cheDoPhamVi == PHONG_BAN:
+        return (tatCa - BANG_CHI_TOAN_CONG_TY) | BANG_BAN_THAN_PHONG_BAN
+    if cheDoPhamVi == CA_NHAN:
+        return tatCa - BANG_CAM_CA_NHAN
+    if cheDoPhamVi == HE_THONG:
+        return set(BANG_HE_THONG_BAO_CAO)
+    return set()
 
 
-def cotCuaBang(tenBang: str) -> list[str]:
+def cotCuaBang(tenBang: str, cheDoPhamVi: str = TOAN_CONG_TY) -> list[str]:
+    if tenBang in BANG_HE_THONG_BAO_CAO:
+        return list(BANG_HE_THONG_BAO_CAO[tenBang][1])
+    if tenBang == "bangtonghopluong" and cheDoPhamVi != TOAN_CONG_TY:
+        return list(COT_BANG_LUONG_GIOI_HAN)
     return list(BANG[tenBang][1])
 
 
 def moTaChoLlm(cheDoPhamVi: str) -> str:
     dong = []
     for ten in sorted(bangDuocPhep(cheDoPhamVi)):
-        moTa, cot = BANG[ten]
+        moTa, cotDayDu = BANG_HE_THONG_BAO_CAO[ten] if ten in BANG_HE_THONG_BAO_CAO else BANG[ten]
+        cot = {c: cotDayDu.get(c, "") for c in cotCuaBang(ten, cheDoPhamVi)}
+        if ten in BANG_BAN_THAN_PHONG_BAN and cheDoPhamVi in (PHONG_BAN, CA_NHAN):
+            moTa += " (CHỈ dữ liệu của chính người hỏi; bảng lương chỉ kỳ đã duyệt)"
         phanCot = ", ".join(f"{c} ({m})" if m else c for c, m in cot.items())
         dong.append(f"- {ten}: {moTa}. Cột: {phanCot}")
     return "\n".join(dong)

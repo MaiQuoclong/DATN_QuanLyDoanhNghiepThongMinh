@@ -1,22 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Send } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import BangDuLieu from '../../components/BangDuLieu';
 import NutBam from '../../components/NutBam';
 import BieuDoKetQua from '../../components/baoCaoAi/BieuDoKetQua';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { layGoiYBaoCao } from '../../utils/cauHoiSoLieu';
 
 // Báo cáo AI tốn 1-2 lần gọi LLM + 1 truy vấn: chờ lâu hơn mặc định 10s của goiApi (backend tự cắt ở AI_TIMEOUT_MS)
 const THOI_GIAN_CHO_BAO_CAO = 40000;
 
-const GOI_Y = [
-  'Số nhân viên đang làm việc theo từng phòng ban',
-  'Số đơn nghỉ phép đang chờ duyệt theo phòng ban',
-  'Top 10 nhân viên đi muộn nhiều nhất tháng này',
-  'Điểm KPI trung bình theo kỳ đánh giá',
-];
+const MO_TA_PHAM_VI = {
+  PHONG_BAN: 'phòng ban bạn phụ trách (lương/hợp đồng: của bạn)',
+  CA_NHAN: 'dữ liệu của chính bạn',
+  HE_THONG: 'tài khoản, vai trò, nhật ký hệ thống',
+};
 
-// Tab Báo cáo dữ liệu (Text-to-SQL): giamDoc, HR toàn công ty; quanLy chỉ phòng ban mình phụ trách (backend giới hạn)
+// Tab Báo cáo dữ liệu (Text-to-SQL), mọi vai trò; phạm vi do backend giới hạn: giamDoc/HR toàn công ty,
+// quanLy phòng mình phụ trách, nhanVien dữ liệu của mình, Admin dữ liệu hệ thống
 function TrangBaoCaoAi() {
+  const { nguoiDung } = useXacThuc();
+  const [cheDoPhamVi, setCheDoPhamVi] = useState(null);
+  const goiY = layGoiYBaoCao(nguoiDung?.vaiTro, cheDoPhamVi);
+  useEffect(() => {
+    let conGan = true;
+    goiApi
+      .get('/baoCaoAi/phamVi')
+      .then((kq) => conGan && setCheDoPhamVi(kq.data?.cheDoPhamVi ?? null))
+      .catch(() => {}); // lỗi thì giữ câu gợi ý đoán theo vai trò
+    return () => {
+      conGan = false;
+    };
+  }, []);
   const [cauHoi, setCauHoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [ketQua, setKetQua] = useState(null);
@@ -41,6 +57,18 @@ function TrangBaoCaoAi() {
       setDangGui(false);
     }
   };
+
+  // Chuyển từ Trợ lý AI (gợi ý câu hỏi số liệu): điền sẵn và hỏi luôn, mỗi lần điều hướng chỉ một lần (StrictMode)
+  const { key: khoaViTri, state: trangThaiViTri } = useLocation();
+  const daHoiTheoViTri = useRef(null);
+  useEffect(() => {
+    const cauHoiChuyenToi = trangThaiViTri?.cauHoi;
+    if (!cauHoiChuyenToi || daHoiTheoViTri.current === khoaViTri) return;
+    daHoiTheoViTri.current = khoaViTri;
+    setCauHoi(cauHoiChuyenToi);
+    gui(cauHoiChuyenToi);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy theo lần điều hướng; gui đổi mỗi lần render
+  }, [khoaViTri, trangThaiViTri]);
 
   const cot = (ketQua?.cot ?? []).map((c, i) => ({ khoa: String(i), tieuDe: c.ten, canPhai: c.kieu === 'SO' }));
   const duLieu = (ketQua?.dong ?? []).map((d, i) => ({ _stt: i, ...Object.fromEntries(d.map((gt, j) => [String(j), gt ?? '—'])) }));
@@ -74,7 +102,7 @@ function TrangBaoCaoAi() {
           {dangGui ? 'Đang lập báo cáo...' : 'Lập báo cáo'}
         </NutBam>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: '100%' }}>
-          {GOI_Y.map((g) => (
+          {goiY.map((g) => (
             <NutBam
               key={g}
               type="button"
@@ -105,7 +133,7 @@ function TrangBaoCaoAi() {
             <strong>{cauHoiDaGui}</strong>
             {ketQua.giaiThich && <> · {ketQua.giaiThich}</>} · {ketQua.soDong} dòng
             {ketQua.biCatBot && ' (đã cắt bớt, hãy thu hẹp câu hỏi để xem đủ)'}
-            {ketQua.phamVi === 'PHONG_BAN' && ' · phạm vi: phòng ban bạn phụ trách'}
+            {MO_TA_PHAM_VI[ketQua.phamVi] && ` · phạm vi: ${MO_TA_PHAM_VI[ketQua.phamVi]}`}
           </div>
           <BieuDoKetQua bieuDo={ketQua.bieuDo} cot={ketQua.cot} dong={ketQua.dong} />
           <BangDuLieu cot={cot} duLieu={duLieu} khoaDong="_stt" thongBaoRong="Không có dữ liệu phù hợp" />

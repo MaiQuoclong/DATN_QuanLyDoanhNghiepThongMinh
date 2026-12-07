@@ -1,12 +1,19 @@
-"""Bọc Anthropic SDK: một lần gọi Messages API, quy mọi lỗi về LoiLlm để tầng trên trả lời dự phòng."""
+"""Bọc Anthropic SDK: một lần gọi Messages API, quy mọi lỗi về LoiLlm để tầng trên trả lời dự phòng.
+
+Điểm vào chung của tầng LLM: NHA_CUNG_CAP_LLM=openai_tuong_thich thì chuyển sang openaiTuongThichClient
+(Gemini/Groq/OpenRouter/Ollama), mặc định anthropic."""
 
 import anthropic
 
 from cauHinh import layCauHinh
+from llm import openaiTuongThichClient
+from llm.loiLlm import LoiLlm
+
+__all__ = ["LoiLlm", "daCauHinhLlm", "goiLlm", "goiLlmVoiCongCu"]
 
 
-class LoiLlm(Exception):
-    """LLM không trả được câu trả lời dùng được (mất mạng, hết hạn mức, từ chối, thiếu khóa...)."""
+def _dungOpenaiTuongThich() -> bool:
+    return layCauHinh().nhaCungCapLlm == "openai_tuong_thich"
 
 
 _client: anthropic.Anthropic | None = None
@@ -26,7 +33,10 @@ def _layClient() -> anthropic.Anthropic:
 
 
 def daCauHinhLlm() -> bool:
-    return bool(layCauHinh().anthropicApiKey)
+    cauHinh = layCauHinh()
+    if _dungOpenaiTuongThich():
+        return bool(cauHinh.llmBaseUrl)
+    return bool(cauHinh.anthropicApiKey)
 
 
 def goiLlm(
@@ -36,6 +46,8 @@ def goiLlm(
 
     thoiGianCho (giây): rút ngắn thời gian chờ cho riêng lần gọi này (VD theo hạn chót của Express);
     None = LLM_TIMEOUT_GIAY."""
+    if _dungOpenaiTuongThich():
+        return openaiTuongThichClient.goiLlm(heThong, tinNhan, soTokenToiDa, mucNoLuc, thoiGianCho)
     client = _layClient()
     if thoiGianCho is not None:
         client = client.with_options(timeout=thoiGianCho)
@@ -70,6 +82,8 @@ def goiLlmVoiCongCu(
 ) -> dict | None:
     """Gọi LLM kèm danh sách tool (tool_choice auto). Trả {"ten", "thamSo"} của khối tool_use đầu tiên,
     hoặc None nếu LLM trả lời bằng văn bản (không chọn tool nào). Mọi lỗi quy về LoiLlm như goiLlm."""
+    if _dungOpenaiTuongThich():
+        return openaiTuongThichClient.goiLlmVoiCongCu(heThong, tinNhan, congCu, soTokenToiDa, thoiGianCho)
     client = _layClient()
     if thoiGianCho is not None:
         client = client.with_options(timeout=thoiGianCho)

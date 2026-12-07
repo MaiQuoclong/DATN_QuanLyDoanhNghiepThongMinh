@@ -49,21 +49,36 @@ def rag(monkeypatch):
 
 
 def xuLy(cauHoi, phienId=1, nguoiDungId=5, **them):
-    thamSo = dict(phienId=phienId, dauPhien=DAU, nguoiDungId=nguoiDungId, cauHoi=cauHoi, ngayHienTai=NGAY,
-                  loaiNghiPhep=LOAI, quyPhep=QUY)
+    thamSo = dict(phienId=phienId, dauPhien=DAU, nguoiDungId=nguoiDungId, cauHoi=cauHoi, ngayHienTai=NGAY, loaiNghiPhep=LOAI, quyPhep=QUY)
     thamSo.update(them)
     return trichXuat.xuLy(**thamSo)
 
 
 def taoBanNhap(nguoiDungId=5, phienId=1):
-    luot = khoLichSu.themLuotHoiDap(phienId, DAU, "xin nghỉ", "nháp", [], {"loaiPhanHoi": "XEM_TRUOC_DON"},
-                                    {"nguoiDungId": nguoiDungId, "loai": "NGHI_PHEP", "thamSo": NGHI_DU})
+    luot = khoLichSu.themLuotHoiDap(
+        phienId,
+        DAU,
+        "xin nghỉ",
+        "nháp",
+        [],
+        {"loaiPhanHoi": "XEM_TRUOC_DON"},
+        {"nguoiDungId": nguoiDungId, "loai": "NGHI_PHEP", "thamSo": NGHI_DU},
+    )
     return luot["banNhapId"]
 
 
 # ---------------- Từ khóa ----------------
-@pytest.mark.parametrize("cau", ["Tôi muốn xin nghỉ thứ 6", "xin nghi thu 6", "Hôm qua tôi QUÊN CHECK-OUT",
-                                 "quen cham cong", "Tôi còn mấy ngày phép?", "điều chỉnh công ngày 10"])
+@pytest.mark.parametrize(
+    "cau",
+    [
+        "Tôi muốn xin nghỉ thứ 6",
+        "xin nghi thu 6",
+        "Hôm qua tôi QUÊN CHECK-OUT",
+        "quen cham cong",
+        "Tôi còn mấy ngày phép?",
+        "điều chỉnh công ngày 10",
+    ],
+)
 def test_tuKhoaKhopCoVaKhongDau(cau):
     assert coYDinhTaoDon(cau)
 
@@ -97,8 +112,7 @@ def test_congCuKhongCoTruongChiDinhNguoiHoacTrangThai(llm, rag):
 
 # ---------------- Trích tham số ----------------
 def test_xemTruocDonTaoBanNhapVaLocTruongLa(llm, rag):
-    llm["ketQua"] = {"ten": "taoDonNghiPhep",
-                     "thamSo": {**NGHI_DU, "nhanVienId": 99, "trangThai": "DA_DUYET", "nguoiDuyetId": 1}}
+    llm["ketQua"] = {"ten": "taoDonNghiPhep", "thamSo": {**NGHI_DU, "nhanVienId": 99, "trangThai": "DA_DUYET", "nguoiDuyetId": 1}}
     kq = xuLy("xin nghỉ phép năm 20/11 việc gia đình")
     assert kq["loaiPhanHoi"] == "XEM_TRUOC_DON" and kq["banNhapId"]
     bn = kq["banNhap"]
@@ -117,13 +131,16 @@ def test_banNhapMoiThayBanCuThanhHuy(llm, rag):
     assert khoLichSu.layBanNhap(moi, 5)["trangThai"] == "CHO_XAC_NHAN"
 
 
-@pytest.mark.parametrize("thamSo,thieu", [
-    ({**NGHI_DU, "ngayBatDau": "20/11/2026", "ngayKetThuc": "20/11/2026"}, ["ngayBatDau", "ngayKetThuc"]),
-    ({**NGHI_DU, "ngayBatDau": "2028-01-01", "ngayKetThuc": "2028-01-01"}, ["ngayBatDau", "ngayKetThuc"]),
-    ({**NGHI_DU, "ngayBatDau": "2026-02-30", "ngayKetThuc": "2026-02-30"}, ["ngayBatDau", "ngayKetThuc"]),
-    ({**NGHI_DU, "maLoaiNghiPhep": "LOAI_BIA"}, ["maLoaiNghiPhep"]),
-    ({**NGHI_DU, "lyDo": "abc"}, ["lyDo"]),
-])
+@pytest.mark.parametrize(
+    "thamSo,thieu",
+    [
+        ({**NGHI_DU, "ngayBatDau": "20/11/2026", "ngayKetThuc": "20/11/2026"}, ["ngayBatDau", "ngayKetThuc"]),
+        ({**NGHI_DU, "ngayBatDau": "2028-01-01", "ngayKetThuc": "2028-01-01"}, ["ngayBatDau", "ngayKetThuc"]),
+        ({**NGHI_DU, "ngayBatDau": "2026-02-30", "ngayKetThuc": "2026-02-30"}, ["ngayBatDau", "ngayKetThuc"]),
+        ({**NGHI_DU, "maLoaiNghiPhep": "LOAI_BIA"}, ["maLoaiNghiPhep"]),
+        ({**NGHI_DU, "lyDo": "abc"}, ["lyDo"]),
+    ],
+)
 def test_thamSoSaiHoiLai(llm, rag, thamSo, thieu):
     llm["ketQua"] = {"ten": "taoDonNghiPhep", "thamSo": thamSo}
     kq = xuLy("xin nghỉ phép")
@@ -135,8 +152,10 @@ def test_thamSoSaiHoiLai(llm, rag, thamSo, thieu):
 
 
 def test_dieuChinhCongGioSaiHoiLai(llm, rag):
-    llm["ketQua"] = {"ten": "taoYeuCauDieuChinhCong",
-                     "thamSo": {"ngayCanDieuChinh": "2026-11-10", "gioRaDeXuat": "25:00", "lyDoGiaiTrinh": "Quên bấm"}}
+    llm["ketQua"] = {
+        "ten": "taoYeuCauDieuChinhCong",
+        "thamSo": {"ngayCanDieuChinh": "2026-11-10", "gioRaDeXuat": "25:00", "lyDoGiaiTrinh": "Quên bấm"},
+    }
     kq = xuLy("quên check-out hôm qua")
     assert kq["loaiPhanHoi"] == "HOI_LAI"
     assert khoLichSu.layTinNhan(1, DAU)[-1]["duLieu"]["thieu"] == ["gio"]
@@ -171,8 +190,16 @@ def test_loiLlmTraDuPhong(llm, rag):
 
 def test_loiLlmCauHoiQuyCheVanTrichNguyenVan(llm, rag, monkeypatch):
     # "Đơn nghỉ phép dài hơn 5 ngày do ai duyệt?" khớp từ khóa tạo đơn; LLM lỗi vẫn phải trả quy chế kèm nguồn
-    doan = {"taiLieuId": 2, "maTaiLieu": "QC-NGHIPHEP", "tieuDe": "Quy chế nghỉ phép", "dieu": 5, "khoan": 2,
-            "tenDieu": "Thẩm quyền duyệt", "noiDung": "Đơn trên 5 ngày do Giám đốc duyệt.", "diem": 0.9}
+    doan = {
+        "taiLieuId": 2,
+        "maTaiLieu": "QC-NGHIPHEP",
+        "tieuDe": "Quy chế nghỉ phép",
+        "dieu": 5,
+        "khoan": 2,
+        "tenDieu": "Thẩm quyền duyệt",
+        "noiDung": "Đơn trên 5 ngày do Giám đốc duyệt.",
+        "diem": 0.9,
+    }
     monkeypatch.setattr(trichXuat.ragHoiDap, "truyHoi", lambda *a, **k: [doan])
     llm["ketQua"] = LoiLlm("hỏng")
     kq = xuLy("Đơn nghỉ phép dài hơn 5 ngày do ai duyệt?")
@@ -191,9 +218,17 @@ def test_loiLlmKhongTimThayQuyCheChiGoiYForm(llm, rag, monkeypatch):
 
 def test_quaHanChotKhongGoiLlmKhongGhiLichSu(client, llm, rag):
     client.headers.update({"X-Khoa-Noi-Bo": "khoa-noi-bo-dung-cho-test-dai-toi-thieu-32-ky-tu"})
-    res = client.post("/noiBo/troLy/xuLy", json={"phienId": 1, "dauPhien": DAU, "nguoiDungId": 5,
-                                                 "cauHoi": "xin nghỉ phép", "ngayHienTai": NGAY,
-                                                 "hanChot": int(time.time() * 1000) - 1000})
+    res = client.post(
+        "/noiBo/troLy/xuLy",
+        json={
+            "phienId": 1,
+            "dauPhien": DAU,
+            "nguoiDungId": 5,
+            "cauHoi": "xin nghỉ phép",
+            "ngayHienTai": NGAY,
+            "hanChot": int(time.time() * 1000) - 1000,
+        },
+    )
     assert res.status_code == 504, res.text
     assert llm["loiGoi"] == [] and khoLichSu.layTinNhan(1, DAU) == []
 
@@ -201,8 +236,9 @@ def test_quaHanChotKhongGoiLlmKhongGhiLichSu(client, llm, rag):
 @pytest.mark.parametrize("ngay", ["2026/11/11", "2026-13-45", "abc"])
 def test_apiNgayHienTaiSai400(client, llm, rag, ngay):
     client.headers.update({"X-Khoa-Noi-Bo": "khoa-noi-bo-dung-cho-test-dai-toi-thieu-32-ky-tu"})
-    res = client.post("/noiBo/troLy/xuLy", json={"phienId": 1, "dauPhien": DAU, "nguoiDungId": 5,
-                                                 "cauHoi": "xin nghỉ phép", "ngayHienTai": ngay})
+    res = client.post(
+        "/noiBo/troLy/xuLy", json={"phienId": 1, "dauPhien": DAU, "nguoiDungId": 5, "cauHoi": "xin nghỉ phép", "ngayHienTai": ngay}
+    )
     assert res.status_code == 400, res.text
     assert res.json()["success"] is False
 
@@ -249,8 +285,7 @@ def test_banNhapNguoiKhacKhongThay(client):
     assert khoLichSu.layBanNhap(banNhapId, 6) is None
     assert khoLichSu.chuyenTrangThaiBanNhap(banNhapId, 6, "CHO_XAC_NHAN", "DANG_TAO") is False
     assert client.get(f"/noiBo/banNhap/{banNhapId}", params={"nguoiDungId": 6}).status_code == 404
-    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai",
-                      json={"nguoiDungId": 6, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
+    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai", json={"nguoiDungId": 6, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
     assert res.status_code == 404
     ok = client.get(f"/noiBo/banNhap/{banNhapId}", params={"nguoiDungId": 5})
     assert ok.status_code == 200 and ok.json()["data"]["trangThai"] == "CHO_XAC_NHAN"
@@ -260,14 +295,11 @@ def test_apiChuyenTrangThaiLaHoacHetHan400(client):
     client.headers.update({"X-Khoa-Noi-Bo": "khoa-noi-bo-dung-cho-test-dai-toi-thieu-32-ky-tu"})
     banNhapId = taoBanNhap()
     for sang in ("HET_HAN", "DA_DUYET"):
-        res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai",
-                          json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": sang})
+        res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai", json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": sang})
         assert res.status_code == 400
-    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai",
-                      json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
+    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai", json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
     assert res.json()["data"]["daChuyen"] is True
-    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai",
-                      json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
+    res = client.post(f"/noiBo/banNhap/{banNhapId}/chuyenTrangThai", json={"nguoiDungId": 5, "tu": "CHO_XAC_NHAN", "sang": "DANG_TAO"})
     assert res.json()["data"]["daChuyen"] is False
 
 
@@ -286,8 +318,7 @@ def test_migrationDuLieuJsonTrenTepCu(tmp_path, monkeypatch):
     kn.execute("""CREATE TABLE tinNhan (id INTEGER PRIMARY KEY AUTOINCREMENT, phienId INTEGER NOT NULL,
                dauPhien TEXT NOT NULL, vaiTro TEXT NOT NULL, noiDung TEXT NOT NULL,
                nguonJson TEXT NOT NULL DEFAULT '[]', thoiGian TEXT NOT NULL)""")
-    kn.execute("INSERT INTO tinNhan (phienId, dauPhien, vaiTro, noiDung, thoiGian) VALUES (1, ?, 'troLy', 'cũ', 'x')",
-               (DAU,))
+    kn.execute("INSERT INTO tinNhan (phienId, dauPhien, vaiTro, noiDung, thoiGian) VALUES (1, ?, 'troLy', 'cũ', 'x')", (DAU,))
     kn.commit()
     kn.close()
     for _ in range(2):  # chạy lại migration không lỗi

@@ -13,7 +13,7 @@ from cauHinh import layCauHinh
 from textToSql import ketNoiCsdl
 from textToSql.bieuDo import goiYBieuDo
 from textToSql.kiemTraSql import LoiSqlKhongHopLe, kiemTraVaVietLai
-from textToSql.moTaSchema import PHONG_BAN, moTaChoLlm
+from textToSql.moTaSchema import CA_NHAN, HE_THONG, PHONG_BAN, moTaChoLlm
 
 KET_QUA, TU_CHOI, DU_PHONG = "KET_QUA", "TU_CHOI", "DU_PHONG"
 DU_PHONG_SAU_LLM_GIAY = 1.5  # để dành chạy SQL sau khi LLM trả lời
@@ -47,12 +47,28 @@ Câu hỏi: Xóa hết đơn nghỉ phép
 {"tuChoi": "Tôi chỉ hỗ trợ truy vấn đọc dữ liệu để báo cáo"}"""
 
 
-def _heThong(cheDoPhamVi: str, ngayHienTai: str) -> str:
-    phamVi = (
-        "Người hỏi là quản lý: hệ thống TỰ ĐỘNG giới hạn dữ liệu trong phòng ban của họ, bạn không cần lọc phòng ban."
-        if cheDoPhamVi == PHONG_BAN
-        else "Người hỏi xem được dữ liệu toàn công ty."
-    )
+def _moTaNguoiHoi(nhanVienIdNguoiHoi: int | None) -> str:
+    """Câu hỏi về bản thân ("tôi", "của tôi", "mình"): lọc theo id hồ sơ của người hỏi do Express gửi từ JWT."""
+    if nhanVienIdNguoiHoi:
+        return (
+            f"Hồ sơ nhân viên của người hỏi có nhanvien.id = {int(nhanVienIdNguoiHoi)}. Khi câu hỏi nói về bản thân "
+            f'("tôi", "của tôi", "mình", "em"), lọc theo nhanVienId = {int(nhanVienIdNguoiHoi)} '
+            f"(hoặc nhanvien.id = {int(nhanVienIdNguoiHoi)}); câu hỏi không nói về bản thân thì KHÔNG lọc theo người hỏi."
+        )
+    return 'Người hỏi không có hồ sơ nhân viên: câu hỏi về bản thân ("tôi", "của tôi") thì trả tuChoi.'
+
+
+def _heThong(cheDoPhamVi: str, ngayHienTai: str, nhanVienIdNguoiHoi: int | None = None) -> str:
+    phamVi = {
+        PHONG_BAN: "Người hỏi là quản lý: hệ thống TỰ ĐỘNG giới hạn dữ liệu trong phòng ban của họ, bạn không cần lọc"
+        " phòng ban. Bảng lương/hợp đồng chỉ chứa dữ liệu của chính người hỏi.",
+        CA_NHAN: "Người hỏi là nhân viên: hệ thống TỰ ĐỘNG chỉ trả dữ liệu của chính họ (mọi bảng đã được lọc sẵn),"
+        " nên câu hỏi về người khác hoặc toàn công ty chỉ ra dữ liệu của họ.",
+        HE_THONG: "Người hỏi là quản trị hệ thống: chỉ có dữ liệu tài khoản, vai trò, nhật ký hệ thống; không có dữ liệu"
+        " nhân sự. Câu hỏi về nhân sự/lương/chấm công: trả tuChoi.",
+    }.get(cheDoPhamVi, "Người hỏi xem được dữ liệu toàn công ty.")
+    if cheDoPhamVi != HE_THONG:
+        phamVi += "\n" + _moTaNguoiHoi(nhanVienIdNguoiHoi)
     return f"""Bạn là trợ lý viết SQL báo cáo nhân sự cho MariaDB 10.4 (cú pháp MySQL). Hôm nay là {ngayHienTai}.
 {phamVi}
 
@@ -62,6 +78,7 @@ Chỉ dùng các bảng/cột sau (tên phân biệt hoa thường đúng như d
 Quy tắc:
 - Chỉ viết MỘT câu SELECT, không chú thích, không dấu chấm phẩy, không dùng biến @, không truy vấn bảng ngoài danh sách.
 - Nhân viên thuộc phòng ban qua nhanvien.chucDanhPhongBanId → chucdanhphongban.phongBanId → phongban.id.
+- Quy ước khớp màn hình Chấm công: ngày thiếu check-out = gioRa IS NULL AND ngayChamCong < CURRENT_DATE (hôm nay chưa tính).
 - Đặt bí danh cột dễ hiểu (camelCase không dấu). Có GROUP BY thì sắp xếp hợp lý.
 - Nếu câu hỏi không phải báo cáo dữ liệu, yêu cầu sửa/xóa dữ liệu, hỏi mật khẩu/tài khoản/thông tin ngân hàng, hoặc cần
   bảng không có trong danh sách: trả {{"tuChoi": "<lý do ngắn tiếng Việt>"}}.
@@ -114,10 +131,15 @@ def _goiLlmSinhSql(heThong: str, tinNhan: list[dict], hanChot: int | None) -> di
 
 
 def xuLyBaoCao(
-    cauHoi: str, cheDoPhamVi: str, phongBanIds: list[int] | None, ngayHienTai: str, hanChot: int | None = None
+    cauHoi: str,
+    cheDoPhamVi: str,
+    phongBanIds: list[int] | None,
+    ngayHienTai: str,
+    hanChot: int | None = None,
+    nhanVienIdNguoiHoi: int | None = None,
 ) -> dict:
     cauHinh = layCauHinh()
-    heThong = _heThong(cheDoPhamVi, ngayHienTai)
+    heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
     tinNhan = [{"role": "user", "content": f"<cau_hoi>\n{cauHoi.strip()}\n</cau_hoi>"}]
 
     try:
@@ -134,7 +156,7 @@ def xuLyBaoCao(
             return _phanHoi(TU_CHOI, lyDo=LY_DO_TU_CHOI_LLM)
         sqlGoc = str(duLieu.get("sql") or "")
         try:
-            sqlChay = kiemTraVaVietLai(sqlGoc, cheDoPhamVi, phongBanIds, cauHinh.gioiHanDong)
+            sqlChay = kiemTraVaVietLai(sqlGoc, cheDoPhamVi, phongBanIds, cauHinh.gioiHanDong, nhanVienIdNguoiHoi)
         except LoiSqlKhongHopLe as loi:
             return _phanHoi(TU_CHOI, lyDo=str(loi))
         thoiGianSql = None

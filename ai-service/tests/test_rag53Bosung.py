@@ -46,9 +46,7 @@ def test_docPdfThatCoChu(tmp_path):
 
 def test_lapChiMucPdfQuaApi(clientRag, moiTruongRag):
     (moiTruongRag / "qc.pdf").write_bytes(_taoPdfCoChu("Dieu 1. Thu viec 60 ngay"))
-    res = clientRag.post(
-        "/noiBo/rag/lapChiMuc", json={"taiLieuId": 5, "maTaiLieu": "QC-PDF", "tieuDe": "PDF", "duongDanTep": "qc.pdf"}
-    )
+    res = clientRag.post("/noiBo/rag/lapChiMuc", json={"taiLieuId": 5, "maTaiLieu": "QC-PDF", "tieuDe": "PDF", "duongDanTep": "qc.pdf"})
     assert res.status_code == 200, res.text
     assert res.json()["data"]["soDoan"] >= 1
 

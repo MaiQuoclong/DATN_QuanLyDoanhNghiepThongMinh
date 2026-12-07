@@ -2,6 +2,9 @@
 
 Nhiều lớp (lớp chính vẫn là quyền DB của aiReadonly): một câu SELECT/UNION, cấm DML/DDL/khóa/biến/hàm nguy hiểm,
 bảng/cột theo danh sách trắng của vai trò, thay bảng nhân sự bằng truy vấn con theo phạm vi, ép LIMIT.
+Phạm vi: TOAN_CONG_TY (giamDoc/HR) | PHONG_BAN (quanLy; riêng lương/hợp đồng chỉ của chính mình) |
+CA_NHAN (nhanVien: mọi bảng ép nhanVienId = chính mình, phiếu lương chỉ kỳ đã duyệt) | HE_THONG (Admin: chỉ tài khoản,
+vai trò, nhật ký; cột theo GRANT). Phạm vi được ép bằng truy vấn con thay bảng, không dựa vào việc LLM tự lọc.
 Với quanLy, cột tham chiếu người (nguoiDuyetId, truongBoPhanId...) ngoài phạm vi bị che thành NULL trong truy vấn con,
 nên SELECT *, bí danh, JOIN, WHERE, GROUP BY trên cột đó đều chỉ thấy id trong phạm vi.
 Chỉ chạy chuỗi SQL sinh lại từ cây cú pháp (bỏ chú thích), không bao giờ chạy chuỗi gốc LLM trả về.
@@ -13,10 +16,15 @@ from sqlglot.errors import SqlglotError
 
 from textToSql.moTaSchema import (
     BANG,
+    BANG_BAN_THAN_PHONG_BAN,
     BANG_CO_NHAN_VIEN_ID,
+    BANG_HE_THONG_BAO_CAO,
+    CA_NHAN,
+    CHE_DO_PHAM_VI,
     COT_CAM_TOAN_CUC,
     COT_NHAN_VIEN_CAM,
     COT_THAM_CHIEU_NGUOI,
+    HE_THONG,
     PHONG_BAN,
     TOAN_CONG_TY,
     bangDuocPhep,
@@ -170,6 +178,12 @@ def _kiemTraCauTruc(goc: exp.Expression) -> None:
                 raise LoiSqlKhongHopLe(f"Hàm {ten} không được hỗ trợ")
 
 
+def _tenCsdlDuAn() -> str:
+    from cauHinh import layCauHinh
+
+    return (layCauHinh().csdlTen or "quanlydoanhnghiepthongminh").lower()
+
+
 def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
     """Trả danh sách node bảng thật (không tính CTE) để viết lại phạm vi."""
     duocPhep = bangDuocPhep(cheDoPhamVi)
@@ -187,7 +201,12 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
     for bang in goc.find_all(exp.Table):
         if not bang.name:
             raise LoiSqlKhongHopLe("Nguồn dữ liệu không được hỗ trợ")
-        if bang.args.get("db") or bang.args.get("catalog"):
+        tienTo = bang.args.get("db")
+        # Chấp nhận tiền tố đúng CSDL của dự án (LLM hay sinh `quanlydoanhnghiepthongminh.nhanvien`): bỏ tiền tố
+        # để bảng vẫn bị thay bằng truy vấn con phạm vi. CSDL khác / information_schema / catalog → từ chối.
+        if tienTo is not None and not bang.args.get("catalog") and tienTo.name.lower() == _tenCsdlDuAn():
+            bang.set("db", None)
+        elif tienTo is not None or bang.args.get("catalog"):
             raise LoiSqlKhongHopLe("Không được truy vấn CSDL hệ thống hoặc CSDL khác")
         ten = bang.name.lower()
         if ten in tenCte:
@@ -198,11 +217,33 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
             raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {bang.name}")
         bangThat.append(bang)
 
-    cotCam = {c.lower() for c in COT_CAM_TOAN_CUC | COT_NHAN_VIEN_CAM}
+    # HE_THONG không có bảng nhanvien; nguoiDungId ở đó là khóa liên kết tài khoản (nguoidungvaitro, nhatkyhethong)
+    cotCam = COT_CAM_TOAN_CUC if cheDoPhamVi == HE_THONG else COT_CAM_TOAN_CUC | COT_NHAN_VIEN_CAM
+    cotCam = {c.lower() for c in cotCam}
+    if cheDoPhamVi != TOAN_CONG_TY:
+        # Tổng quỹ lương công ty chỉ giamDoc/HR xem (tên cột chỉ có ở bangtonghopluong): từ chối rõ ràng
+        cotCam.add("tongchiphiluong")
+    if cheDoPhamVi == HE_THONG:
+        # Nội dung nhật ký (chiTiet) không được GRANT cho Admin: từ chối rõ ràng thay vì để CSDL báo lỗi cột
+        cotCam.add("chitiet")
     for cot in goc.find_all(exp.Column):
         if cot.name.lower() in cotCam:
             raise LoiSqlKhongHopLe(f"Không được truy vấn cột {cot.name}")
     return bangThat
+
+
+class _PhamVi:
+    """Phạm vi đã chuẩn hóa: dieuKienNguoi là vế phải SQL cho "id nhân viên này được thấy" (IN (...) / = id)."""
+
+    def __init__(self, cheDo: str, phongBanIds: list[int], nhanVienId: int | None):
+        self.cheDo = cheDo
+        self.phongBanIds = phongBanIds
+        # -1: không khớp nhân viên nào (người hỏi không có hồ sơ) → bảng "của chính mình" rỗng, không lỗi
+        self.nhanVienId = int(nhanVienId) if nhanVienId else -1
+        if cheDo == PHONG_BAN:
+            self.dieuKienNguoi = f"IN ({_truyVanNhanVienTrongPhamVi(phongBanIds)})"
+        else:
+            self.dieuKienNguoi = f"= {self.nhanVienId}"
 
 
 def _truyVanNhanVienTrongPhamVi(phongBanIds: list[int]) -> str:
@@ -213,12 +254,11 @@ def _truyVanNhanVienTrongPhamVi(phongBanIds: list[int]) -> str:
     )
 
 
-def _danhSachCotDaChe(tenBang: str, phongBanIds: list[int]) -> str:
-    """Danh sách cột của bảng, cột tham chiếu người ngoài phạm vi phòng ban -> NULL (giữ tên cột)."""
-    trongPhamVi = _truyVanNhanVienTrongPhamVi(phongBanIds)
+def _danhSachCotDaChe(tenBang: str, phamVi: _PhamVi) -> str:
+    """Danh sách cột của bảng, cột tham chiếu người ngoài phạm vi -> NULL (giữ tên cột)."""
     return ", ".join(
-        f"CASE WHEN {cot} IN ({trongPhamVi}) THEN {cot} ELSE NULL END AS {cot}" if cot in COT_THAM_CHIEU_NGUOI else cot
-        for cot in cotCuaBang(tenBang)
+        f"CASE WHEN {cot} {phamVi.dieuKienNguoi} THEN {cot} ELSE NULL END AS {cot}" if cot in COT_THAM_CHIEU_NGUOI else cot
+        for cot in cotCuaBang(tenBang, phamVi.cheDo)
     )
 
 
@@ -226,38 +266,57 @@ def _coCotThamChieuNguoi(tenBang: str) -> bool:
     return any(cot in COT_THAM_CHIEU_NGUOI for cot in cotCuaBang(tenBang))
 
 
-def _truyVanThayThe(tenBang: str, cheDoPhamVi: str, phongBanIds: list[int]) -> str:
+def _bangCuaBanThan(tenBang: str, phamVi: _PhamVi) -> str:
+    """Bảng lương/hợp đồng: chỉ của chính người hỏi; phiếu lương chỉ thuộc bảng lương đã duyệt."""
+    if tenBang == "bangtonghopluong":
+        return f"SELECT {', '.join(cotCuaBang(tenBang, phamVi.cheDo))} FROM bangtonghopluong WHERE trangThai = 'DA_DUYET'"
+    sql = f"SELECT {_danhSachCotDaChe(tenBang, phamVi)} FROM {tenBang} WHERE nhanVienId = {phamVi.nhanVienId}"
+    if tenBang == "phieuluongnhanvien":
+        sql += " AND bangTongHopLuongId IN (SELECT id FROM bangtonghopluong WHERE trangThai = 'DA_DUYET')"
+    return sql
+
+
+def _truyVanThayThe(tenBang: str, phamVi: _PhamVi) -> str:
     """Truy vấn con thay cho bảng gốc. nhanvien luôn thay (chỉ cột được GRANT, để `*` không lỗi quyền cột)."""
+    cheDo = phamVi.cheDo
+    if cheDo == HE_THONG:
+        if tenBang not in BANG_HE_THONG_BAO_CAO:
+            raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {tenBang}")
+        # Chỉ cột được GRANT (nguoidung không có matKhauMaHoa, nhatkyhethong không có chiTiet)
+        return f"SELECT {', '.join(cotCuaBang(tenBang, cheDo))} FROM {tenBang}"
     if tenBang == "nhanvien":
-        cot = ", ".join(cotCuaBang("nhanvien"))
-        sql = f"SELECT {cot} FROM nhanvien"
-        if cheDoPhamVi == PHONG_BAN:
-            danhSach = ", ".join(str(int(i)) for i in phongBanIds)
+        sql = f"SELECT {', '.join(cotCuaBang('nhanvien'))} FROM nhanvien"
+        if cheDo == PHONG_BAN:
+            danhSach = ", ".join(str(int(i)) for i in phamVi.phongBanIds)
             sql += f" WHERE chucDanhPhongBanId IN (SELECT id FROM chucdanhphongban WHERE phongBanId IN ({danhSach}))"
+        elif cheDo == CA_NHAN:
+            sql += f" WHERE id = {phamVi.nhanVienId}"
         return sql
-    if cheDoPhamVi != PHONG_BAN:
+    if cheDo == TOAN_CONG_TY:
         return ""
+    if tenBang in BANG_BAN_THAN_PHONG_BAN:
+        return _bangCuaBanThan(tenBang, phamVi)
     if tenBang in BANG_CO_NHAN_VIEN_ID:
-        cot = _danhSachCotDaChe(tenBang, phongBanIds) if _coCotThamChieuNguoi(tenBang) else "*"
-        return f"SELECT {cot} FROM {tenBang} WHERE nhanVienId IN ({_truyVanNhanVienTrongPhamVi(phongBanIds)})"
+        cot = _danhSachCotDaChe(tenBang, phamVi) if _coCotThamChieuNguoi(tenBang) else "*"
+        return f"SELECT {cot} FROM {tenBang} WHERE nhanVienId {phamVi.dieuKienNguoi}"
     if tenBang == "chitietdanhgiakpi":
         return (
             "SELECT * FROM chitietdanhgiakpi WHERE phieuDanhGiaKPIId IN "
-            f"(SELECT id FROM phieudanhgiakpi WHERE nhanVienId IN ({_truyVanNhanVienTrongPhamVi(phongBanIds)}))"
+            f"(SELECT id FROM phieudanhgiakpi WHERE nhanVienId {phamVi.dieuKienNguoi})"
         )
     if tenBang in BANG_DANH_MUC:
         if _coCotThamChieuNguoi(tenBang):
-            # phongban: giữ mọi phòng nhưng che truongBoPhanId của trưởng phòng ngoài phạm vi
-            return f"SELECT {_danhSachCotDaChe(tenBang, phongBanIds)} FROM {tenBang}"
+            # phongban: giữ mọi phòng nhưng che truongBoPhanId ngoài phạm vi
+            return f"SELECT {_danhSachCotDaChe(tenBang, phamVi)} FROM {tenBang}"
         return ""  # bảng danh mục: không chứa dữ liệu cá nhân, không lọc
     # Bảng mới thêm vào BANG mà chưa khai báo cách lọc → từ chối (mặc định đóng, không lộ toàn công ty)
     raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {tenBang}")
 
 
-def _vietLaiPhamVi(bangThat: list[exp.Table], cheDoPhamVi: str, phongBanIds: list[int]) -> None:
+def _vietLaiPhamVi(bangThat: list[exp.Table], phamVi: _PhamVi) -> None:
     for bang in bangThat:
         ten = bang.name.lower()
-        sqlThay = _truyVanThayThe(ten, cheDoPhamVi, phongBanIds)
+        sqlThay = _truyVanThayThe(ten, phamVi)
         if not sqlThay:
             continue
         bietDanh = bang.alias or bang.name
@@ -299,17 +358,29 @@ def _epLimit(goc: exp.Expression, gioiHanDong: int) -> exp.Expression:
     return goc
 
 
-def kiemTraVaVietLai(sql: str, cheDoPhamVi: str, phongBanIds: list[int] | None, gioiHanDong: int = 200) -> str:
-    """Trả SQL an toàn để chạy (đã viết lại phạm vi, ép LIMIT). Ném LoiSqlKhongHopLe nếu bị từ chối."""
-    if cheDoPhamVi not in (TOAN_CONG_TY, PHONG_BAN):
+def kiemTraVaVietLai(
+    sql: str,
+    cheDoPhamVi: str,
+    phongBanIds: list[int] | None,
+    gioiHanDong: int = 200,
+    nhanVienId: int | None = None,
+) -> str:
+    """Trả SQL an toàn để chạy (đã viết lại phạm vi, ép LIMIT). Ném LoiSqlKhongHopLe nếu bị từ chối.
+
+    nhanVienId: hồ sơ của người hỏi (Express lấy từ JWT) - bắt buộc với CA_NHAN; với PHONG_BAN dùng cho
+    bảng lương/hợp đồng của chính mình."""
+    if cheDoPhamVi not in CHE_DO_PHAM_VI:
         raise LoiSqlKhongHopLe("Phạm vi truy vấn không hợp lệ")
     phongBanIds = [int(i) for i in (phongBanIds or [])]
     if cheDoPhamVi == PHONG_BAN and not phongBanIds:
         raise LoiSqlKhongHopLe("Bạn chưa phụ trách phòng ban nào")
+    if cheDoPhamVi == CA_NHAN and not nhanVienId:
+        raise LoiSqlKhongHopLe("Tài khoản chưa gắn hồ sơ nhân viên nên không có dữ liệu cá nhân để báo cáo")
+    phamVi = _PhamVi(cheDoPhamVi, phongBanIds, nhanVienId)
 
     goc = _phanTich(sql)
     _kiemTraCauTruc(goc)
     bangThat = _kiemTraBangCot(goc, cheDoPhamVi)
-    _vietLaiPhamVi(bangThat, cheDoPhamVi, phongBanIds)
+    _vietLaiPhamVi(bangThat, phamVi)
     goc = _epLimit(goc, gioiHanDong)
     return goc.sql(dialect="mysql", comments=False)

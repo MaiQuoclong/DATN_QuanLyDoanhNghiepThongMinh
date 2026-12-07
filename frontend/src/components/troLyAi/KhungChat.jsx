@@ -8,7 +8,8 @@ const GOI_Y = [
   'Nghỉ kết hôn được mấy ngày?',
   'Đơn nghỉ phép dài hơn 5 ngày do ai duyệt?',
   'Đi làm muộn bị xử lý thế nào?',
-  'Ngày nào trả lương hằng tháng?',
+  // Quy chế mẫu không có ngày trả lương (AI trả "chưa quy định") → gợi ý demo tạo đơn qua chat
+  'Xin nghỉ phép ngày mai vì việc gia đình',
   'Tôi còn mấy ngày phép?',
   'Xin nghỉ phép năm thứ 6 tuần sau vì việc gia đình',
   'Hôm qua tôi quên check-out lúc 17:30',

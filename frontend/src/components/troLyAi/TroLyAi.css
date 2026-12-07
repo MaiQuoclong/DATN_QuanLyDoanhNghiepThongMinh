@@ -221,6 +221,61 @@
   font-size: 12px;
 }
 
+.goiYBaoCao {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--mauChinhNhat);
+  color: var(--mauChu);
+  font-size: 12px;
+}
+
+.goiYBaoCao .dongGoiY {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.goiYBaoCao a,
+.goiYBaoCao .nutLienKet {
+  font-weight: 600;
+  color: var(--mauChinh);
+}
+
+.goiYBaoCao .nutLienKet {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.goiYBaoCao .loiSoLieu {
+  margin-top: 6px;
+  color: var(--mauLoi);
+}
+
+.bangSoLieuNhanh {
+  margin-top: 6px;
+  overflow-x: auto;
+}
+
+.bangSoLieuNhanh table {
+  border-collapse: collapse;
+  background: var(--mauThe);
+  font-size: 12px;
+}
+
+.bangSoLieuNhanh th,
+.bangSoLieuNhanh td {
+  border: 1px solid var(--mauVien);
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
 .dsTrichDan {
   margin-top: 10px;
   display: flex;
