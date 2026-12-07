@@ -1,6 +1,9 @@
 import { Bot, User } from 'lucide-react';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { laCauHoiSoLieu, VAI_TRO_BAO_CAO } from '../../utils/cauHoiSoLieu';
 import TheTrichDan from './TheTrichDan';
 import TheXemTruocDon from './TheXemTruocDon';
+import TheSoLieuNhanh from './TheSoLieuNhanh';
 import { dinhDangThoiGian } from '../../utils/dinhDang';
 
 const GHI_CHU_CHE_DO = {
@@ -27,12 +30,21 @@ function NoiDungCoTrichDan({ vanBan }) {
 function TinNhan({ tinNhan, onXacNhanBanNhap, onHuyBanNhap }) {
   const laTroLy = tinNhan.vaiTro === 'troLy';
   const nguon = tinNhan.nguonTrichDan ?? [];
+  const { nguoiDung } = useXacThuc();
+  // Câu hỏi số liệu mà quy chế không trả lời được (không trích dẫn, không phải đơn) → gợi ý tab Báo cáo dữ liệu
+  const goiYBaoCao =
+    laTroLy &&
+    !tinNhan.banNhap &&
+    nguon.length === 0 &&
+    laCauHoiSoLieu(tinNhan.cauHoi) &&
+    (nguoiDung?.vaiTro ?? []).some((v) => VAI_TRO_BAO_CAO.includes(v));
   return (
     <div className={`dongTinNhan ${laTroLy ? 'troLy' : 'nguoiDung'}`}>
       <div className="anhDaiDienChat">{laTroLy ? <Bot size={16} /> : <User size={16} />}</div>
       <div className="bongTinNhan">
         <div className="noiDungTinNhan">{laTroLy ? <NoiDungCoTrichDan vanBan={tinNhan.noiDung} /> : tinNhan.noiDung}</div>
         {laTroLy && GHI_CHU_CHE_DO[tinNhan.cheDo] && <div className="ghiChuCheDo">{GHI_CHU_CHE_DO[tinNhan.cheDo]}</div>}
+        {goiYBaoCao && <TheSoLieuNhanh cauHoi={tinNhan.cauHoi} />}
         {laTroLy && tinNhan.banNhap && <TheXemTruocDon banNhap={tinNhan.banNhap} onXacNhan={onXacNhanBanNhap} onHuy={onHuyBanNhap} />}
         {nguon.length > 0 && (
           <div className="dsTrichDan">

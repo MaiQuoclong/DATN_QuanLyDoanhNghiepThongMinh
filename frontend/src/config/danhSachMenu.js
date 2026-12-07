@@ -100,8 +100,9 @@ const danhSachMenu = [
       { duongDan: '', ten: 'Hỏi đáp' },
       // Mọi vai trò xem, tải về quy chế; chỉ HR tải lên, xóa (nút ẩn với vai trò khác, backend vẫn chặn)
       { duongDan: 'taiLieu', ten: 'Tài liệu quy chế' },
-      // Text-to-SQL (5.6): Admin, nhanVien không dùng (backend trả 403)
-      { duongDan: 'baoCao', ten: 'Báo cáo dữ liệu', vaiTro: ['giamDoc', 'HR', 'quanLy'] },
+      // Text-to-SQL (5.6, mở rộng 2026-12-07): mọi vai trò; phạm vi do backend quyết định
+      // (giamDoc/HR toàn công ty, quanLy phòng mình, nhanVien của mình, Admin dữ liệu hệ thống)
+      { duongDan: 'baoCao', ten: 'Báo cáo dữ liệu', vaiTro: TAT_CA },
     ],
   },
 ];
