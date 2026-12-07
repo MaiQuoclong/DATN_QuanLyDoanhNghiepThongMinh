@@ -52,7 +52,8 @@ def test_goiLlm_quaDiemVaoChung_traVanBan(gemini):
     assert daGoi["json"]["messages"][0] == {"role": "system", "content": "hệ thống"}
     # Không phải endpoint Google (có thể là proxy) → không gửi tham số riêng của Gemini
     assert "reasoning_effort" not in daGoi["json"]
-    assert daGoi["timeout"] == 3.5
+    # timeout = thời gian còn lại trong hạn chót (trừ vài µs đã trôi qua), không bằng đúng 3.5
+    assert 3.4 < daGoi["timeout"] <= 3.5
 
 
 def test_geminiQuaGoogle_guiReasoningEffort(gemini, monkeypatch):
