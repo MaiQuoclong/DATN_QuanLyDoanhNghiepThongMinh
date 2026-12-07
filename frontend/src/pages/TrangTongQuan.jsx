@@ -358,7 +358,10 @@ function TrangTongQuan() {
               <span
                 className={`chamDen ${!sucKhoe ? '' : aiHoatDong && sucKhoe.llm === 'DA_CAU_HINH' ? 'xanh' : aiHoatDong ? 'cam' : 'do'}`}
               />
-              Trợ lý AI: <strong>{!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : 'Tạm ngắt'}</strong>
+              Trợ lý AI:{' '}
+              <strong>
+                {!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : sucKhoe.ai === 'SAI_KHOA_NOI_BO' ? 'Sai khóa kết nối' : 'Tạm ngắt'}
+              </strong>
             </span>
           </div>
           {coHoSo && (
