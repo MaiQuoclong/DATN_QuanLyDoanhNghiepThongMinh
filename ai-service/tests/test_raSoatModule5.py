@@ -26,9 +26,7 @@ def llmGia(monkeypatch):
 
 
 def hoi(client, phienId=1, **them):
-    return client.post(
-        "/noiBo/rag/hoiDap", json={"phienId": phienId, "dauPhien": DAU, "cauHoi": "Nghỉ kết hôn mấy ngày?", **them}
-    )
+    return client.post("/noiBo/rag/hoiDap", json={"phienId": phienId, "dauPhien": DAU, "cauHoi": "Nghỉ kết hôn mấy ngày?", **them})
 
 
 # --- TB1 ---

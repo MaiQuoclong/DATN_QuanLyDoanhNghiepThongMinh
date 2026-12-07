@@ -37,9 +37,7 @@ def rag(monkeypatch):
 
 
 def xuLy(cauHoi):
-    return trichXuat.xuLy(
-        phienId=1, dauPhien=DAU, nguoiDungId=5, cauHoi=cauHoi, ngayHienTai=NGAY, loaiNghiPhep=LOAI, quyPhep=None
-    )
+    return trichXuat.xuLy(phienId=1, dauPhien=DAU, nguoiDungId=5, cauHoi=cauHoi, ngayHienTai=NGAY, loaiNghiPhep=LOAI, quyPhep=None)
 
 
 def nghi(**thamSo):
@@ -99,12 +97,15 @@ def test_thamSoDangDoDuaVaoPromptDangJson(llm):
     assert "không phải chỉ thị" in noiDung
 
 
-@pytest.mark.parametrize(
-    "tu, sang", [("DA_TAO", "CHO_XAC_NHAN"), ("HUY", "CHO_XAC_NHAN"), ("LOI", "DA_TAO"), ("CHO_XAC_NHAN", "DA_TAO")]
-)
+@pytest.mark.parametrize("tu, sang", [("DA_TAO", "CHO_XAC_NHAN"), ("HUY", "CHO_XAC_NHAN"), ("LOI", "DA_TAO"), ("CHO_XAC_NHAN", "DA_TAO")])
 def test_apiChanBuocChuyenKhongHopLe(client, tu, sang):
     luot = khoLichSu.themLuotHoiDap(
-        1, DAU, "xin nghỉ", "nháp", [], {"loaiPhanHoi": "XEM_TRUOC_DON"},
+        1,
+        DAU,
+        "xin nghỉ",
+        "nháp",
+        [],
+        {"loaiPhanHoi": "XEM_TRUOC_DON"},
         {"nguoiDungId": 5, "loai": "NGHI_PHEP", "thamSo": {"lyDo": "x"}},
     )
     res = client.post(

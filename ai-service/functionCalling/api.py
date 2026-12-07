@@ -118,9 +118,7 @@ def chuyenTrangThai(banNhapId: str, yeuCau: YeuCauChuyenTrangThai):
         raise HTTPException(status_code=400, detail="Bước chuyển trạng thái bản nháp không hợp lệ")
     _layBanNhapHoac404(banNhapId, yeuCau.nguoiDungId)
     try:
-        daChuyen = khoLichSu.chuyenTrangThaiBanNhap(
-            banNhapId, yeuCau.nguoiDungId, yeuCau.tu, yeuCau.sang, yeuCau.ketQua
-        )
+        daChuyen = khoLichSu.chuyenTrangThaiBanNhap(banNhapId, yeuCau.nguoiDungId, yeuCau.tu, yeuCau.sang, yeuCau.ketQua)
         banNhap = khoLichSu.layBanNhap(banNhapId, yeuCau.nguoiDungId)
     except khoLichSu.LoiLichSu as loi:
         raise HTTPException(status_code=503, detail=str(loi)) from loi
