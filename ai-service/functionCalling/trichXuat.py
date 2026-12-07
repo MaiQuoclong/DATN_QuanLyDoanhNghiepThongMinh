@@ -10,11 +10,12 @@ ai-service chỉ PHÂN LOẠI ý định + TRÍCH tham số; KHÔNG ghi MySQL. K
 """
 
 import json
+import logging
 import re
 from datetime import date, timedelta
 
 from functionCalling import congCu
-from functionCalling.tuKhoa import TRA_LOI_KHONG_DUOC_PHEP, coYDinhTaoDon, laYeuCauKhongDuocPhep
+from functionCalling.tuKhoa import TRA_LOI_KHONG_DUOC_PHEP, coYDinhTaoDon, laYeuCauKhongDuocPhep, laYeuCauNghiChuaRo
 from lichSu import khoLichSu
 from llm.claudeClient import LoiLlm, goiLlmVoiCongCu
 from rag import hoiDap as ragHoiDap
@@ -264,7 +265,8 @@ def xuLy(
         if thoiGianCho == 0:
             raise LoiLlm("Không còn đủ thời gian chờ LLM")
         ketQuaLlm = goiLlmVoiCongCu(_heThong(ngayHienTai, loaiNghiPhep), tinNhan, congCu.taoDanhSachCongCu(list(cacLoai)), 512, thoiGianCho)
-    except LoiLlm:
+    except LoiLlm as loi:
+        logging.getLogger(__name__).warning("Gọi LLM tạo đơn thất bại, dùng dự phòng: %s", loi)
         ragHoiDap._kiemTraHanChot(hanChot)
         traLoi, nguon = TRA_LOI_DU_PHONG, []
         if dangDo is None:
@@ -284,6 +286,16 @@ def xuLy(
         thieu = dangDo["thieu"] or list(NHAN_TRUONG)[:1]
         traLoi = "Mình chưa rõ ý bạn. Bạn vui lòng cho biết: " + ", ".join(NHAN_TRUONG.get(t, t) for t in thieu) + "."
         duLieu = {"loaiPhanHoi": "HOI_LAI", "loai": dangDo["loai"], "thamSo": dangDo["thamSo"], "thieu": thieu}
+        luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], duLieu)
+        return _ketQua(phienId, traLoi, "LLM", "HOI_LAI", luot)
+    if ketQuaLlm is None and dangDo is None and laYeuCauNghiChuaRo(cauHoi):
+        # "Tôi muốn xin nghỉ" mà LLM không gọi tool: vẫn là yêu cầu tạo đơn -> hỏi lại loại nghỉ + ngày (không đi RAG)
+        ragHoiDap._kiemTraHanChot(hanChot)
+        thieu = _kiemTraNghiPhep({}, homNay, set(cacLoai))
+        traLoi = "Để soạn đơn, bạn vui lòng cho mình biết thêm: " + ", ".join(NHAN_TRUONG[t] for t in thieu) + "."
+        if "maLoaiNghiPhep" in thieu and cacLoai:
+            traLoi += " Các loại nghỉ: " + ", ".join(cacLoai.values()) + "."
+        duLieu = {"loaiPhanHoi": "HOI_LAI", "loai": "NGHI_PHEP", "thamSo": {}, "thieu": thieu}
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], duLieu)
         return _ketQua(phienId, traLoi, "LLM", "HOI_LAI", luot)
     if ketQuaLlm is None:
