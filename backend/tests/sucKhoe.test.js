@@ -1,6 +1,7 @@
 const request = require('supertest');
 const app = require('../src/app');
 const { pool } = require('../src/config/ketNoiCsdl');
+const aiClientService = require('../src/services/aiClientService');
 
 afterAll(() => pool.end());
 
@@ -12,6 +13,42 @@ describe('GET /api/v1/sucKhoe', () => {
     expect(res.body.data.mayChu).toBe('HOAT_DONG');
     expect(['KET_NOI', 'MAT_KET_NOI']).toContain(res.body.data.csdl);
     expect(['HOAT_DONG', 'MAT_KET_NOI']).toContain(res.body.data.ai);
+  });
+
+  test('token rác/hết hạn không làm hỏng /sucKhoe (vẫn 200)', async () => {
+    const res = await request(app).get('/api/v1/sucKhoe').set('Authorization', 'Bearer abc.def.ghi');
+    expect(res.status).toBe(200);
+    expect(res.body.data.mayChu).toBe('HOAT_DONG');
+  });
+
+  test('chưa đăng nhập: SAI_KHOA_NOI_BO bị ẩn thành MAT_KET_NOI', async () => {
+    const spy = jest.spyOn(aiClientService, 'kiemTraSucKhoeAi').mockResolvedValue({ ai: 'SAI_KHOA_NOI_BO', llm: 'DA_CAU_HINH' });
+    try {
+      const res = await request(app).get('/api/v1/sucKhoe');
+      expect(res.body.data.ai).toBe('MAT_KET_NOI');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('đã đăng nhập: thấy đúng SAI_KHOA_NOI_BO để báo cấu hình', async () => {
+    // Đăng nhập có thể ghi nhatkyhethong -> dọn các dòng phát sinh sau mốc
+    const [[{ moc }]] = await pool.query('SELECT COALESCE(MAX(id), 0) AS moc FROM nhatkyhethong');
+    const spy = jest.spyOn(aiClientService, 'kiemTraSucKhoeAi').mockResolvedValue({ ai: 'SAI_KHOA_NOI_BO', llm: 'DA_CAU_HINH' });
+    try {
+      const dn = await request(app)
+        .post('/api/v1/xacThuc/dangNhap')
+        .set('X-Tra-Token', '1')
+        .send({ tenDangNhap: 'admin', matKhau: 'MatKhau@123' });
+      expect(dn.status).toBe(200);
+      const res = await request(app).get('/api/v1/sucKhoe').set('Authorization', `Bearer ${dn.body.data.token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.ai).toBe('SAI_KHOA_NOI_BO');
+    } finally {
+      spy.mockRestore();
+      await pool.query('DELETE FROM nhatkyhethong WHERE id > ?', [moc]);
+      await pool.query('ALTER TABLE nhatkyhethong AUTO_INCREMENT = 1');
+    }
   });
 });
 

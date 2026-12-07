@@ -1,5 +1,5 @@
 const http = require('http');
-const { goiAiService, kiemTraSucKhoeAi, THONG_BAO_KHONG_KHA_DUNG } = require('../src/services/aiClientService');
+const { goiAiService, kiemTraSucKhoeAi, xoaBoNhoDemSucKhoe, THONG_BAO_KHONG_KHA_DUNG } = require('../src/services/aiClientService');
 
 // Máy chủ giả lập ai-service trên cổng ngẫu nhiên; mỗi test gán hàm xử lý riêng
 let mayChu;
@@ -14,6 +14,7 @@ beforeAll(async () => {
 afterAll(() => new Promise((xong) => mayChu.close(xong)));
 
 beforeEach(() => {
+  xoaBoNhoDemSucKhoe();
   bienMoiTruongCu = { ...process.env };
   process.env.AI_SERVICE_URL = `http://127.0.0.1:${mayChu.address().port}`;
   process.env.AI_SERVICE_KEY = 'khoa-test-dai-toi-thieu-32-ky-tu-0123456789';
@@ -91,6 +92,78 @@ describe('aiClientService.kiemTraSucKhoeAi', () => {
   test('ai-service hoạt động -> HOAT_DONG kèm trạng thái LLM', async () => {
     xuLy = (req, res) => traJson(res, 200, { success: true, code: 200, data: { mayChu: 'HOAT_DONG', llm: 'DA_CAU_HINH' } });
     await expect(kiemTraSucKhoeAi()).resolves.toEqual({ ai: 'HOAT_DONG', llm: 'DA_CAU_HINH' });
+  });
+
+  test('ai-service chạy nhưng khóa nội bộ lệch (/noiBo/kiemTra 401) -> SAI_KHOA_NOI_BO, không báo HOAT_DONG', async () => {
+    xuLy = (req, res) => {
+      if (req.url === '/sucKhoe') return traJson(res, 200, { success: true, code: 200, data: { mayChu: 'HOAT_DONG', llm: 'DA_CAU_HINH' } });
+      return traJson(res, 401, { success: false, code: 401, message: 'Khóa nội bộ không hợp lệ', data: null });
+    };
+    await expect(kiemTraSucKhoeAi()).resolves.toEqual({ ai: 'SAI_KHOA_NOI_BO', llm: 'DA_CAU_HINH' });
+  });
+
+  test('kiểm tra khóa gửi đúng header X-Khoa-Noi-Bo', async () => {
+    const daNhan = [];
+    xuLy = (req, res) => {
+      daNhan.push([req.url, req.headers['x-khoa-noi-bo']]);
+      traJson(res, 200, { success: true, code: 200, data: { mayChu: 'HOAT_DONG', llm: 'CHUA_CAU_HINH', hopLe: true } });
+    };
+    await expect(kiemTraSucKhoeAi()).resolves.toEqual({ ai: 'HOAT_DONG', llm: 'CHUA_CAU_HINH' });
+    expect(daNhan).toEqual([
+      ['/sucKhoe', process.env.AI_SERVICE_KEY],
+      ['/noiBo/kiemTra', process.env.AI_SERVICE_KEY],
+    ]);
+  });
+
+  test('/noiBo/kiemTra lỗi khác 401/403 (404, 500) -> MAT_KET_NOI, không báo sai khóa', async () => {
+    for (const ma of [404, 500]) {
+      xoaBoNhoDemSucKhoe();
+      xuLy = (req, res) => {
+        if (req.url === '/sucKhoe') return traJson(res, 200, { success: true, code: 200, data: { llm: 'DA_CAU_HINH' } });
+        return traJson(res, ma, { success: false, code: ma, message: 'Lỗi', data: null });
+      };
+      await expect(kiemTraSucKhoeAi()).resolves.toEqual({ ai: 'MAT_KET_NOI', llm: 'DA_CAU_HINH' });
+    }
+  });
+
+  test('kết quả được giữ 30 giây: lần gọi thứ hai không gọi ai-service', async () => {
+    let soLan = 0;
+    xuLy = (req, res) => {
+      soLan += 1;
+      traJson(res, 200, { success: true, code: 200, data: { llm: 'DA_CAU_HINH', hopLe: true } });
+    };
+    await kiemTraSucKhoeAi();
+    await kiemTraSucKhoeAi();
+    expect(soLan).toBe(2);
+  });
+
+  test('quá 30 giây thì gọi lại ai-service, chưa quá thì vẫn dùng kết quả cũ', async () => {
+    let soLan = 0;
+    xuLy = (req, res) => {
+      soLan += 1;
+      traJson(res, 200, { success: true, code: 200, data: { llm: 'DA_CAU_HINH', hopLe: true } });
+    };
+    const goc = Date.now();
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(goc);
+    try {
+      await kiemTraSucKhoeAi();
+      spy.mockReturnValue(goc + 29999);
+      await kiemTraSucKhoeAi();
+      expect(soLan).toBe(2);
+      spy.mockReturnValue(goc + 30001);
+      await kiemTraSucKhoeAi();
+      expect(soLan).toBe(4);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('/noiBo/kiemTra trả 403 -> SAI_KHOA_NOI_BO', async () => {
+    xuLy = (req, res) => {
+      if (req.url === '/sucKhoe') return traJson(res, 200, { success: true, code: 200, data: { llm: 'DA_CAU_HINH' } });
+      return traJson(res, 403, { success: false, code: 403, message: 'Cấm', data: null });
+    };
+    await expect(kiemTraSucKhoeAi()).resolves.toEqual({ ai: 'SAI_KHOA_NOI_BO', llm: 'DA_CAU_HINH' });
   });
 
   test('ai-service tắt -> MAT_KET_NOI, không ném lỗi', async () => {
