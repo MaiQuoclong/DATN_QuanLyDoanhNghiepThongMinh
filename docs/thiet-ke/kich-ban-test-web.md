@@ -13,7 +13,7 @@
 | MariaDB 10.4 (XAMPP) | Đang chạy. **Cổng 3307** theo `.env.example` (XAMPP mặc định 3306 — cổng nào thì sửa `CSDL_CONG` ở cả 2 file .env cho khớp) |
 | Node.js | Có `node`, `npm` |
 | Python | 3.x, venv trong `ai-service/.venv` |
-| Mạng | Lần đầu tải model embedding `intfloat/multilingual-e5-base` (~1.1GB). Gọi LLM cần `ANTHROPIC_API_KEY` |
+| Mạng | Lần đầu tải model embedding `intfloat/multilingual-e5-base` (~1.1GB). Gọi LLM cần khóa: Gemini miễn phí (`NHA_CUNG_CAP_LLM=openai_tuong_thich`, `LLM_BASE_URL`, `LLM_API_KEY`, `MO_HINH_LLM=gemini-3.5-flash-lite`) hoặc `ANTHROPIC_API_KEY` |
 
 ### 0.2 Tạo file .env (chạy ở thư mục gốc `e:\DATN\SourceCode`)
 ```powershell
