@@ -1,5 +1,6 @@
 """Cấu hình ai-service đọc từ biến môi trường (.env). Đọc lại mỗi lần gọi để test đổi được qua monkeypatch."""
 
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,11 +19,37 @@ def _duongDan(tenBien: str, macDinh: Path) -> Path:
     return (duongDan if duongDan.is_absolute() else THU_MUC_GOC / duongDan).resolve()
 
 
+# Bí danh dễ gõ nhầm khi cấu hình -> giá trị chuẩn; giá trị lạ: cảnh báo rồi dùng anthropic
+_NHA_CUNG_CAP_LLM = {
+    "anthropic": "anthropic",
+    "claude": "anthropic",
+    "openai_tuong_thich": "openai_tuong_thich",
+    "openai": "openai_tuong_thich",
+    "gemini": "openai_tuong_thich",
+    "groq": "openai_tuong_thich",
+    "openrouter": "openai_tuong_thich",
+    "ollama": "openai_tuong_thich",
+}
+
+
+def _nhaCungCapLlm() -> str:
+    giaTri = os.getenv("NHA_CUNG_CAP_LLM", "").strip().lower() or "anthropic"
+    if giaTri not in _NHA_CUNG_CAP_LLM:
+        logging.getLogger(__name__).warning(
+            "NHA_CUNG_CAP_LLM=%r không hợp lệ (anthropic | openai_tuong_thich), dùng anthropic", giaTri
+        )
+        return "anthropic"
+    return _NHA_CUNG_CAP_LLM[giaTri]
+
+
 @dataclass(frozen=True)
 class CauHinh:
     cong: int
     khoaNoiBo: str
+    nhaCungCapLlm: str
     anthropicApiKey: str
+    llmBaseUrl: str
+    llmApiKey: str
     moHinhLlm: str
     thoiGianChoLlm: float
     thuMucTaiLieu: Path
@@ -43,7 +70,11 @@ def layCauHinh() -> CauHinh:
     return CauHinh(
         cong=int(os.getenv("CONG", "8000")),
         khoaNoiBo=os.getenv("AI_SERVICE_KEY", ""),
+        # anthropic (mặc định) | openai_tuong_thich (Gemini AI Studio, Groq, OpenRouter, Ollama...)
+        nhaCungCapLlm=_nhaCungCapLlm(),
         anthropicApiKey=os.getenv("ANTHROPIC_API_KEY", ""),
+        llmBaseUrl=os.getenv("LLM_BASE_URL", "").strip(),
+        llmApiKey=os.getenv("LLM_API_KEY", "").strip(),
         moHinhLlm=os.getenv("MO_HINH_LLM", "claude-haiku-5-5"),
         thoiGianChoLlm=float(os.getenv("LLM_TIMEOUT_GIAY", "25")),
         # Cùng thư mục với THU_MUC_TAI_LIEU của backend (đọc tệp theo đường dẫn tương đối lưu trong CSDL)
@@ -52,13 +83,13 @@ def layCauHinh() -> CauHinh:
         duongDanLichSu=_duongDan("DUONG_DAN_LICH_SU", Path("duLieu") / "lichSu.db"),
         # "gia" = embedding băm từ khóa (test/CI, không cần tải model)
         moHinhNhung=os.getenv("MO_HINH_NHUNG", "intfloat/multilingual-e5-base").strip(),
-        nguongDiemRag=float(os.getenv("NGUONG_DIEM_RAG", "0.78")),
+        nguongDiemRag=float(os.getenv("NGUONG_DIEM_RAG", "0.82")),
         # Text-to-SQL: tài khoản CHỈ ĐỌC aiReadonly (backend khoiTaoCsdl tạo từ AI_CSDL_MAT_KHAU)
         csdlHost=os.getenv("CSDL_HOST", "127.0.0.1"),
         csdlCong=int(os.getenv("CSDL_CONG", "3306")),
         csdlNguoiDung=os.getenv("CSDL_NGUOI_DUNG", "aiReadonly"),
         csdlMatKhau=os.getenv("CSDL_MAT_KHAU", ""),
-        csdlTen=os.getenv("CSDL_TEN", "quanlydoanhnghiepthongminh"),
+        csdlTen=os.getenv("CSDL_TEN", "").strip() or "quanlydoanhnghiepthongminh",
         thoiGianTruyVanGiay=float(os.getenv("THOI_GIAN_TRUY_VAN_GIAY", "5")),
         gioiHanDong=min(max(int(os.getenv("GIOI_HAN_DONG", "200")), 1), 200),
     )
