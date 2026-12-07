@@ -3,8 +3,9 @@
 -- Tạo user + mật khẩu do backend/scripts/khoiTaoCsdl.js thực hiện (mật khẩu lấy từ
 -- AI_CSDL_MAT_KHAU, truyền tham số, không ghi cứng trong file này).
 -- Lớp bảo vệ chính: dù AI sinh ra DROP/DELETE/UPDATE thì MariaDB cũng từ chối.
--- KHÔNG cấp: nguoidung (matKhauMaHoa), nguoidungvaitro, vaitro, nhatkyhethong,
---            phientrochuyenai, tailieuquyche.
+-- KHÔNG cấp: nguoidung.matKhauMaHoa, nhatkyhethong.chiTiet, phientrochuyenai, tailieuquyche.
+-- Bảng hệ thống (nguoidung, vaitro, nguoidungvaitro, nhatkyhethong) chỉ cấp cột thống kê cho báo cáo của Admin
+-- (phạm vi HE_THONG); ai-service chặn các bảng này với mọi vai trò khác.
 -- Bảng lương/hợp đồng được cấp ở mức DB; ai-service chặn với vai trò quanLy.
 -- =====================================================================
 GRANT SELECT ON quanlydoanhnghiepthongminh.banghichamcong            TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
@@ -30,5 +31,13 @@ GRANT SELECT ON quanlydoanhnghiepthongminh.yeucaudieuchinhchamcong   TO 'aiReado
 GRANT SELECT (id, maNhanVien, hoVaTen, gioiTinh, ngaySinh, soDienThoai, diaChi,
               chucDanhPhongBanId, ngayVaoLam, trangThaiLamViec, ngayTao, ngayCapNhat)
   ON quanlydoanhnghiepthongminh.nhanvien TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
+
+-- Admin (HE_THONG): thống kê tài khoản/nhật ký, không có mật khẩu băm và nội dung chi tiết nhật ký
+GRANT SELECT (id, tenDangNhap, email, trangThai, ngayTao, lanDangNhapCuoi)
+  ON quanlydoanhnghiepthongminh.nguoidung TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
+GRANT SELECT ON quanlydoanhnghiepthongminh.vaitro          TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
+GRANT SELECT ON quanlydoanhnghiepthongminh.nguoidungvaitro TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
+GRANT SELECT (id, nguoiDungId, hanhDong, diaChiIP, thoiGianTao)
+  ON quanlydoanhnghiepthongminh.nhatkyhethong TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 
 FLUSH PRIVILEGES;
