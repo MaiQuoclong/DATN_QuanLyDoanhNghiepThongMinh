@@ -234,6 +234,84 @@ def test_traLoiChuaQuyDinh_khongGanNguon():
     assert nguon == [] and "chưa quy định" in vanBan
 
 
+@pytest.mark.parametrize(
+    "traLoi",
+    [
+        "Dựa trên các đoạn trích quy chế hiện có, chưa có thông tin quy định cụ thể về ngày trả lương hằng tháng.",
+        "Quy chế chưa đề cập đến nội dung này.",
+        "Dựa trên các đoạn trích quy chế hiện có, nội dung về ngày trả lương hàng tháng chưa được quy định.",
+        "Quy chế hiện có không quy định về việc này, bạn liên hệ phòng Nhân sự.",
+        "Tôi không tìm thấy nội dung này trong quy chế.",
+        "Các đoạn trích không có thông tin về ngày trả lương.",
+    ],
+)
+def test_traLoiChuaQuyDinh_cacCachNoi_khongGanNguon(traLoi):
+    from rag.hoiDap import hauKiemTrichDan
+
+    doan = [{"maTaiLieu": "QC-1", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": 1, "diem": 0.9}]
+    assert hauKiemTrichDan(traLoi, doan)[1] == []
+
+
+def test_traLoiCoNoiDung_khongCoSoTrichDan_vanGanNguon():
+    from rag.hoiDap import hauKiemTrichDan
+
+    doan = [{"maTaiLieu": "QC-1", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": 1, "diem": 0.9}]
+    assert len(hauKiemTrichDan("Nhân viên được nghỉ kết hôn 03 ngày.", doan)[1]) == 1
+
+
+def test_trichDanGop_tachTungSo():
+    from rag.hoiDap import hauKiemTrichDan
+
+    doan = [
+        {"maTaiLieu": f"QC-{i}", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": i, "diem": 0.9}
+        for i in (1, 2, 3)
+    ]
+    vanBan, nguon = hauKiemTrichDan("Nghỉ kết hôn 03 ngày [1, 3]; nghỉ tang 03 ngày [2,9].", doan)
+    assert vanBan == "Nghỉ kết hôn 03 ngày [1][2]; nghỉ tang 03 ngày [3]."
+    assert [n["maTaiLieu"] for n in nguon] == ["QC-1", "QC-3", "QC-2"]
+
+
+def test_trichDanGopDauChamPhay_tachTungSo():
+    doan = [
+        {"maTaiLieu": f"QC-{i}", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": i, "diem": 0.9}
+        for i in (1, 2)
+    ]
+    vanBan, nguon = hauKiemTrichDan("Nghỉ kết hôn 03 ngày [1;2]. Nghỉ tang 03 ngày [2 ; 1].", doan)
+    assert vanBan == "Nghỉ kết hôn 03 ngày [1][2]. Nghỉ tang 03 ngày [2][1]."
+    assert [n["maTaiLieu"] for n in nguon] == ["QC-1", "QC-2"]
+
+
+def test_trichDanGopToanSoBia_boHetVaGanNguonMacDinh():
+    doan = [{"maTaiLieu": "QC-1", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": 1, "diem": 0.9}]
+    vanBan, nguon = hauKiemTrichDan("Nghỉ kết hôn 03 ngày [7, 9].", doan)
+    assert vanBan == "Nghỉ kết hôn 03 ngày." and len(nguon) == 1
+
+
+def test_traLoiChuaQuyDinh_coGhiTrichDan_vanBoNguonVaBoSo():
+    from rag.hoiDap import hauKiemTrichDan
+
+    doan = [{"maTaiLieu": "QC-1", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": 1, "diem": 0.9}]
+    vanBan, nguon = hauKiemTrichDan(
+        "Dựa trên các đoạn trích, chưa có quy định cụ thể về ngày trả lương hằng tháng [1, 2]. Bạn vui lòng liên hệ HR.", doan
+    )
+    assert nguon == [] and "[" not in vanBan
+
+
+@pytest.mark.parametrize(
+    "traLoi",
+    [
+        "Nhân viên được nghỉ phép 12 ngày/năm; quy chế không đề cập đến nghỉ bù.",
+        "Nhân viên được nghỉ kết hôn 03 ngày. Quy chế chưa quy định về nghỉ khi người thân kết hôn.",
+        "Nghỉ ốm được hưởng chế độ bảo hiểm xã hội theo quy định. " + "Chi tiết thêm. " * 25 + "Không tìm thấy mục khác.",
+    ],
+)
+def test_traLoiCoNoiDung_kemYKhongDeCap_vanGanNguon(traLoi):
+    from rag.hoiDap import hauKiemTrichDan
+
+    doan = [{"maTaiLieu": "QC-1", "tieuDe": "QC", "noiDung": "Điều 1", "dieu": "1", "khoan": None, "taiLieuId": 1, "diem": 0.9}]
+    assert len(hauKiemTrichDan(traLoi, doan)[1]) == 1
+
+
 def test_khuThe_khongPhaDuocTheTaiLieu():
     from rag.hoiDap import _khuThe
 

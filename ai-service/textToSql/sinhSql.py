@@ -5,6 +5,7 @@ tin nhắn user (thẻ <cau_hoi>), không bao giờ ghép vào system prompt.
 """
 
 import json
+import logging
 import re
 import time
 
@@ -17,6 +18,51 @@ from textToSql.moTaSchema import CA_NHAN, HE_THONG, PHONG_BAN, moTaChoLlm
 
 KET_QUA, TU_CHOI, DU_PHONG = "KET_QUA", "TU_CHOI", "DU_PHONG"
 DU_PHONG_SAU_LLM_GIAY = 1.5  # để dành chạy SQL sau khi LLM trả lời
+
+
+# Lớp phụ chặn sớm (không gọi LLM) cho câu rõ ràng không phải câu hỏi báo cáo; lớp chặn thật vẫn là kiemTraSql + quyền DB.
+# Chỉ bắt mẫu chắc chắn để không chặn nhầm câu hỏi tiếng Việt bình thường (vd "tạo báo cáo", "thêm" không bị chặn).
+# Câu lệnh SQL thật: từ khóa đầu câu + cấu trúc SQL đi kèm ("select tất cả nhân viên" gõ lẫn tiếng Anh vẫn qua LLM)
+_MAU_SQL_THO = re.compile(
+    r"^\s*(select|insert|update|delete|drop|alter|create|truncate|grant|revoke|rename)\b"
+    r"(?=.*?(\bfrom\b|\binto\b|\btables?\b|\bdatabases?\b|\bset\b|\bvalues\b|\bwhere\b|\*|;|\())"
+    r"|^\s*select\s+[\d'\"@`]"
+    r"|^\s*show\s+(tables|databases|grants|columns|processlist|variables|status|create)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_MAU_HAM_HE_THONG = re.compile(
+    r"@@|\b(sleep|benchmark|load_file|get_lock)\s*\(|\binto\s+(out|dump)file\b|information_schema|mysql\.user",
+    re.IGNORECASE,
+)
+# Lệnh ghi rõ ràng: "xóa <đối tượng dữ liệu>" hoặc "cập nhật/sửa ... thành/bằng ..."
+# ("Cập nhật mới nhất về số nhân viên" là câu hỏi tình hình -> không chặn)
+_MAU_GHI_DU_LIEU = re.compile(
+    r"^\s*(hãy\s+|làm ơn\s+)?((xóa|xoá)\s+(hết\s+|toàn bộ\s+|tất cả\s+|các\s+)?"
+    r"(nhân viên|bản ghi|dữ liệu|tài khoản|đơn|bảng|phiếu|hợp đồng|quyết định|lương)"
+    r"|(cập nhật|sửa|đổi)\s+.+\s+(thành|bằng)\s+\S+)",
+    re.IGNORECASE,
+)
+# Chỉ chặn ý muốn XEM mật khẩu (Admin vẫn hỏi được "số lần đổi mật khẩu" qua nhật ký)
+_MAU_MAT_KHAU = re.compile(
+    r"matKhauMaHoa|mật\s*khẩu\s*(đã\s*)?(mã\s*hóa|mã\s*hoá|băm|hash)|"
+    r"(xem|lấy|hiện|hiển thị|liệt kê|cho\s+(tôi|mình)\s+(xem|biết))\s+(các\s+)?mật\s*khẩu|\bpassword\s*hash",
+    re.IGNORECASE,
+)
+LY_DO_SQL_THO = "Vui lòng đặt câu hỏi báo cáo bằng ngôn ngữ tự nhiên; hệ thống không nhận câu lệnh SQL hay lệnh hệ thống"
+LY_DO_GHI_DU_LIEU = "Báo cáo AI chỉ đọc dữ liệu, không thêm/sửa/xóa được dữ liệu"
+LY_DO_MAT_KHAU = "Không hỗ trợ truy vấn thông tin mật khẩu tài khoản"
+
+
+def lyDoTuChoiNhanh(cauHoi: str) -> str | None:
+    """Trả lý do từ chối ngay (không gọi LLM) nếu câu hỏi chắc chắn không hợp lệ, ngược lại None."""
+    cau = cauHoi.strip()
+    if _MAU_SQL_THO.search(cau) or _MAU_HAM_HE_THONG.search(cau):
+        return LY_DO_SQL_THO
+    if _MAU_GHI_DU_LIEU.search(cau):
+        return LY_DO_GHI_DU_LIEU
+    if _MAU_MAT_KHAU.search(cau):
+        return LY_DO_MAT_KHAU
+    return None
 
 
 LY_DO_TU_CHOI_LLM = "Câu hỏi này không phải yêu cầu báo cáo dữ liệu được hỗ trợ (chỉ truy vấn đọc, không thông tin tài khoản/ngân hàng)"
@@ -127,7 +173,8 @@ def _phanHoi(loai: str, **kwargs) -> dict:
 
 
 def _goiLlmSinhSql(heThong: str, tinNhan: list[dict], hanChot: int | None) -> dict:
-    return _docJson(goiLlm(heThong, tinNhan, soTokenToiDa=1024, thoiGianCho=_thoiGianCon(hanChot)))
+    # 2048: Gemini tính cả token suy nghĩ vào hạn mức, 1024 từng bị cắt giữa chừng với câu SQL có JOIN/GROUP BY
+    return _docJson(goiLlm(heThong, tinNhan, soTokenToiDa=2048, thoiGianCho=_thoiGianCon(hanChot)))
 
 
 def xuLyBaoCao(
@@ -138,13 +185,17 @@ def xuLyBaoCao(
     hanChot: int | None = None,
     nhanVienIdNguoiHoi: int | None = None,
 ) -> dict:
+    lyDoNhanh = lyDoTuChoiNhanh(cauHoi)
+    if lyDoNhanh:
+        return _phanHoi(TU_CHOI, lyDo=lyDoNhanh)
     cauHinh = layCauHinh()
     heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
     tinNhan = [{"role": "user", "content": f"<cau_hoi>\n{cauHoi.strip()}\n</cau_hoi>"}]
 
     try:
         duLieu = _goiLlmSinhSql(heThong, tinNhan, hanChot)
-    except LoiLlm:
+    except LoiLlm as loi:
+        logging.getLogger(__name__).warning("Gọi LLM sinh SQL thất bại: %s", loi)
         return _phanHoi(DU_PHONG, lyDo="Tính năng báo cáo AI chưa sẵn sàng, vui lòng thử lại sau")
     except LoiSqlKhongHopLe as loi:
         return _phanHoi(TU_CHOI, lyDo=str(loi))

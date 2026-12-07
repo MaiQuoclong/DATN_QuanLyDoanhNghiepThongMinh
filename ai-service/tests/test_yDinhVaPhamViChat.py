@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from functionCalling import congCu, trichXuat
-from functionCalling.tuKhoa import boDau, coYDinhTaoDon
+from functionCalling.tuKhoa import boDau, coYDinhTaoDon, laYeuCauNghiChuaRo
 from lichSu import khoLichSu
 
 DAU = "5|2026-11-11 08:00:00"
@@ -149,6 +149,33 @@ def test_cauQuyCheKhopTuKhoaLlmKhongGoiToolVanVeRagKhongTaoNhap(cau, llm, rag):
 
 
 # ---------------- Hành động không được phép ----------------
+@pytest.mark.parametrize("cau", ["Tôi muốn xin nghỉ", "em cần nghỉ", "Đăng ký nghỉ", "Cho tôi xin nghỉ ốm"])
+def test_yeuCauXinNghiChuaRo_llmKhongGoiTool_vanHoiLaiKhongDiRag(cau, llm, rag):
+    llm["ketQua"] = None
+    kq = xuLy(cau)
+    assert kq["loaiPhanHoi"] == "HOI_LAI" and rag == []
+    assert "ngày bắt đầu" in kq["traLoi"].lower() or "ngày" in kq["traLoi"].lower()
+
+
+@pytest.mark.parametrize(
+    "cau",
+    [
+        "Xin nghỉ phép cần báo trước bao lâu?",
+        "Quy định xin nghỉ ốm thế nào",
+        "Muốn nghỉ việc thì làm sao",
+        "Tôi muốn xin nghỉ có được không?",
+        "Nghỉ kết hôn được mấy ngày?",
+    ],
+)
+def test_laYeuCauNghiChuaRo_cauHoiQuyCheTraFalse(cau):
+    assert laYeuCauNghiChuaRo(cau) is False
+
+
+@pytest.mark.parametrize("cau", ["Tôi muốn xin nghỉ", "EM CẦN NGHỈ", "Làm đơn nghỉ giúp tôi"])
+def test_laYeuCauNghiChuaRo_yeuCauNghiTraTrue(cau):
+    assert laYeuCauNghiChuaRo(cau) is True
+
+
 def test_chiCoBaCongCuKhongCoDuyetXoaSuaLuong():
     ten = {c["name"] for c in congCu.taoDanhSachCongCu(["PHEP_NAM"])}
     assert ten == {"taoDonNghiPhep", "taoYeuCauDieuChinhCong", "xemQuyPhep"}

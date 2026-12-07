@@ -1,6 +1,7 @@
 const express = require('express');
 const batLoiBatDongBo = require('../utils/batLoiBatDongBo');
 const { kiemTraSucKhoe } = require('../controllers/sucKhoeController');
+const { xacThucJwtTuyChon } = require('../middlewares/xacThucJwt');
 const xacThucRoutes = require('./xacThucRoutes');
 const nhanVienRoutes = require('./nhanVienRoutes');
 const nguoiDungRoutes = require('./nguoiDungRoutes');
@@ -21,7 +22,17 @@ const viecCanChuYRoutes = require('./viecCanChuYRoutes');
 // Router gốc /api/v1: các module sau gắn thêm tại đây, ví dụ router.use('/nhanVien', nhanVienRoutes)
 const router = express.Router();
 
-router.get('/sucKhoe', batLoiBatDongBo(kiemTraSucKhoe));
+// Token tùy chọn: có đăng nhập thì thấy chi tiết trạng thái AI (SAI_KHOA_NOI_BO).
+// Mọi lỗi xác thực (kể cả CSDL mất kết nối) bị bỏ qua để /sucKhoe vẫn báo được csdl MAT_KET_NOI thay vì 500.
+async function nhanDienNguoiDungNeuCo(req, res, next) {
+  try {
+    await xacThucJwtTuyChon(req, res, () => {});
+  } catch {
+    req.nguoiDung = null;
+  }
+  next();
+}
+router.get('/sucKhoe', nhanDienNguoiDungNeuCo, batLoiBatDongBo(kiemTraSucKhoe));
 router.use('/xacThuc', xacThucRoutes);
 router.use('/nhanVien', nhanVienRoutes);
 router.use('/nguoiDung', nguoiDungRoutes);

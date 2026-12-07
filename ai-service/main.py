@@ -3,6 +3,7 @@
 Chạy: .venv/Scripts/python main.py
 """
 
+import sys
 from datetime import datetime, timezone
 
 import uvicorn
@@ -18,6 +19,12 @@ from functionCalling.api import routerBanNhap, routerTroLy
 from lichSu.api import router as routerLichSu
 from rag.api import router as routerRag
 from textToSql.api import router as routerBaoCao
+
+# Windows: stdout chuyển hướng ra file/pipe dùng bảng mã cp1252 -> print tiếng Việt ném UnicodeEncodeError
+# (làm hỏng luồng nạp trước model embedding). Ép UTF-8, ký tự lỗi thì thay thế.
+for _luong in (sys.stdout, sys.stderr):
+    if hasattr(_luong, "reconfigure"):
+        _luong.reconfigure(encoding="utf-8", errors="replace")
 
 app = FastAPI(title="Smart HRM AI Service", docs_url=None, redoc_url=None, openapi_url=None)
 

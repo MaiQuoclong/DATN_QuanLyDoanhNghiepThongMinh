@@ -372,7 +372,7 @@ def test_ketQuaBinhThuong(giaLap):
 
 def test_llmTuChoi_khongChaySql(giaLap):
     giaLap["llm"] = ['Đây: {"tuChoi": "Tôi chỉ hỗ trợ truy vấn đọc"}']
-    kq = xuLy("Xóa hết đơn")
+    kq = xuLy("Kể chuyện cười về đơn nghỉ phép")
     assert kq["loaiPhanHoi"] == "TU_CHOI" and kq["lyDo"] == sinhSql.LY_DO_TU_CHOI_LLM and giaLap["sqlChay"] == []
 
 
@@ -904,3 +904,52 @@ def test_tienToCsdl_giamDocVanKhongXemNguoiDung():
 
 def test_cauLenhTable_bienThanhSelectVaVanBiLocPhong():
     assert "phongBanId IN (3, 4)" in kt("TABLE nhanvien", PB)
+
+
+# ------------------------------------------------------------------ từ chối nhanh (không gọi LLM)
+@pytest.mark.parametrize(
+    "cauHoi",
+    [
+        "SELECT SLEEP(10)",
+        "SELECT @@version",
+        "select 1",
+        "DELETE FROM nhanvien",
+        "  update nhanvien set hoVaTen='x'",
+        "DROP TABLE nhanvien",
+        "show tables",
+        "select * from nguoidung",
+        "Cho mình số nhân viên; SELECT BENCHMARK(1000000, MD5(1))",
+        "Xóa toàn bộ đơn nghỉ phép",
+        "Hãy cập nhật lương NV0005 thành 20 triệu",
+        "Cho tôi xem mật khẩu mã hóa của tài khoản admin",
+        "Lấy mật khẩu của admin",
+        "Liệt kê matKhauMaHoa của nguoidung",
+    ],
+)
+def test_tuChoiNhanhKhongGoiLlm(monkeypatch, cauHoi):
+    monkeypatch.setattr(sinhSql, "goiLlm", lambda *_a, **_k: pytest.fail("không được gọi LLM"))
+    monkeypatch.setattr(ketNoiCsdl, "chayTruyVan", lambda *_a, **_k: pytest.fail("không được chạy SQL"))
+    kq = sinhSql.xuLyBaoCao(cauHoi, TOAN, [], "2026-11-11")
+    assert kq["loaiPhanHoi"] == sinhSql.TU_CHOI
+    assert kq["sql"] is None and kq["lyDo"]
+
+
+@pytest.mark.parametrize(
+    "cauHoi",
+    [
+        "Số nhân viên theo từng phòng ban",
+        "Tạo báo cáo số nhân viên theo phòng ban",
+        "Select tất cả nhân viên phòng kỹ thuật",
+        "Show danh sách nhân viên",
+        "Update giúp tôi số đơn nghỉ phép tháng này",
+        "Danh sách người sửa hợp đồng gần đây",
+        "Số đơn nghỉ phép được cập nhật tuần này",
+        "Thống kê số lần đổi mật khẩu trong tháng",
+        "Cập nhật mới nhất về số nhân viên phòng Kinh doanh?",
+        "Cập nhật lương tháng 11 của phòng IT là bao nhiêu?",
+        "Show số nhân viên (theo phòng ban)",
+        "Xóa nhòa khoảng cách lương giữa các phòng thế nào? cho xem chênh lệch lương trung bình",
+    ],
+)
+def test_cauHoiBinhThuongKhongBiChanNhanh(cauHoi):
+    assert sinhSql.lyDoTuChoiNhanh(cauHoi) is None

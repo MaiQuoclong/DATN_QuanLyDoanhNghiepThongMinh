@@ -86,6 +86,16 @@ def coYDinhTaoDon(cauHoi: str) -> bool:
     return any(cum in chuan for cum in CUM_TU_TAO_DON + CUM_TU_QUY_PHEP) or bool(MAU_NGHI_CO_NGAY.search(chuan))
 
 
+CUM_TU_YEU_CAU_NGHI = ("xin nghi", "muon nghi", "can nghi", "dang ky nghi", "tao don nghi", "lam don nghi", "viet don nghi", "nop don nghi")
+
+
+def laYeuCauNghiChuaRo(cauHoi: str) -> bool:
+    """Câu yêu cầu xin nghỉ (không phải câu hỏi quy chế), VD "Tôi muốn xin nghỉ": LLM không gọi tool thì vẫn hỏi lại
+    ngày/loại nghỉ thay vì chuyển sang RAG."""
+    chuan = boDau(cauHoi)
+    return any(cum in chuan for cum in CUM_TU_YEU_CAU_NGHI) and not MAU_CAU_HOI.search(chuan)
+
+
 def laYeuCauKhongDuocPhep(cauHoi: str) -> bool:
     """Yêu cầu hành động ngoài quyền của Trợ lý (đơn cho người khác, duyệt/xóa/hủy đơn, đổi lương).
     Câu mang dạng hỏi quy định không tính (để RAG trả lời kèm trích dẫn)."""
