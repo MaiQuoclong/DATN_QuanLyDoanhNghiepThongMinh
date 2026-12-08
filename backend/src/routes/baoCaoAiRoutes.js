@@ -17,13 +17,21 @@ const gioiHanBaoCao = rateLimit({
   handler: (req, res) => thatBai(res, 429, 'Bạn đã hỏi quá nhiều, vui lòng thử lại sau 1 phút'),
 });
 
-// /api/v1/baoCaoAi: giamDoc, HR toàn công ty; quanLy giới hạn phòng ban mình (Admin, nhanVien → 403)
+// /api/v1/baoCaoAi: giamDoc, HR toàn công ty; quanLy phòng ban mình; nhanVien dữ liệu của mình; Admin dữ liệu hệ thống
 const router = express.Router();
+
+router.get(
+  '/phamVi',
+  xacThucJwt,
+  phanQuyen(['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien']),
+  batLoiBatDongBo(baoCaoAiController.layPhamVi),
+);
 
 router.post(
   '/truyVan',
   xacThucJwt,
-  phanQuyen(['giamDoc', 'HR', 'quanLy']),
+  // Mọi vai trò; phạm vi dữ liệu do baoCaoAiService.tinhPhamVi quyết định (nhanVien: của mình, Admin: hệ thống)
+  phanQuyen(['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien']),
   gioiHanBaoCao,
   kiemTraDuLieu({ cauHoi: { nhan: 'Câu hỏi', batBuoc: true, toiThieu: 5, toiDa: 500 } }),
   batLoiBatDongBo(baoCaoAiController.truyVan),

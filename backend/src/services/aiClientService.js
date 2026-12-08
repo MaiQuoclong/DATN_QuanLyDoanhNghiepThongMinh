@@ -49,17 +49,44 @@ async function goiAiService(duongDan, { method = 'GET', body, thoiGianCho } = {}
   // Chỉ ghi log phía server (không trả ra client) để phân biệt sai khóa nội bộ / ai-service chưa cấu hình khóa
   const chiTiet = typeof duLieu?.message === 'string' ? `: ${duLieu.message}` : '';
   console.error(`[aiClientService] ${method} ${duongDan} trả HTTP ${phanHoi.status}${chiTiet}`);
-  throw new LoiUngDung(503, THONG_BAO_KHONG_KHA_DUNG);
+  const loi = new LoiUngDung(503, THONG_BAO_KHONG_KHA_DUNG);
+  loi.maHttpGoc = phanHoi.status; // chỉ dùng nội bộ (phân biệt sai khóa 401/403 khi kiểm tra sức khỏe)
+  throw loi;
 }
 
-// Kiểm tra nhanh ai-service cho trang tổng quan: không ném lỗi, chỉ trả trạng thái
-async function kiemTraSucKhoeAi() {
+// Kiểm tra nhanh ai-service cho trang tổng quan: không ném lỗi, chỉ trả trạng thái.
+// /sucKhoe không cần khóa nên phải gọi thêm /noiBo/kiemTra: AI_SERVICE_KEY hai bên lệch nhau thì mọi chức năng AI
+// đều 503 dù ai-service vẫn chạy -> SAI_KHOA_NOI_BO (chỉ khi ai-service trả 401/403; timeout/5xx/404 = MAT_KET_NOI).
+// Kết quả giữ 30 giây: route /sucKhoe công khai, tránh mỗi request sinh 2 lời gọi sang ai-service.
+const THOI_GIAN_GIU_SUC_KHOE_MS = 30000;
+let boNhoDemSucKhoe = null;
+
+async function kiemTraSucKhoeAiTrucTiep() {
+  let duLieu;
   try {
-    const duLieu = await goiAiService('/sucKhoe', { thoiGianCho: 2000 });
-    return { ai: 'HOAT_DONG', llm: duLieu?.llm || 'CHUA_CAU_HINH' };
+    duLieu = await goiAiService('/sucKhoe', { thoiGianCho: 2000 });
   } catch {
     return { ai: 'MAT_KET_NOI', llm: null };
   }
+  const llm = duLieu?.llm || 'CHUA_CAU_HINH';
+  try {
+    await goiAiService('/noiBo/kiemTra', { thoiGianCho: 2000 });
+  } catch (loi) {
+    return { ai: [401, 403].includes(loi.maHttpGoc) ? 'SAI_KHOA_NOI_BO' : 'MAT_KET_NOI', llm };
+  }
+  return { ai: 'HOAT_DONG', llm };
 }
 
-module.exports = { goiAiService, kiemTraSucKhoeAi, THONG_BAO_KHONG_KHA_DUNG };
+async function kiemTraSucKhoeAi() {
+  if (boNhoDemSucKhoe && boNhoDemSucKhoe.hetHan > Date.now()) return boNhoDemSucKhoe.ketQua;
+  const ketQua = await kiemTraSucKhoeAiTrucTiep();
+  boNhoDemSucKhoe = { ketQua, hetHan: Date.now() + THOI_GIAN_GIU_SUC_KHOE_MS };
+  return ketQua;
+}
+
+// Cho test: bỏ kết quả đã giữ
+function xoaBoNhoDemSucKhoe() {
+  boNhoDemSucKhoe = null;
+}
+
+module.exports = { goiAiService, kiemTraSucKhoeAi, xoaBoNhoDemSucKhoe, THONG_BAO_KHONG_KHA_DUNG };

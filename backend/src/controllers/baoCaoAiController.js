@@ -7,4 +7,9 @@ async function truyVan(req, res) {
   return thanhCong(res, ketQua, thongBao);
 }
 
-module.exports = { truyVan };
+async function layPhamVi(req, res) {
+  const ketQua = await baoCaoAiService.layPhamVi(req.nguoiDung);
+  return thanhCong(res, ketQua, 'Lấy phạm vi báo cáo thành công');
+}
+
+module.exports = { truyVan, layPhamVi };

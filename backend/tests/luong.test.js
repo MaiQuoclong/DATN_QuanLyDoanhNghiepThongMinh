@@ -590,12 +590,49 @@ describe('Xem phiếu lương', () => {
     }
     expect((await goi('get', '/phieuLuong/abc', token.hr)).status).toBe(400);
   });
+  test('cacQuyetDinhKtkl: đúng người, đúng tháng; nhanVien chỉ thấy khi bảng DA_DUYET', async () => {
+    // QĐ của nhanvien (5) trong tháng, của người khác (8) cùng tháng, và của 5 ở tháng khác -> chỉ lấy QĐ đầu
+    await chenQuyetDinh(5, 'KHEN_THUONG', 500000, '2020-06-10');
+    await chenQuyetDinh(5, 'KY_LUAT', 200000, '2020-06-20');
+    await chenQuyetDinh(8, 'KHEN_THUONG', 700000, '2020-06-12');
+    await chenQuyetDinh(5, 'KHEN_THUONG', 900000, '2020-07-01');
+    const bang = await lapBangOk('2020-06');
+    const [kq] = await pool.execute(
+      `INSERT INTO phieuluongnhanvien (bangTongHopLuongId, nhanVienId, soNgayCongThucTe, luongCoBan, luongLamThemOT, thuongKPI,
+         tongPhuCap, khauTruBaoHiem, khauTruThueTNCN) VALUES (?, 5, 10, 13000000, 0, 300000, 0, 0, 0)`,
+      [bang.id],
+    );
+    // Bảng nháp: nhanVien không thấy phiếu (404), HR thấy kèm danh sách QĐ
+    expect((await goi('get', `/phieuLuong/${kq.insertId}`, token.nhanvien)).status).toBe(404);
+    const hr = await goi('get', `/phieuLuong/${kq.insertId}`, token.hr);
+    expect(hr.status).toBe(200);
+    expect(hr.body.data.cacQuyetDinhKtkl).toEqual([
+      expect.objectContaining({ loaiQuyetDinh: 'KHEN_THUONG', soTien: 500000, ngayBanHanh: '2020-06-10', tieuDe: 'Test' }),
+      expect.objectContaining({ loaiQuyetDinh: 'KY_LUAT', soTien: 200000, ngayBanHanh: '2020-06-20' }),
+    ]);
+    expect(Object.keys(hr.body.data.cacQuyetDinhKtkl[0]).sort()).toEqual(
+      ['loaiQuyetDinh', 'ngayBanHanh', 'soQuyetDinh', 'soTien', 'tieuDe'].sort(),
+    );
+    const phieu8 = await layPhieuDb(bang.id, 8);
+    const gd = await goi('get', `/phieuLuong/${phieu8.id}`, token.giamdoc);
+    expect(gd.body.data.cacQuyetDinhKtkl.map((q) => q.soTien)).toEqual([700000]);
+
+    await pool.execute("UPDATE bangtonghopluong SET trangThai = 'DA_DUYET', nguoiDuyetId = 2 WHERE id = ?", [bang.id]);
+    const cuaToi = await goi('get', '/phieuLuong/cuaToi?nam=2020', token.nhanvien);
+    expect(cuaToi.status).toBe(200);
+    expect(cuaToi.body.data).toHaveLength(1);
+    expect(cuaToi.body.data[0].cacQuyetDinhKtkl.map((q) => q.soTien)).toEqual([500000, 200000]);
+    const chiTiet = await goi('get', `/phieuLuong/${kq.insertId}`, token.nhanvien);
+    expect(chiTiet.body.data.cacQuyetDinhKtkl).toHaveLength(2);
+  });
 });
 
 // ---------------------------------------------------------------------------
 describe('Xuất Excel và báo cáo', () => {
   test('xuatExcel: text/csv, BOM, dòng tiêu đề, chặn chèn công thức', async () => {
     const nv = await chenNhanVien({ hoVaTen: '=HYPERLINK("x")' });
+    await chenQuyetDinh(nv.id, 'KHEN_THUONG', 400000, '2020-10-05');
+    await chenQuyetDinh(nv.id, 'KY_LUAT', 100000, '2020-10-06');
     const bang = await lapBangOk('2020-10');
     const res = await goi('get', `/bangLuong/${bang.id}/xuatExcel`, token.giamdoc)
       .buffer(true)
@@ -615,7 +652,7 @@ describe('Xuất Excel và báo cáo', () => {
     const dong = noiDung.slice(1).split('\r\n');
     expect(dong[0]).toBe(
       'Mã NV,Họ và tên,Phòng ban,Chức danh,Ngày công chuẩn,Ngày công thực tế,Lương cơ bản,Lương theo công,' +
-        'Lương làm thêm,Thưởng/Phạt,Trong đó thưởng KPI,Trong đó khen thưởng - kỷ luật,Phụ cấp,Tổng thu nhập,Bảo hiểm,Thuế TNCN,Thực lĩnh',
+        'Lương làm thêm,Thưởng/Phạt,Trong đó thưởng KPI,Trong đó khen thưởng - kỷ luật,Quyết định KT/KL trong tháng,Phụ cấp,Tổng thu nhập,Bảo hiểm,Thuế TNCN,Thực lĩnh',
     );
     const dongNv = dong.find((x) => x.startsWith(nv.maNhanVien));
     expect(dongNv).toContain('"\'=HYPERLINK(""x"")"');

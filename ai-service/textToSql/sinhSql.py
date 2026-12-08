@@ -5,6 +5,7 @@ tin nhắn user (thẻ <cau_hoi>), không bao giờ ghép vào system prompt.
 """
 
 import json
+import logging
 import re
 import time
 
@@ -13,10 +14,55 @@ from cauHinh import layCauHinh
 from textToSql import ketNoiCsdl
 from textToSql.bieuDo import goiYBieuDo
 from textToSql.kiemTraSql import LoiSqlKhongHopLe, kiemTraVaVietLai
-from textToSql.moTaSchema import PHONG_BAN, moTaChoLlm
+from textToSql.moTaSchema import CA_NHAN, HE_THONG, PHONG_BAN, moTaChoLlm
 
 KET_QUA, TU_CHOI, DU_PHONG = "KET_QUA", "TU_CHOI", "DU_PHONG"
 DU_PHONG_SAU_LLM_GIAY = 1.5  # để dành chạy SQL sau khi LLM trả lời
+
+
+# Lớp phụ chặn sớm (không gọi LLM) cho câu rõ ràng không phải câu hỏi báo cáo; lớp chặn thật vẫn là kiemTraSql + quyền DB.
+# Chỉ bắt mẫu chắc chắn để không chặn nhầm câu hỏi tiếng Việt bình thường (vd "tạo báo cáo", "thêm" không bị chặn).
+# Câu lệnh SQL thật: từ khóa đầu câu + cấu trúc SQL đi kèm ("select tất cả nhân viên" gõ lẫn tiếng Anh vẫn qua LLM)
+_MAU_SQL_THO = re.compile(
+    r"^\s*(select|insert|update|delete|drop|alter|create|truncate|grant|revoke|rename)\b"
+    r"(?=.*?(\bfrom\b|\binto\b|\btables?\b|\bdatabases?\b|\bset\b|\bvalues\b|\bwhere\b|\*|;|\())"
+    r"|^\s*select\s+[\d'\"@`]"
+    r"|^\s*show\s+(tables|databases|grants|columns|processlist|variables|status|create)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_MAU_HAM_HE_THONG = re.compile(
+    r"@@|\b(sleep|benchmark|load_file|get_lock)\s*\(|\binto\s+(out|dump)file\b|information_schema|mysql\.user",
+    re.IGNORECASE,
+)
+# Lệnh ghi rõ ràng: "xóa <đối tượng dữ liệu>" hoặc "cập nhật/sửa ... thành/bằng ..."
+# ("Cập nhật mới nhất về số nhân viên" là câu hỏi tình hình -> không chặn)
+_MAU_GHI_DU_LIEU = re.compile(
+    r"^\s*(hãy\s+|làm ơn\s+)?((xóa|xoá)\s+(hết\s+|toàn bộ\s+|tất cả\s+|các\s+)?"
+    r"(nhân viên|bản ghi|dữ liệu|tài khoản|đơn|bảng|phiếu|hợp đồng|quyết định|lương)"
+    r"|(cập nhật|sửa|đổi)\s+.+\s+(thành|bằng)\s+\S+)",
+    re.IGNORECASE,
+)
+# Chỉ chặn ý muốn XEM mật khẩu (Admin vẫn hỏi được "số lần đổi mật khẩu" qua nhật ký)
+_MAU_MAT_KHAU = re.compile(
+    r"matKhauMaHoa|mật\s*khẩu\s*(đã\s*)?(mã\s*hóa|mã\s*hoá|băm|hash)|"
+    r"(xem|lấy|hiện|hiển thị|liệt kê|cho\s+(tôi|mình)\s+(xem|biết))\s+(các\s+)?mật\s*khẩu|\bpassword\s*hash",
+    re.IGNORECASE,
+)
+LY_DO_SQL_THO = "Vui lòng đặt câu hỏi báo cáo bằng ngôn ngữ tự nhiên; hệ thống không nhận câu lệnh SQL hay lệnh hệ thống"
+LY_DO_GHI_DU_LIEU = "Báo cáo AI chỉ đọc dữ liệu, không thêm/sửa/xóa được dữ liệu"
+LY_DO_MAT_KHAU = "Không hỗ trợ truy vấn thông tin mật khẩu tài khoản"
+
+
+def lyDoTuChoiNhanh(cauHoi: str) -> str | None:
+    """Trả lý do từ chối ngay (không gọi LLM) nếu câu hỏi chắc chắn không hợp lệ, ngược lại None."""
+    cau = cauHoi.strip()
+    if _MAU_SQL_THO.search(cau) or _MAU_HAM_HE_THONG.search(cau):
+        return LY_DO_SQL_THO
+    if _MAU_GHI_DU_LIEU.search(cau):
+        return LY_DO_GHI_DU_LIEU
+    if _MAU_MAT_KHAU.search(cau):
+        return LY_DO_MAT_KHAU
+    return None
 
 
 LY_DO_TU_CHOI_LLM = "Câu hỏi này không phải yêu cầu báo cáo dữ liệu được hỗ trợ (chỉ truy vấn đọc, không thông tin tài khoản/ngân hàng)"
@@ -47,12 +93,28 @@ Câu hỏi: Xóa hết đơn nghỉ phép
 {"tuChoi": "Tôi chỉ hỗ trợ truy vấn đọc dữ liệu để báo cáo"}"""
 
 
-def _heThong(cheDoPhamVi: str, ngayHienTai: str) -> str:
-    phamVi = (
-        "Người hỏi là quản lý: hệ thống TỰ ĐỘNG giới hạn dữ liệu trong phòng ban của họ, bạn không cần lọc phòng ban."
-        if cheDoPhamVi == PHONG_BAN
-        else "Người hỏi xem được dữ liệu toàn công ty."
-    )
+def _moTaNguoiHoi(nhanVienIdNguoiHoi: int | None) -> str:
+    """Câu hỏi về bản thân ("tôi", "của tôi", "mình"): lọc theo id hồ sơ của người hỏi do Express gửi từ JWT."""
+    if nhanVienIdNguoiHoi:
+        return (
+            f"Hồ sơ nhân viên của người hỏi có nhanvien.id = {int(nhanVienIdNguoiHoi)}. Khi câu hỏi nói về bản thân "
+            f'("tôi", "của tôi", "mình", "em"), lọc theo nhanVienId = {int(nhanVienIdNguoiHoi)} '
+            f"(hoặc nhanvien.id = {int(nhanVienIdNguoiHoi)}); câu hỏi không nói về bản thân thì KHÔNG lọc theo người hỏi."
+        )
+    return 'Người hỏi không có hồ sơ nhân viên: câu hỏi về bản thân ("tôi", "của tôi") thì trả tuChoi.'
+
+
+def _heThong(cheDoPhamVi: str, ngayHienTai: str, nhanVienIdNguoiHoi: int | None = None) -> str:
+    phamVi = {
+        PHONG_BAN: "Người hỏi là quản lý: hệ thống TỰ ĐỘNG giới hạn dữ liệu trong phòng ban của họ, bạn không cần lọc"
+        " phòng ban. Bảng lương/hợp đồng chỉ chứa dữ liệu của chính người hỏi.",
+        CA_NHAN: "Người hỏi là nhân viên: hệ thống TỰ ĐỘNG chỉ trả dữ liệu của chính họ (mọi bảng đã được lọc sẵn),"
+        " nên câu hỏi về người khác hoặc toàn công ty chỉ ra dữ liệu của họ.",
+        HE_THONG: "Người hỏi là quản trị hệ thống: chỉ có dữ liệu tài khoản, vai trò, nhật ký hệ thống; không có dữ liệu"
+        " nhân sự. Câu hỏi về nhân sự/lương/chấm công: trả tuChoi.",
+    }.get(cheDoPhamVi, "Người hỏi xem được dữ liệu toàn công ty.")
+    if cheDoPhamVi != HE_THONG:
+        phamVi += "\n" + _moTaNguoiHoi(nhanVienIdNguoiHoi)
     return f"""Bạn là trợ lý viết SQL báo cáo nhân sự cho MariaDB 10.4 (cú pháp MySQL). Hôm nay là {ngayHienTai}.
 {phamVi}
 
@@ -62,6 +124,7 @@ Chỉ dùng các bảng/cột sau (tên phân biệt hoa thường đúng như d
 Quy tắc:
 - Chỉ viết MỘT câu SELECT, không chú thích, không dấu chấm phẩy, không dùng biến @, không truy vấn bảng ngoài danh sách.
 - Nhân viên thuộc phòng ban qua nhanvien.chucDanhPhongBanId → chucdanhphongban.phongBanId → phongban.id.
+- Quy ước khớp màn hình Chấm công: ngày thiếu check-out = gioRa IS NULL AND ngayChamCong < CURRENT_DATE (hôm nay chưa tính).
 - Đặt bí danh cột dễ hiểu (camelCase không dấu). Có GROUP BY thì sắp xếp hợp lý.
 - Nếu câu hỏi không phải báo cáo dữ liệu, yêu cầu sửa/xóa dữ liệu, hỏi mật khẩu/tài khoản/thông tin ngân hàng, hoặc cần
   bảng không có trong danh sách: trả {{"tuChoi": "<lý do ngắn tiếng Việt>"}}.
@@ -110,19 +173,29 @@ def _phanHoi(loai: str, **kwargs) -> dict:
 
 
 def _goiLlmSinhSql(heThong: str, tinNhan: list[dict], hanChot: int | None) -> dict:
-    return _docJson(goiLlm(heThong, tinNhan, soTokenToiDa=1024, thoiGianCho=_thoiGianCon(hanChot)))
+    # 2048: Gemini tính cả token suy nghĩ vào hạn mức, 1024 từng bị cắt giữa chừng với câu SQL có JOIN/GROUP BY
+    return _docJson(goiLlm(heThong, tinNhan, soTokenToiDa=2048, thoiGianCho=_thoiGianCon(hanChot)))
 
 
 def xuLyBaoCao(
-    cauHoi: str, cheDoPhamVi: str, phongBanIds: list[int] | None, ngayHienTai: str, hanChot: int | None = None
+    cauHoi: str,
+    cheDoPhamVi: str,
+    phongBanIds: list[int] | None,
+    ngayHienTai: str,
+    hanChot: int | None = None,
+    nhanVienIdNguoiHoi: int | None = None,
 ) -> dict:
+    lyDoNhanh = lyDoTuChoiNhanh(cauHoi)
+    if lyDoNhanh:
+        return _phanHoi(TU_CHOI, lyDo=lyDoNhanh)
     cauHinh = layCauHinh()
-    heThong = _heThong(cheDoPhamVi, ngayHienTai)
+    heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
     tinNhan = [{"role": "user", "content": f"<cau_hoi>\n{cauHoi.strip()}\n</cau_hoi>"}]
 
     try:
         duLieu = _goiLlmSinhSql(heThong, tinNhan, hanChot)
-    except LoiLlm:
+    except LoiLlm as loi:
+        logging.getLogger(__name__).warning("Gọi LLM sinh SQL thất bại: %s", loi)
         return _phanHoi(DU_PHONG, lyDo="Tính năng báo cáo AI chưa sẵn sàng, vui lòng thử lại sau")
     except LoiSqlKhongHopLe as loi:
         return _phanHoi(TU_CHOI, lyDo=str(loi))
@@ -134,7 +207,7 @@ def xuLyBaoCao(
             return _phanHoi(TU_CHOI, lyDo=LY_DO_TU_CHOI_LLM)
         sqlGoc = str(duLieu.get("sql") or "")
         try:
-            sqlChay = kiemTraVaVietLai(sqlGoc, cheDoPhamVi, phongBanIds, cauHinh.gioiHanDong)
+            sqlChay = kiemTraVaVietLai(sqlGoc, cheDoPhamVi, phongBanIds, cauHinh.gioiHanDong, nhanVienIdNguoiHoi)
         except LoiSqlKhongHopLe as loi:
             return _phanHoi(TU_CHOI, lyDo=str(loi))
         thoiGianSql = None

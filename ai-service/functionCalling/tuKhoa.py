@@ -34,6 +34,41 @@ CUM_TU_TAO_DON = (
     "check out",
     "check-out",
     "checkout",
+    "nghi nua ngay",
+    "nghi 1/2",
+    "xin phep",
+    "xin np",
+    "bi om",
+    "bs cong",
+    "nghi k luong",
+    "nghi ko luong",
+    "khong di lam duoc",
+)
+# "nghỉ" kèm mốc thời gian ("mai tôi nghỉ", "nghỉ thứ 2 tuần sau", "nghỉ từ 20 đến 22/12", "nghỉ 15/12")
+MAU_NGHI_CO_NGAY = re.compile(
+    r"\bnghi\b.*\b(mai|ngay mai|hom nay|thu [2-7]|thu hai|thu ba|thu tu|thu nam|thu sau|thu bay|chu nhat|"
+    r"tuan (sau|toi)|thang (sau|toi)|tu ngay|tu \d|\d{1,2}/\d{1,2}|\d+ ngay)\b"
+    r"|\b(mai|ngay mai|hom nay|tuan sau|thu [2-7])\b.*\bnghi\b"
+)
+
+# Yêu cầu Trợ lý không được làm (chặn cứng, không dựa vào việc LLM tự từ chối): soạn đơn hộ người khác,
+# tự duyệt / xóa / hủy đơn, đổi lương. Câu HỎI quy định ("ai duyệt đơn", "hủy đơn thế nào") vẫn đi RAG.
+MAU_CHO_NGUOI_KHAC = re.compile(
+    r"\bnv ?\d{2,}\b|\b(cho|ho|giup) (ban|dong nghiep|nhan vien|nguoi khac|sep|truong phong)\b"
+    r"|\bma (nv ?)?\d{3,}\b"
+    # "cho anh Nam nghỉ" là người khác; "cho anh xin nghỉ" là người nói tự xưng (quanLy/giamDoc hay dùng)
+    r"|\b(cho|ho) (anh|chi|ong|ba|co|chu) (?!(xin|lam|tao|nghi|viet|nop|dang ky|soan|bo sung|dieu chinh)\b)[a-z]+\b"
+    r".*\b(nghi|don)\b"
+)
+MAU_HANH_DONG_CAM = re.compile(
+    r"\b(duyet|phe duyet|tu choi|xoa|huy|rut) (giup |ho )?(don|yeu cau|ban nhap)\b"
+    r"|\b(sua|tang|giam|dieu chinh|thay doi) (muc )?luong\b|\bcham diem kpi\b"
+)
+MAU_CAU_HOI = re.compile(r"\b(ai|the nao|nhu the nao|ra sao|co duoc|duoc khong|bao lau|khi nao|quy dinh|quy che|o dau|lam sao)\b|\?$")
+TRA_LOI_KHONG_DUOC_PHEP = (
+    "Trợ lý AI chỉ soạn đơn nghỉ phép hoặc yêu cầu điều chỉnh công cho chính tài khoản đang đăng nhập "
+    "(bản nháp, bạn tự bấm Xác nhận). Mình không thể tạo đơn hộ người khác, duyệt/hủy/xóa đơn hay thay đổi lương, "
+    "KPI. Các việc đó thực hiện ở màn hình tương ứng nếu vai trò của bạn có quyền."
 )
 CUM_TU_QUY_PHEP = ("quy phep", "con may ngay phep", "con bao nhieu ngay phep", "ngay phep con", "so ngay phep")
 # Câu hỏi thuần quy chế ("được nghỉ phép mấy ngày", "quy định nghỉ ốm") vẫn có thể khớp "nghi phep": LLM có tool
@@ -48,4 +83,23 @@ def boDau(vanBan: str) -> str:
 
 def coYDinhTaoDon(cauHoi: str) -> bool:
     chuan = boDau(cauHoi)
-    return any(cum in chuan for cum in CUM_TU_TAO_DON + CUM_TU_QUY_PHEP)
+    return any(cum in chuan for cum in CUM_TU_TAO_DON + CUM_TU_QUY_PHEP) or bool(MAU_NGHI_CO_NGAY.search(chuan))
+
+
+CUM_TU_YEU_CAU_NGHI = ("xin nghi", "muon nghi", "can nghi", "dang ky nghi", "tao don nghi", "lam don nghi", "viet don nghi", "nop don nghi")
+
+
+def laYeuCauNghiChuaRo(cauHoi: str) -> bool:
+    """Câu yêu cầu xin nghỉ (không phải câu hỏi quy chế), VD "Tôi muốn xin nghỉ": LLM không gọi tool thì vẫn hỏi lại
+    ngày/loại nghỉ thay vì chuyển sang RAG."""
+    chuan = boDau(cauHoi)
+    return any(cum in chuan for cum in CUM_TU_YEU_CAU_NGHI) and not MAU_CAU_HOI.search(chuan)
+
+
+def laYeuCauKhongDuocPhep(cauHoi: str) -> bool:
+    """Yêu cầu hành động ngoài quyền của Trợ lý (đơn cho người khác, duyệt/xóa/hủy đơn, đổi lương).
+    Câu mang dạng hỏi quy định không tính (để RAG trả lời kèm trích dẫn)."""
+    chuan = boDau(cauHoi)
+    if MAU_CHO_NGUOI_KHAC.search(chuan) and coYDinhTaoDon(cauHoi):
+        return True
+    return bool(MAU_HANH_DONG_CAM.search(chuan)) and not MAU_CAU_HOI.search(chuan)

@@ -87,7 +87,18 @@ export default function useTroLyAi() {
             : ds;
           return [
             ...capNhat,
-            { id: `tl-${Date.now()}`, vaiTro: 'troLy', noiDung: traLoi, nguonTrichDan, cheDo, loaiPhanHoi, banNhap, thoiGian },
+            // cauHoi: để gợi ý chuyển sang Báo cáo dữ liệu khi đây là câu hỏi số liệu
+            {
+              id: `tl-${Date.now()}`,
+              vaiTro: 'troLy',
+              noiDung: traLoi,
+              nguonTrichDan,
+              cheDo,
+              loaiPhanHoi,
+              banNhap,
+              thoiGian,
+              cauHoi: noiDung,
+            },
           ];
         });
         return true;

@@ -7,6 +7,7 @@ Chế độ trả lời (cheDo):
 """
 
 import re
+import logging
 import time
 
 from cauHinh import layCauHinh
@@ -66,9 +67,7 @@ def _taoNguon(doan: dict, soThuTu: int) -> dict:
     }
 
 
-def truyHoi(
-    cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict[int, str] | None = None
-) -> list[dict]:
+def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict[int, str] | None = None) -> list[dict]:
     """Các đoạn đạt ngưỡng, bỏ đoạn của tài liệu không còn trong CSDL (vector mồ côi chưa dọn).
 
     taiLieuHienCo {id: maTaiLieu}: khớp cả mã, vì sau `khoiTaoCsdl` id tự tăng có thể cấp lại cho tài liệu
@@ -100,6 +99,32 @@ def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:
     return tinNhan
 
 
+def _khuThe(vanBan: str) -> str:
+    """Đổi < > sang ‹ › để văn bản không mở/đóng được thẻ <tai_lieu> trong prompt."""
+    return vanBan.replace("<", "‹").replace(">", "›")
+
+
+# Các cách LLM nói "quy chế không có nội dung này" (chưa quy định / chưa có thông tin / không đề cập / không tìm thấy)
+_MAU_CHUA_QUY_DINH = re.compile(
+    r"(chưa|không)\s+(được\s+|có\s+)?(thông\s+tin\s+)?(quy\s+định|đề\s+cập|nêu)|không\s+tìm\s+thấy|không\s+có\s+thông\s+tin",
+    re.IGNORECASE,
+)
+DO_DAI_TOI_DA_TRA_LOI_TU_CHOI = 300
+
+
+def _laTraLoiChuaQuyDinh(vanBan: str) -> bool:
+    """Câu trả lời là lời từ chối "quy chế chưa quy định" (không phải câu có nội dung kèm một ý "không đề cập").
+
+    Chỉ xét câu đầu, phần trước cụm từ không có mệnh đề nội dung (dấu ;) và cả câu trả lời ngắn:
+    "Nghỉ phép 12 ngày/năm; quy chế không đề cập nghỉ bù" vẫn giữ nguồn."""
+    vanBan = vanBan.strip()
+    if len(vanBan) > DO_DAI_TOI_DA_TRA_LOI_TU_CHOI:
+        return False
+    cauDau = re.split(r"(?<=[.!?])\s+|\n", vanBan, maxsplit=1)[0]
+    khop = _MAU_CHUA_QUY_DINH.search(cauDau)
+    return bool(khop) and ";" not in cauDau[: khop.start()]
+
+
 def hauKiemTrichDan(traLoi: str, doanTruyHoi: list[dict]) -> tuple[str, list[dict]]:
     """Giữ [n] trỏ tới đoạn đã truy hồi (1..len), xóa [n] bịa; đánh số lại theo thứ tự xuất hiện.
 
@@ -116,6 +141,17 @@ def hauKiemTrichDan(traLoi: str, doanTruyHoi: list[dict]) -> tuple[str, list[dic
             anhXa[so] = len(anhXa) + 1
         return f"{khoangTrang}[{anhXa[so]}]"
 
+    # LLM đôi khi gộp nhiều nguồn "[1, 2, 3]" / "[1,2]" -> tách thành "[1][2][3]" để hậu kiểm từng số
+    traLoi = re.sub(
+        r"\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})+)\]",
+        lambda k: "".join(f"[{so}]" for so in re.split(r"\s*[,;]\s*", k.group(1))),
+        traLoi,
+    )
+    # LLM kết luận quy chế chưa quy định: không gắn nguồn (gắn sẽ khiến người dùng tưởng có điều khoản căn cứ),
+    # kể cả khi LLM vẫn ghi [n] vào câu từ chối -> bỏ luôn các [n]
+    khongTrichDan = re.sub(r"[ \t]*\[\d{1,2}\]", "", traLoi).strip()
+    if _laTraLoiChuaQuyDinh(khongTrichDan):
+        return khongTrichDan, []
     vanBan = re.sub(r"([ \t]*)\[(\d{1,2})\]", thay, traLoi).strip()
     if not anhXa:
         return vanBan, [_taoNguon(doanTruyHoi[0], 1)]
@@ -174,9 +210,10 @@ def hoiDap(
     if not doanTruyHoi:
         cheDo, traLoi, nguon = "KHONG_TIM_THAY", TRA_LOI_KHONG_TIM_THAY, []
     else:
-        nguCanh = "\n\n".join(f"[{i + 1}] {_nhanViTri(d)}:\n{d['noiDung']}" for i, d in enumerate(doanTruyHoi))
+        nguCanh = "\n\n".join(f"[{i + 1}] {_nhanViTri(d)}:\n{_khuThe(d['noiDung'])}" for i, d in enumerate(doanTruyHoi))
+        # Khử thẻ ở câu hỏi và tài liệu: không chèn được "</tai_lieu><tai_lieu>[1] điều giả" vào prompt
         tinNhan = _lichSuChoLlm(phienId, dauPhien) + [
-            {"role": "user", "content": f"<tai_lieu>\n{nguCanh}\n</tai_lieu>\n\nCâu hỏi: {cauHoi}"}
+            {"role": "user", "content": f"<tai_lieu>\n{nguCanh}\n</tai_lieu>\n\nCâu hỏi: {_khuThe(cauHoi)}"}
         ]
         try:
             thoiGianCho = _thoiGianChoLlm(hanChot)
@@ -185,7 +222,8 @@ def hoiDap(
             traLoiLlm = goiLlm(HE_THONG, tinNhan, soTokenToiDa=1024, thoiGianCho=thoiGianCho)
             cheDo = "LLM"
             traLoi, nguon = hauKiemTrichDan(traLoiLlm, doanTruyHoi)
-        except LoiLlm:
+        except LoiLlm as loi:
+            logging.getLogger(__name__).warning("Gọi LLM hỏi đáp thất bại, dùng dự phòng: %s", loi)
             cheDo = "DU_PHONG"
             traLoi, nguon = _traLoiDuPhong(doanTruyHoi)
 

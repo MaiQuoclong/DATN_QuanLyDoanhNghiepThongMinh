@@ -7,6 +7,8 @@ const { ngayHomNay } = require('../utils/ngayThang');
 // (sqlglot) và chạy SQL bằng tài khoản chỉ đọc aiReadonly. Express (tài khoản ghi) không bao giờ chạy SQL do LLM sinh.
 const TOAN_CONG_TY = 'TOAN_CONG_TY';
 const PHONG_BAN = 'PHONG_BAN';
+const CA_NHAN = 'CA_NHAN';
+const HE_THONG = 'HE_THONG';
 const LOAI_HOP_LE = new Set(['KET_QUA', 'TU_CHOI', 'DU_PHONG']);
 const SO_DONG_TOI_DA = 200;
 
@@ -14,12 +16,19 @@ function layThoiGianChoAi() {
   return Number(process.env.AI_TIMEOUT_MS) || 30000;
 }
 
-// giamDoc/HR xem toàn công ty (kiêm quanLy vẫn lấy phạm vi rộng nhất); chỉ quanLy → phòng mình làm trưởng + phòng con
+// Phạm vi theo vai trò, lấy phạm vi rộng nhất khi kiêm nhiệm:
+//   giamDoc/HR → toàn công ty; quanLy → phòng mình làm trưởng + phòng con (lương/hợp đồng: chỉ của chính mình);
+//   Admin → chỉ dữ liệu hệ thống (tài khoản, vai trò, nhật ký); nhanVien (hoặc quanLy chưa phụ trách phòng) → của chính mình.
+// Admin đứng trước nhanVien: tài khoản quản trị dùng báo cáo để xem hệ thống, không phải dữ liệu cá nhân.
 async function tinhPhamVi(nguoiDung) {
   const vaiTro = nguoiDung.vaiTro ?? [];
   if (vaiTro.includes('giamDoc') || vaiTro.includes('HR')) return { cheDoPhamVi: TOAN_CONG_TY, phongBanIds: [] };
-  const phongBanIds = nguoiDung.nhanVienId ? await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId) : [];
-  return { cheDoPhamVi: PHONG_BAN, phongBanIds };
+  if (vaiTro.includes('quanLy')) {
+    const phongBanIds = nguoiDung.nhanVienId ? await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId) : [];
+    if (phongBanIds.length > 0 || !nguoiDung.nhanVienId) return { cheDoPhamVi: PHONG_BAN, phongBanIds };
+  }
+  if (vaiTro.includes('Admin')) return { cheDoPhamVi: HE_THONG, phongBanIds: [] };
+  return { cheDoPhamVi: CA_NHAN, phongBanIds: [] };
 }
 
 function phanHoiTuChoi(lyDo) {
@@ -70,6 +79,8 @@ async function truyVan(nguoiDung, cauHoi, ip) {
   let ketQua;
   if (phamVi.cheDoPhamVi === PHONG_BAN && phamVi.phongBanIds.length === 0) {
     ketQua = phanHoiTuChoi('Bạn chưa phụ trách phòng ban nào nên không có dữ liệu để báo cáo');
+  } else if (phamVi.cheDoPhamVi === CA_NHAN && !nguoiDung.nhanVienId) {
+    ketQua = phanHoiTuChoi('Tài khoản chưa gắn hồ sơ nhân viên nên không có dữ liệu cá nhân để báo cáo');
   } else {
     try {
       const duLieu = await aiClientService.goiAiService('/noiBo/baoCao/truyVan', {
@@ -79,6 +90,8 @@ async function truyVan(nguoiDung, cauHoi, ip) {
           cheDoPhamVi: phamVi.cheDoPhamVi,
           phongBanIds: phamVi.phongBanIds,
           ngayHienTai: ngayHomNay(),
+          // Để AI hiểu "tôi/của tôi" (chỉ là gợi ý lọc; phạm vi dữ liệu vẫn do cheDoPhamVi quyết định)
+          nhanVienIdNguoiHoi: nguoiDung.nhanVienId ?? null,
           // ai-service bỏ (504 → 503) nếu xử lý xong sau lúc backend ngừng chờ; trừ 2s dự phòng truyền mạng
           hanChot: Date.now() + layThoiGianChoAi() - 2000,
         },
@@ -91,7 +104,16 @@ async function truyVan(nguoiDung, cauHoi, ip) {
   }
   // Ghi cả khi bị từ chối để có vết kiểm toán các câu hỏi cố ý vượt quyền
   await ghiNhatKyTruyVan(nguoiDung, ip, cauHoiGon, ketQua, phamVi);
-  return { ...ketQua, phamVi: phamVi.cheDoPhamVi };
+  // Câu SQL chỉ lưu nhật ký (đã viết lại phạm vi, chứa id phòng ban/nhân viên), không trả ra giao diện
+  const traVe = { ...ketQua, phamVi: phamVi.cheDoPhamVi };
+  delete traVe.sql;
+  return traVe;
 }
 
-module.exports = { truyVan, tinhPhamVi, TOAN_CONG_TY, PHONG_BAN };
+// Phạm vi hiện tại để giao diện chọn câu gợi ý đúng (vd quanLy chưa phụ trách phòng → CA_NHAN), không lộ phongBanIds
+async function layPhamVi(nguoiDung) {
+  const phamVi = await tinhPhamVi(nguoiDung);
+  return { cheDoPhamVi: phamVi.cheDoPhamVi };
+}
+
+module.exports = { truyVan, layPhamVi, tinhPhamVi, TOAN_CONG_TY, PHONG_BAN, CA_NHAN, HE_THONG };

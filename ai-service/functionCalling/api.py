@@ -77,7 +77,7 @@ def xuLyTroLy(yeuCau: YeuCauXuLy):
             nguoiDungId=yeuCau.nguoiDungId,
             cauHoi=yeuCau.cauHoi,
             ngayHienTai=yeuCau.ngayHienTai,
-            loaiNghiPhep=[l.model_dump() for l in yeuCau.loaiNghiPhep],
+            loaiNghiPhep=[loai.model_dump() for loai in yeuCau.loaiNghiPhep],
             quyPhep=yeuCau.quyPhep.model_dump() if yeuCau.quyPhep else None,
             taiLieuIdsHienCo=yeuCau.taiLieuIdsHienCo,
             taiLieuHienCo=_maTheoId(yeuCau.taiLieuHienCo),
@@ -118,9 +118,7 @@ def chuyenTrangThai(banNhapId: str, yeuCau: YeuCauChuyenTrangThai):
         raise HTTPException(status_code=400, detail="Bước chuyển trạng thái bản nháp không hợp lệ")
     _layBanNhapHoac404(banNhapId, yeuCau.nguoiDungId)
     try:
-        daChuyen = khoLichSu.chuyenTrangThaiBanNhap(
-            banNhapId, yeuCau.nguoiDungId, yeuCau.tu, yeuCau.sang, yeuCau.ketQua
-        )
+        daChuyen = khoLichSu.chuyenTrangThaiBanNhap(banNhapId, yeuCau.nguoiDungId, yeuCau.tu, yeuCau.sang, yeuCau.ketQua)
         banNhap = khoLichSu.layBanNhap(banNhapId, yeuCau.nguoiDungId)
     except khoLichSu.LoiLichSu as loi:
         raise HTTPException(status_code=503, detail=str(loi)) from loi

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "csdl: test tích hợp MariaDB thật (cần CSDL_MAT_KHAU_TEST)")
 
@@ -21,6 +22,12 @@ def cachLyMoiTruong(tmp_path, monkeypatch):
     monkeypatch.setenv("DUONG_DAN_CHROMA", str(tmp_path / "chromaMacDinh"))
     monkeypatch.setenv("DUONG_DAN_LICH_SU", str(tmp_path / "lichSu.db"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    # .env máy dev có thể chọn Gemini: test luôn chạy nhánh mặc định, không có khóa thật
+    monkeypatch.setenv("NHA_CUNG_CAP_LLM", "anthropic")
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("LLM_BASE_URL", "")
+    monkeypatch.setenv("MO_HINH_LLM", "claude-haiku-5-5")
+    monkeypatch.setenv("LLM_TIMEOUT_GIAY", "25")
     monkeypatch.setenv("NGUONG_DIEM_RAG", "0.3")
 
 
