@@ -11,6 +11,7 @@ import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import TheThongKe from '../../components/TheThongKe';
+import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
 import { dinhDangNgay, dinhDangTien, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
 
 export const NHAN_LOAI_KTKL = { KHEN_THUONG: 'Khen thưởng', KY_LUAT: 'Kỷ luật' };
@@ -44,6 +45,7 @@ function TrangQuyetDinh() {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [chiTiet, setChiTiet] = useState(null);
   const [dangLap, setDangLap] = useState(false);
+  const thongTinThang = useBangLuongTheoThang(dangLap);
 
   const tai = useCallback(() => {
     goiApi
@@ -169,6 +171,7 @@ function TrangQuyetDinh() {
           truong={truongQuyetDinh()}
           giaTriBanDau={{ ngayBanHanh: homNay() }}
           nhanNutGui="Ban hành"
+          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh, thongTinThang)}
           onGui={async (g) => {
             const r = await goiApi.post('/quyetDinhKhenThuongKyLuat', locThamSo(g));
             setDangLap(false);

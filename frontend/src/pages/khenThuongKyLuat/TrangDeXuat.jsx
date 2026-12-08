@@ -11,6 +11,7 @@ import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import { dinhDangThoiGian, dinhDangTien, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
 import { NHAN_LOAI_KTKL } from './TrangQuyetDinh';
+import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
 
 const KICH_THUOC = 20;
 const NHAN_TRANG_THAI = { CHO_DUYET: 'Chờ HR xử lý', CHO_KY: 'Chờ Giám đốc ký', DA_DUYET: 'Đã ký quyết định', TU_CHOI: 'Từ chối' };
@@ -60,6 +61,7 @@ function TrangDeXuat() {
   const [dangTao, setDangTao] = useState(false);
   const [dangXem, setDangXem] = useState(null);
   const [cheDo, setCheDo] = useState(null); // 'sua' | 'tuChoi' | 'trinhKy' | 'ky' | 'traLai'
+  const thongTinThang = useBangLuongTheoThang(cheDo === 'ky');
   const [dsNguoiKy, setDsNguoiKy] = useState([]);
 
   const tai = useCallback(() => {
@@ -295,7 +297,8 @@ function TrangDeXuat() {
       {dangXem && cheDo === 'ky' && (
         <HopThoaiBieuMau
           tieuDe={`Ký quyết định từ đề xuất #${dangXem.id}`}
-          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}. Ngày ban hành là hôm nay; số tiền tính vào lương tháng này (nếu bảng lương tháng này đã gửi duyệt thì chỉ ký được từ tháng sau).`}
+          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}. Ngày ban hành là hôm nay.`}
+          thongBaoTheoGiaTri={() => thongDiepThangLuong(new Date().toLocaleDateString('en-CA'), thongTinThang)}
           truong={[
             { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN', rongHet: true },
             { ten: 'ghiChuXuLy', nhan: 'Ghi chú', rongHet: true },

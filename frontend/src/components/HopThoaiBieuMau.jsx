@@ -9,8 +9,21 @@ import OChonNhanVien from './OChonNhanVien';
 //            luaChon?: [{giaTri, nhan}] hoặc hàm (giaTriForm) => [...] khi lựa chọn phụ thuộc trường khác,
 //            locNhanVien? (kieu 'nhanVien', xem OChonNhanVien), batBuoc?, rongHet?, goiY?, ghiChu? }]
 // loiNgoai: lỗi của trang phát sinh khi hộp thoại đang mở (để không bị lớp phủ che).
+// thongBaoTheoGiaTri?: (giaTri) => { loai: 'loi'|'canhBao'|'thanhCong', noiDung, khoaGui? } | null — thông báo động theo
+//   giá trị đang nhập (khoaGui = true thì khóa nút gửi; chỉ là gợi ý phía giao diện, backend vẫn kiểm tra).
 // onGui(giaTri) trả Promise; lỗi API hiển thị trong hộp thoại, thành công thì onDong do nơi gọi quyết định.
-function HopThoaiBieuMau({ tieuDe, truong, giaTriBanDau = {}, nhanNutGui = 'Lưu', bienTheNut = 'chinh', moTa, loiNgoai, onGui, onDong }) {
+function HopThoaiBieuMau({
+  tieuDe,
+  truong,
+  giaTriBanDau = {},
+  nhanNutGui = 'Lưu',
+  bienTheNut = 'chinh',
+  moTa,
+  loiNgoai,
+  thongBaoTheoGiaTri,
+  onGui,
+  onDong,
+}) {
   const [giaTri, setGiaTri] = useState(() => Object.fromEntries(truong.map((t) => [t.ten, giaTriBanDau[t.ten] ?? ''])));
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
@@ -27,6 +40,7 @@ function HopThoaiBieuMau({ tieuDe, truong, giaTriBanDau = {}, nhanNutGui = 'Lưu
     }
   };
 
+  const thongBaoDong = thongBaoTheoGiaTri ? thongBaoTheoGiaTri(giaTri) : null;
   const layLuaChon = (luaChon, gt) => (typeof luaChon === 'function' ? luaChon(gt) : luaChon);
   // Đổi một trường có thể làm lựa chọn đang chọn của select phụ thuộc không còn hợp lệ -> xóa lựa chọn đó
   const doi = (ten) => (e) =>
@@ -49,7 +63,7 @@ function HopThoaiBieuMau({ tieuDe, truong, giaTriBanDau = {}, nhanNutGui = 'Lưu
           <NutBam bienThe="phu" type="button" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam bienThe={bienTheNut} type="submit" form="hopThoaiBieuMau" disabled={dangGui}>
+          <NutBam bienThe={bienTheNut} type="submit" form="hopThoaiBieuMau" disabled={dangGui || Boolean(thongBaoDong?.khoaGui)}>
             {dangGui ? 'Đang xử lý...' : nhanNutGui}
           </NutBam>
         </>
@@ -59,6 +73,7 @@ function HopThoaiBieuMau({ tieuDe, truong, giaTriBanDau = {}, nhanNutGui = 'Lưu
       {/* Hiện cả lỗi gửi form và lỗi ngoài (nếu khác nhau) để lỗi mới không bị lỗi cũ che */}
       {loi && <div className="thongBao loi">{loi}</div>}
       {loiNgoai && loiNgoai !== loi && <div className="thongBao loi">{loiNgoai}</div>}
+      {thongBaoDong && <div className={`thongBao ${thongBaoDong.loai}`}>{thongBaoDong.noiDung}</div>}
       <form id="hopThoaiBieuMau" className="bieuMau" onSubmit={gui}>
         {truong.map(({ ten, nhan, kieu = 'text', luaChon = [], locNhanVien, chapNhan, batBuoc, rongHet, goiY, ghiChu }) => (
           <label key={ten} className={`truongForm ${rongHet || ['textarea', 'nhanVien', 'tep'].includes(kieu) ? 'rongHet' : ''}`}>
