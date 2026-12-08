@@ -61,8 +61,8 @@ function BoCucChinh() {
   }, [doiPopover]);
 
   const xuLyDangXuat = async () => {
-    await dangXuat();
-    dieuHuong('/dangNhap', { replace: true });
+    const canhBao = await dangXuat();
+    dieuHuong('/dangNhap', { replace: true, state: canhBao ? { canhBao } : undefined });
   };
 
   return (

@@ -44,6 +44,7 @@ function TrangDangNhap() {
           </div>
         </div>
 
+        {!loi && state?.canhBao && <div className="hopLoi">{state.canhBao}</div>}
         {loi && <div className="hopLoi">{loi}</div>}
 
         <label className="truongNhap">
