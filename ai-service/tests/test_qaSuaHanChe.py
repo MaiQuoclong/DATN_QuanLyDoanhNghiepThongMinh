@@ -14,7 +14,6 @@ import zipfile
 
 import pytest
 
-from functionCalling import trichXuat
 from functionCalling.tuKhoa import laCauHoiQuyChe, laYeuCauHuyDangDo, laYeuCauKhongDuocPhep
 from rag import docTaiLieu, hoiDap, khoVector
 from textToSql import ketNoiCsdl
