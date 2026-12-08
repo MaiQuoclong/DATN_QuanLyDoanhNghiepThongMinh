@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
@@ -59,7 +60,7 @@ afterEach(async () => {
   await pool.execute('UPDATE nguoidung SET matKhauMaHoa = ?, trangThai = ? WHERE id = ?', [hashGoc, 'DANG_HOAT_DONG', ID_NHANVIEN2]);
   await pool.execute(
     `DELETE FROM nhatkyhethong WHERE id > ? AND hanhDong IN ('RESET_MAT_KHAU_TAM', 'DOI_MAT_KHAU',
-       'DANG_NHAP_MAT_KHAU_TAM_HET_HAN', 'DANG_NHAP_KHONG_VAI_TRO', 'DANG_NHAP_BI_KHOA')`,
+       'DANG_NHAP_MAT_KHAU_TAM_HET_HAN', 'DANG_NHAP_KHONG_VAI_TRO', 'DANG_NHAP_BI_KHOA', 'DANG_NHAP', 'DANG_XUAT')`,
     [idNhatKyMoc],
   );
 });
@@ -204,10 +205,14 @@ describe('Token bất thường (bổ sung)', () => {
   const goiToi = (tk) => request(app).get('/api/v1/xacThuc/toi').set('Authorization', `Bearer ${tk}`);
 
   test('token hợp lệ nhưng người dùng không còn tồn tại trả 401', async () => {
-    const tk = jwt.sign({ nguoiDungId: 999999 }, process.env.JWT_BI_MAT, { algorithm: 'HS256' });
+    // Có đủ jti + mocNhatKy để đi tới bước kiểm tra tài khoản (không bị chặn sớm vì thiếu mã phiên)
+    const tk = jwt.sign({ nguoiDungId: 999999, mocNhatKy: 0 }, process.env.JWT_BI_MAT, {
+      algorithm: 'HS256',
+      jwtid: crypto.randomUUID(),
+    });
     const res = await goiToi(tk);
     expect(res.status).toBe(401);
-    expect(res.body).toMatchObject({ success: false, code: 401, data: null });
+    expect(res.body).toEqual({ success: false, code: 401, message: 'Tài khoản đã bị khóa hoặc không còn tồn tại', data: null });
   });
 
   test('token thuật toán none (không chữ ký) trả 401', async () => {
@@ -436,6 +441,117 @@ describe('POST /api/v1/xacThuc/dangXuat', () => {
       expect(res.status).toBe(200);
       expect(String(res.headers['set-cookie'])).toMatch(/smartHrmToken=;/);
     }
+  });
+});
+
+// Thu hồi JWT khi đăng xuất: token mang jti (maPhien), DANG_XUAT ghi 'maPhien=<jti>' vào nhatkyhethong.chiTiet
+describe('Thu hồi token khi đăng xuất', () => {
+  const dangXuatBearer = (token) => request(app).post('/api/v1/xacThuc/dangXuat').set('Authorization', `Bearer ${token}`);
+  const goiToi = (token) => request(app).get('/api/v1/xacThuc/toi').set('Authorization', `Bearer ${token}`);
+
+  test.each(['admin', 'giamdoc', 'quanly', 'hr', 'nhanvien'])(
+    '%s: token đã đăng xuất bị từ chối 401 ở mọi API, đăng nhập lại dùng được',
+    async (ten) => {
+      const token = await layToken(ten);
+      expect((await goiToi(token)).status).toBe(200);
+      expect((await dangXuatBearer(token)).status).toBe(200);
+
+      const res = await goiToi(token);
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({
+        success: false,
+        code: 401,
+        message: 'Phiên đăng nhập đã đăng xuất, vui lòng đăng nhập lại',
+        data: null,
+      });
+      // API nghiệp vụ và API AI cũng chặn
+      for (const duongDan of ['/api/v1/nhanVien', '/api/v1/troLyAi/phien']) {
+        expect((await request(app).get(duongDan).set('Authorization', `Bearer ${token}`)).status).toBe(401);
+      }
+      expect((await goiToi(await layToken(ten))).status).toBe(200);
+    },
+  );
+
+  test('mỗi lần đăng nhập có mã phiên (jti) UUID riêng', async () => {
+    const a = jwt.decode(await layToken('nhanvien'));
+    const b = jwt.decode(await layToken('nhanvien'));
+    expect(a.jti).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.jti).not.toBe(b.jti);
+  });
+
+  test('đăng xuất một phiên không ảnh hưởng phiên khác của cùng tài khoản', async () => {
+    const mayA = await layToken('nhanvien');
+    const mayB = await layToken('nhanvien');
+    await dangXuatBearer(mayA);
+    expect((await goiToi(mayA)).status).toBe(401);
+    expect((await goiToi(mayB)).status).toBe(200);
+  });
+
+  test('đăng xuất bằng cookie thu hồi token trong cookie và ghi đúng mã phiên', async () => {
+    const resDn = await dangNhap('nhanvien');
+    const cookie = resDn.headers['set-cookie'].find((c) => c.startsWith('smartHrmToken='));
+    const token = decodeURIComponent(cookie.split(';')[0].split('=')[1]);
+    const res = await request(app).post('/api/v1/xacThuc/dangXuat').set('Cookie', cookie.split(';')[0]);
+    expect(res.status).toBe(200);
+    expect((await request(app).get('/api/v1/xacThuc/toi').set('Cookie', cookie.split(';')[0])).status).toBe(401);
+    // Lọc theo mã phiên: suite khác chạy song song cũng có thể đăng xuất tài khoản nhanvien
+    const [dong] = await pool.execute(
+      "SELECT COUNT(*) AS n FROM nhatkyhethong WHERE id > ? AND nguoiDungId = 5 AND hanhDong = 'DANG_XUAT' AND chiTiet = ?",
+      [idNhatKyMoc, `maPhien=${jwt.decode(token).jti}`],
+    );
+    expect(Number(dong[0].n)).toBe(1);
+  });
+
+  test('đăng xuất lại bằng token đã thu hồi: vẫn 200, không ghi thêm DANG_XUAT', async () => {
+    const token = await layToken('nhanvien');
+    await dangXuatBearer(token);
+    expect((await dangXuatBearer(token)).status).toBe(200);
+    const [dong] = await pool.execute("SELECT COUNT(*) AS n FROM nhatkyhethong WHERE id > ? AND hanhDong = 'DANG_XUAT' AND chiTiet = ?", [
+      idNhatKyMoc,
+      `maPhien=${jwt.decode(token).jti}`,
+    ]);
+    expect(Number(dong[0].n)).toBe(1);
+  });
+
+  test('DANG_XUAT cùng mã phiên nhưng của người dùng khác không thu hồi token', async () => {
+    const token = await layToken('nhanvien');
+    const [kq] = await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (1, 'DANG_XUAT', ?)", [
+      `maPhien=${jwt.decode(token).jti}`,
+    ]);
+    try {
+      expect((await goiToi(token)).status).toBe(200);
+    } finally {
+      await pool.execute('DELETE FROM nhatkyhethong WHERE id = ?', [kq.insertId]);
+    }
+  });
+
+  test.each([
+    ['không có jti', { nguoiDungId: 5 }],
+    ['jti không phải UUID', { nguoiDungId: 5, jti: "x' OR '1'='1" }],
+    ['jti là số', { nguoiDungId: 5, jti: 123 }],
+    ['thiếu mocNhatKy', { nguoiDungId: 5, jti: '11111111-2222-4333-8444-555555555555' }],
+    ['mocNhatKy âm', { nguoiDungId: 5, jti: '11111111-2222-4333-8444-555555555555', mocNhatKy: -1 }],
+    ['mocNhatKy là chuỗi', { nguoiDungId: 5, jti: '11111111-2222-4333-8444-555555555555', mocNhatKy: '0' }],
+  ])('token ký đúng bí mật nhưng %s trả 401', async (_ten, payload) => {
+    const tk = jwt.sign(payload, process.env.JWT_BI_MAT, { algorithm: 'HS256', expiresIn: '1h' });
+    const res = await goiToi(tk);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Token không hợp lệ');
+  });
+
+  test('token mới cấp sau đổi mật khẩu có jti và đăng xuất thu hồi được', async () => {
+    const tokenCu = await layToken('nhanvien2');
+    const res = await request(app)
+      .post('/api/v1/xacThuc/doiMatKhau')
+      .set('Authorization', `Bearer ${tokenCu}`)
+      .set('X-Tra-Token', '1')
+      .send({ matKhauCu: MAT_KHAU, matKhauMoi: MAT_KHAU_MOI });
+    expect(res.status).toBe(200);
+    const tokenMoi = res.body.data.token;
+    expect(jwt.decode(tokenMoi).jti).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await goiToi(tokenMoi)).status).toBe(200);
+    await dangXuatBearer(tokenMoi);
+    expect((await goiToi(tokenMoi)).status).toBe(401);
   });
 });
 
