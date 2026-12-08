@@ -10,6 +10,7 @@ const { congNgay, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('..
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
+const { tinhMucNgayNam, kiemTraVuotMucNam } = require('../utils/gioiHanNghiPhep');
 
 const TRANG_THAI_KHONG_NGHI_PHEP = ['TAM_NGHI', 'DA_NGHI_VIEC'];
 const SO_NGAY_TOI_DA_CUA_O = 99.5; // giới hạn nghiệp vụ cho quỹ/số ngày tối đa (cột DECIMAL(4,1) chứa tới 999.9), bước 0.5 ngày
@@ -217,13 +218,42 @@ function themSoNgayConLai(dong) {
   return { ...dong, soNgayConLai: dong.tongSoNgayPhep - dong.soNgayDaNghi - dong.soNgayChoDuyet };
 }
 
+// Hạn mức năm của các loại không trừ quỹ đang áp dụng (chỉ của chính người hỏi)
+async function layHanMucTheoLoai(nhanVienId, nam) {
+  const [hoSo, cacLoai, tongTheoLoai] = await Promise.all([
+    nhanVienRepository.layTheoId(nhanVienId),
+    nghiPhepRepository.layDanhSachLoai({ trangThai: 'DANG_AP_DUNG' }),
+    nghiPhepRepository.layTongTheoLoaiTrongNam(nhanVienId, nam),
+  ]);
+  if (!hoSo) return [];
+  return cacLoai.flatMap((loai) => {
+    const hanMuc = tinhMucNgayNam(loai, hoSo.ngayVaoLam, nam);
+    if (!hanMuc) return [];
+    const { daDuyet, choDuyet } = tongTheoLoai.get(loai.id) ?? { daDuyet: 0, choDuyet: 0 };
+    const { conLai } = kiemTraVuotMucNam({ mucNam: hanMuc.mucNam, daDuyet, choDuyet, soNgayMoi: 0 });
+    return [
+      {
+        loaiNghiPhepId: loai.id,
+        maLoai: loai.maLoai,
+        tenLoai: loai.tenLoai,
+        mucNam: hanMuc.mucNam,
+        soNgayDaDuyet: daDuyet,
+        soNgayChoDuyet: choDuyet,
+        soNgayConLai: conLai,
+        thamNienNam: hanMuc.thamNienNam,
+      },
+    ];
+  });
+}
+
 async function layQuyCuaToi(nguoiDung, namTruyVan) {
   canHoSo(nguoiDung);
   const nam = layNam(namTruyVan);
   const quy = await nghiPhepRepository.layQuy(nguoiDung.nhanVienId, nam);
   const soNgayChoDuyet = await nghiPhepRepository.demNgayChoDuyetTrongNam(nguoiDung.nhanVienId, nam, null);
-  if (!quy) return { nam, quy: null, soNgayChoDuyet, soNgayConLai: null };
-  return { nam, quy, soNgayChoDuyet, soNgayConLai: quy.tongSoNgayPhep - quy.soNgayDaNghi - soNgayChoDuyet };
+  const hanMucTheoLoai = await layHanMucTheoLoai(nguoiDung.nhanVienId, nam);
+  if (!quy) return { nam, quy: null, soNgayChoDuyet, soNgayConLai: null, hanMucTheoLoai };
+  return { nam, quy, soNgayChoDuyet, soNgayConLai: quy.tongSoNgayPhep - quy.soNgayDaNghi - soNgayChoDuyet, hanMucTheoLoai };
 }
 
 async function layDanhSachQuy(nguoiDung, { nam, phongBanId, tuKhoa, trang, kichThuoc }) {
@@ -339,6 +369,20 @@ function kiemTraDuLieuDon(body) {
   return lyDo;
 }
 
+// Loại không trừ quỹ (ốm đau, kết hôn, tang): tổng đã duyệt + chờ duyệt + đơn mới trong năm không vượt mức năm
+// (BLLĐ 2019 Điều 115; Luật BHXH 2024 Điều 43). Đơn TU_CHOI/DA_HUY không tính.
+async function kiemTraHanMucNam(nhanVienId, loai, { mucNam, thamNienNam }, nam, soNgayMoi, ketNoi) {
+  const { daDuyet, choDuyet } = await nghiPhepRepository.tongNgayTheoLoaiTrongNam(nhanVienId, loai.id, nam, ketNoi);
+  const { conLai, vuot } = kiemTraVuotMucNam({ mucNam, daDuyet, choDuyet, soNgayMoi });
+  if (!vuot) return;
+  const ghiChuThamNien = thamNienNam !== null ? ` (mức theo thâm niên ${thamNienNam} năm)` : '';
+  throw new LoiUngDung(
+    409,
+    `Loại "${loai.tenLoai}" chỉ được nghỉ tối đa ${mucNam} ngày mỗi năm${ghiChuThamNien}; ` +
+      `năm ${nam} bạn còn ${conLai} ngày (đã duyệt ${daDuyet}, đang chờ duyệt ${choDuyet})`,
+  );
+}
+
 async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
   const lyDo = kiemTraDuLieuDon(body);
   const { ngayBatDau, ngayKetThuc } = body;
@@ -366,8 +410,12 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
       const loai = await nghiPhepRepository.layLoaiTheoId(loaiNghiPhepId, ketNoi, 'LOCK IN SHARE MODE');
       if (!loai) throw new LoiUngDung(400, 'Loại nghỉ phép không tồn tại');
       if (loai.trangThai !== 'DANG_AP_DUNG') throw new LoiUngDung(409, `Loại "${loai.tenLoai}" đã ngừng áp dụng`);
-      if (loai.soNgayToiDa !== null && soNgayNghi > loai.soNgayToiDa) {
-        throw new LoiUngDung(400, `Loại "${loai.tenLoai}" chỉ được nghỉ tối đa ${loai.soNgayToiDa} ngày mỗi đơn`);
+      // Loại không trừ quỹ có soNgayToiDa: mức năm (ốm đau tăng theo thâm niên) cũng là mức tối đa mỗi đơn;
+      // loại trừ quỹ: soNgayToiDa (nếu có) là mức mỗi đơn, còn theo năm đã chặn bằng quỹ phép
+      const hanMucNam = tinhMucNgayNam(loai, hoSo.ngayVaoLam, Number(ngayBatDau.slice(0, 4)));
+      const mucMoiDon = hanMucNam ? hanMucNam.mucNam : loai.soNgayToiDa;
+      if (mucMoiDon !== null && soNgayNghi > mucMoiDon) {
+        throw new LoiUngDung(400, `Loại "${loai.tenLoai}" chỉ được nghỉ tối đa ${mucMoiDon} ngày mỗi đơn`);
       }
       await chanThangDaChot(ngayBatDau, ngayKetThuc, ketNoi);
       const cacDonTrung = await nghiPhepRepository.timDonChongLan(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
@@ -394,6 +442,9 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
         if (soNgayNghi > conLai) {
           throw new LoiUngDung(409, `Quỹ phép năm ${nam} chỉ còn ${conLai} ngày (đã trừ ${choDuyet} ngày đang chờ duyệt)`);
         }
+      } else if (hanMucNam) {
+        // Đếm trong transaction sau khoaNhanVienTonTai: hai đơn đồng thời của cùng người chạy nối tiếp, không vượt mức
+        await kiemTraHanMucNam(hoSo.id, loai, hanMucNam, nam, soNgayNghi, ketNoi);
       }
       return nghiPhepRepository.themDon(
         {
@@ -510,6 +561,8 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
       if (hoSo.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, chỉ có thể từ chối đơn');
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
       const loai = await nghiPhepRepository.layLoaiTheoId(donKhoa.loaiNghiPhepId, ketNoi);
+      // Cố ý KHÔNG kiểm lại mức năm (ốm/kết hôn/tang) khi duyệt (thiết kế gioi-han-don-nghi, quyết định 5):
+      // đơn CHO_DUYET đã được tính vào mức năm lúc tạo; HR hạ soNgayToiDa chỉ áp cho đơn tạo sau đó.
       if (loai.truVaoQuyPhepNam) {
         const nam = Number(donKhoa.ngayBatDau.slice(0, 4));
         const quy = await nghiPhepRepository.layQuy(hoSo.id, nam, ketNoi, true);

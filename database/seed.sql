@@ -139,7 +139,7 @@ UPDATE phongban SET truongBoPhanId = 9 WHERE id = 5; -- Phòng Kinh doanh: quả
 -- 6. Loại nghỉ phép
 -- ---------------------------------------------------------------------
 INSERT INTO loainghiphep (id, maLoai, tenLoai, soNgayToiDa, coLuong, truVaoQuyPhepNam, moTa) VALUES
-  (1, 'PHEP_NAM',     'Nghỉ phép năm',            12.0, 1, 1, 'Trừ vào quỹ phép năm'),
+  (1, 'PHEP_NAM',     'Nghỉ phép năm',            NULL, 1, 1, 'Trừ vào quỹ phép năm, chỉ chặn theo số ngày phép còn lại'),
   (2, 'OM_DAU',       'Nghỉ ốm',                  30.0, 0, 0, 'Hưởng chế độ BHXH, cần giấy xác nhận'),
   (3, 'KET_HON',      'Nghỉ kết hôn',              3.0, 1, 0, 'Bản thân kết hôn'),
   (4, 'VIEC_TANG',    'Nghỉ việc tang',            3.0, 1, 0, 'Bố mẹ, vợ/chồng, con mất'),
