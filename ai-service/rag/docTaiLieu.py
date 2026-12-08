@@ -1,9 +1,14 @@
 """Đọc văn bản thuần từ tệp quy chế (.md, .pdf, .docx) và chặn đường dẫn ra ngoài thư mục tài liệu."""
 
 import unicodedata
+import zipfile
 from pathlib import Path, PureWindowsPath
 
 DUOI_HO_TRO = {".md", ".pdf", ".docx"}
+SO_TRANG_PDF_TOI_DA = 300
+DUNG_LUONG_DOCX_GIAI_NEN_TOI_DA = 20 * 1024 * 1024  # 20MB chống ZIP bomb
+SO_MUC_DOCX_TOI_DA = 500
+DO_DAI_VAN_BAN_TOI_DA = 500_000
 
 
 class LoiDocTaiLieu(Exception):
@@ -32,10 +37,16 @@ def _docPdf(duongDan: Path) -> str:
     from pypdf import PdfReader
 
     trang = PdfReader(str(duongDan)).pages
+    if len(trang) > SO_TRANG_PDF_TOI_DA:
+        raise LoiDocTaiLieu(400, f"Tệp PDF vượt quá giới hạn {SO_TRANG_PDF_TOI_DA} trang")
     return "\n".join((t.extract_text() or "") for t in trang)
 
 
 def _docDocx(duongDan: Path) -> str:
+    with zipfile.ZipFile(duongDan) as tepNen:
+        thongTin = tepNen.infolist()
+        if len(thongTin) > SO_MUC_DOCX_TOI_DA or sum(m.file_size for m in thongTin) > DUNG_LUONG_DOCX_GIAI_NEN_TOI_DA:
+            raise LoiDocTaiLieu(400, "Tệp .docx có dung lượng giải nén vượt quá giới hạn cho phép")
     from docx import Document
 
     return "\n".join(doan.text for doan in Document(str(duongDan)).paragraphs)
@@ -55,9 +66,13 @@ def docVanBan(duongDan: Path) -> str:
             vanBan = _docPdf(duongDan)
         else:
             vanBan = _docDocx(duongDan)
+    except LoiDocTaiLieu:
+        raise
     except Exception as loi:  # pypdf/python-docx ném nhiều loại lỗi khi tệp hỏng
         raise LoiDocTaiLieu(400, f"Tệp {duoi} bị hỏng hoặc không đọc được") from loi
     vanBan = unicodedata.normalize("NFC", vanBan).replace("\r\n", "\n").replace("\r", "\n")
+    if len(vanBan) > DO_DAI_VAN_BAN_TOI_DA:
+        raise LoiDocTaiLieu(400, "Nội dung tài liệu quá dài so với giới hạn lập chỉ mục")
     if not vanBan.strip():
         # PDF scan (chỉ có ảnh) không có lớp chữ: chưa hỗ trợ OCR
         raise LoiDocTaiLieu(400, "Tài liệu không có nội dung văn bản (PDF dạng ảnh scan chưa được hỗ trợ)")

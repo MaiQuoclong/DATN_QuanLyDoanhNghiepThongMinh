@@ -86,6 +86,7 @@ async function layHopDongHoacLoi(id, ketNoi) {
 // Khóa nhân viên rồi mới khóa hợp đồng (cùng thứ tự với taoHopDong): mọi thay đổi hợp đồng của một người
 // chạy tuần tự, nên kiểm tra chồng thời gian không bị lọt khi gia hạn và tạo mới cùng lúc
 async function khoaVaLayHopDong(nguoiDung, id, ketNoi) {
+  if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể thao tác hợp đồng');
   const nhanVienId = await hopDongRepository.layNhanVienCuaHopDong(id, ketNoi);
   if (!nhanVienId) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
   await nhanVienRepository.khoaNhanVien(nhanVienId, ketNoi);
@@ -278,6 +279,7 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
   const canhBao = await chayTransaction(async (ketNoi) => {
     const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
     if (hopDong.trangThai !== 'HIEU_LUC') throw new LoiUngDung(409, 'Chỉ điều chỉnh được hợp đồng đang hiệu lực');
+    if (hopDong.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể điều chỉnh hợp đồng');
 
     const truong = {};
     const moTa = [];

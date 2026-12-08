@@ -72,7 +72,8 @@ def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict
 
     taiLieuHienCo {id: maTaiLieu}: khớp cả mã, vì sau `khoiTaoCsdl` id tự tăng có thể cấp lại cho tài liệu
     khác trong khi vector của tài liệu cũ cùng id vẫn còn trong Chroma → không trích dẫn nhầm tài liệu cũ."""
-    ketQua = khoVector.timKiem(nhung.nhungCauHoi(cauHoi), SO_DOAN_TRUY_HOI)
+    idsLoc = list(taiLieuHienCo.keys()) if taiLieuHienCo is not None else taiLieuIdsHienCo
+    ketQua = khoVector.timKiem(nhung.nhungCauHoi(cauHoi), SO_DOAN_TRUY_HOI, taiLieuIdsHienCo=idsLoc)
     if taiLieuHienCo is not None:
         ketQua = [k for k in ketQua if taiLieuHienCo.get(k["taiLieuId"]) == k["maTaiLieu"]]
     elif taiLieuIdsHienCo is not None:
@@ -104,12 +105,13 @@ def _khuThe(vanBan: str) -> str:
     return vanBan.replace("<", "‹").replace(">", "›")
 
 
-# Các cách LLM nói "quy chế không có nội dung này" (chưa quy định / chưa có thông tin / không đề cập / không tìm thấy)
+# Các cách LLM nói "quy chế không có nội dung này" (chưa quy định / chưa có thông tin / ngoài phạm vi)
 _MAU_CHUA_QUY_DINH = re.compile(
-    r"(chưa|không)\s+(được\s+|có\s+)?(thông\s+tin\s+)?(quy\s+định|đề\s+cập|nêu)|không\s+tìm\s+thấy|không\s+có\s+thông\s+tin",
+    r"(chưa|không)\s+(được\s+|có\s+)?(thông\s+tin\s+)?(quy\s+định|đề\s+cập|nêu)|"
+    r"không\s+tìm\s+thấy|không\s+có\s+thông\s+tin|ngoài\s+phạm\s+vi|không\s+(hỗ\s+trợ|liên\s+quan)",
     re.IGNORECASE,
 )
-DO_DAI_TOI_DA_TRA_LOI_TU_CHOI = 300
+DO_DAI_TOI_DA_TRA_LOI_TU_CHOI = 500
 
 
 def _laTraLoiChuaQuyDinh(vanBan: str) -> bool:
@@ -210,7 +212,7 @@ def hoiDap(
     if not doanTruyHoi:
         cheDo, traLoi, nguon = "KHONG_TIM_THAY", TRA_LOI_KHONG_TIM_THAY, []
     else:
-        nguCanh = "\n\n".join(f"[{i + 1}] {_nhanViTri(d)}:\n{_khuThe(d['noiDung'])}" for i, d in enumerate(doanTruyHoi))
+        nguCanh = "\n\n".join(f"[{i + 1}] {_khuThe(_nhanViTri(d))}:\n{_khuThe(d['noiDung'])}" for i, d in enumerate(doanTruyHoi))
         # Khử thẻ ở câu hỏi và tài liệu: không chèn được "</tai_lieu><tai_lieu>[1] điều giả" vào prompt
         tinNhan = _lichSuChoLlm(phienId, dauPhien) + [
             {"role": "user", "content": f"<tai_lieu>\n{nguCanh}\n</tai_lieu>\n\nCâu hỏi: {_khuThe(cauHoi)}"}

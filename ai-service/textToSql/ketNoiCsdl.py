@@ -12,6 +12,8 @@ import pymysql
 from cauHinh import layCauHinh
 
 MA_LOI_QUA_THOI_GIAN = 1969  # ER_STATEMENT_TIMEOUT (MariaDB)
+DO_DAI_O_TOI_DA = 2000
+TONG_BYTE_KET_QUA_TOI_DA = 2 * 1024 * 1024  # 2MB
 
 
 class LoiCsdl(Exception):
@@ -35,7 +37,9 @@ def _chuanHoa(giaTri):
         giay = int(giaTri.total_seconds())
         return f"{giay // 3600:02d}:{giay % 3600 // 60:02d}:{giay % 60:02d}"
     if isinstance(giaTri, (bytes, bytearray)):
-        return giaTri.decode("utf-8", errors="replace")
+        giaTri = giaTri.decode("utf-8", errors="replace")
+    if isinstance(giaTri, str) and len(giaTri) > DO_DAI_O_TOI_DA:
+        return giaTri[:DO_DAI_O_TOI_DA].rstrip() + "…"
     return giaTri
 
 
@@ -97,5 +101,13 @@ def chayTruyVan(sql: str, gioiHanDong: int, thoiGianToiDa: float | None = None) 
     biCatBot = len(dongGoc) > gioiHanDong
     dongGoc = list(dongGoc[:gioiHanDong])
     cot = [{"ten": ten, "kieu": _kieuCot([d[i] for d in dongGoc])} for i, ten in enumerate(tenCot)]
-    dong = [[_chuanHoa(gt) for gt in d] for d in dongGoc]
+    dong = []
+    tongByte = 0
+    for d in dongGoc:
+        hang = [_chuanHoa(gt) for gt in d]
+        tongByte += sum(len(gt.encode("utf-8")) if isinstance(gt, str) else 16 for gt in hang)
+        if tongByte > TONG_BYTE_KET_QUA_TOI_DA and dong:
+            biCatBot = True
+            break
+        dong.append(hang)
     return {"cot": cot, "dong": dong, "soDong": len(dong), "biCatBot": biCatBot}

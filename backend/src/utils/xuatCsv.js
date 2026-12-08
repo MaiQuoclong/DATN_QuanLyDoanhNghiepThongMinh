@@ -5,7 +5,7 @@ const LA_SO = /^-?\d+(\.\d+)?$/;
 
 function oCsv(giaTri) {
   let s = String(giaTri ?? '');
-  if (/^[=+\-@|%\t\r]/.test(s) && typeof giaTri !== 'number' && !LA_SO.test(s)) s = `'${s}`;
+  if (/^[=+\-@|%\t\r\n]/.test(s) && typeof giaTri !== 'number' && !LA_SO.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

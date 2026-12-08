@@ -386,7 +386,8 @@ async function duyetYeuCau(nguoiDung, id, diaChiIP) {
 async function tuChoiYeuCau(nguoiDung, id, { lyDoTuChoi }, diaChiIP) {
   const { nhanVienId, maNhanVien } = await kiemTraQuyenDuyet(nguoiDung, id);
   await chayTransaction(async (ketNoi) => {
-    await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
+    const yeuCau = await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
+    await chanThangDaChot(yeuCau.ngayCanDieuChinh, ketNoi);
     await chamCongRepository.capNhatKetQuaDuyet(
       id,
       {

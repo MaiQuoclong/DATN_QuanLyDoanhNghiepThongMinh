@@ -81,7 +81,7 @@ function BoCucChinh() {
               <NavLink
                 key={tab.duongDan}
                 to={tab.duongDan ? `${moduleHienTai.duongDan}/${tab.duongDan}` : moduleHienTai.duongDan}
-                end
+                end={tab.duongDan === ''}
                 className={({ isActive }) => (isActive ? 'tabPill dangChon' : 'tabPill')}
               >
                 {tab.ten}

@@ -16,9 +16,11 @@ import {
 
 const MAU = ['#1f5f57', '#f5c518', '#ea8a0c', '#16a34a', '#6b7280', '#dc2626'];
 
+const dinhDangSo = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('vi-VN') : v);
+
 // Biểu đồ theo gợi ý của ai-service: bieuDo = { loai: COT | DUONG | TRON | BANG, x, y[] }
 function BieuDoKetQua({ bieuDo, cot, dong }) {
-  if (!bieuDo || bieuDo.loai === 'BANG' || !bieuDo.x || !bieuDo.y?.length) return null;
+  if (!bieuDo || bieuDo.loai === 'BANG' || !bieuDo.x || !bieuDo.y?.length || !dong?.length) return null;
   const viTri = Object.fromEntries(cot.map((c, i) => [c.ten, i]));
   if (viTri[bieuDo.x] === undefined || bieuDo.y.some((y) => viTri[y] === undefined)) return null;
   const duLieu = dong.map((d) => ({
@@ -36,7 +38,7 @@ function BieuDoKetQua({ bieuDo, cot, dong }) {
             <Cell key={i} fill={MAU[i % MAU.length]} />
           ))}
         </Pie>
-        <Tooltip />
+        <Tooltip formatter={dinhDangSo} />
         <Legend />
       </PieChart>
     );
@@ -46,8 +48,8 @@ function BieuDoKetQua({ bieuDo, cot, dong }) {
       <BieuDo data={duLieu}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey={bieuDo.x} />
-        <YAxis />
-        <Tooltip />
+        <YAxis width={85} tickFormatter={dinhDangSo} />
+        <Tooltip formatter={dinhDangSo} />
         <Legend />
         {bieuDo.y.map((y, i) =>
           bieuDo.loai === 'DUONG' ? (

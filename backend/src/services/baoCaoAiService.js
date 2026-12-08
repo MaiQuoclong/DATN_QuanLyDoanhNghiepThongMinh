@@ -25,9 +25,10 @@ async function tinhPhamVi(nguoiDung) {
   if (vaiTro.includes('giamDoc') || vaiTro.includes('HR')) return { cheDoPhamVi: TOAN_CONG_TY, phongBanIds: [] };
   if (vaiTro.includes('quanLy')) {
     const phongBanIds = nguoiDung.nhanVienId ? await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId) : [];
-    if (phongBanIds.length > 0 || !nguoiDung.nhanVienId) return { cheDoPhamVi: PHONG_BAN, phongBanIds };
+    if (phongBanIds.length > 0) return { cheDoPhamVi: PHONG_BAN, phongBanIds };
   }
   if (vaiTro.includes('Admin')) return { cheDoPhamVi: HE_THONG, phongBanIds: [] };
+  if (vaiTro.includes('quanLy') && !nguoiDung.nhanVienId) return { cheDoPhamVi: PHONG_BAN, phongBanIds: [] };
   return { cheDoPhamVi: CA_NHAN, phongBanIds: [] };
 }
 

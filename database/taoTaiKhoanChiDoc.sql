@@ -16,7 +16,9 @@ GRANT SELECT ON quanlydoanhnghiepthongminh.chucdanh                  TO 'aiReado
 GRANT SELECT ON quanlydoanhnghiepthongminh.chucdanhphongban          TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 GRANT SELECT ON quanlydoanhnghiepthongminh.dexuatkhenthuongkyluat    TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 GRANT SELECT ON quanlydoanhnghiepthongminh.dondexuatnghiphep         TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
-GRANT SELECT ON quanlydoanhnghiepthongminh.hopdonglaodong            TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
+GRANT SELECT (id, maHopDong, nhanVienId, loaiHopDong, ngayBatDau, ngayKetThuc,
+              luongCoBan, mucPhuCap, trangThai, ngayTao)
+  ON quanlydoanhnghiepthongminh.hopdonglaodong TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 GRANT SELECT ON quanlydoanhnghiepthongminh.kydanhgiakpi              TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 GRANT SELECT ON quanlydoanhnghiepthongminh.lichsuhopdong             TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';
 GRANT SELECT ON quanlydoanhnghiepthongminh.loainghiphep              TO 'aiReadonly'@'localhost', 'aiReadonly'@'127.0.0.1';

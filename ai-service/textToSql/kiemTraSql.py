@@ -38,6 +38,9 @@ BANG_DANH_MUC = {"phongban", "chucdanh", "chucdanhphongban", "loainghiphep", "ky
 
 DO_DAI_TOI_DA = 4000
 OFFSET_TOI_DA = 10000
+SO_BANG_TOI_DA = 8
+SO_JOIN_TOI_DA = 6
+DO_SAU_TRUY_VAN_CON_TOI_DA = 3
 
 HAM_CAM = {
     "SLEEP",
@@ -67,6 +70,21 @@ HAM_CAM = {
     "SYS_EXEC",
     "EXTRACTVALUE",
     "UPDATEXML",
+    # Chống SQL DoS (cạn RAM / CPU / ReDoS)
+    "REPEAT",
+    "PAD",
+    "LPAD",
+    "RPAD",
+    "SPACE",
+    "POW",
+    "POWER",
+    "EXP",
+    "REGEXP",
+    "RLIKE",
+    "REGEXP_LIKE",
+    "REGEXP_REPLACE",
+    "REGEXP_SUBSTR",
+    "REGEXP_INSTR",
 }
 
 # Hàm CURRENT_* chỉ cho phép ngày/giờ (chặn CURRENT_USER, CURRENT_SCHEMA = DATABASE(), CURRENT_VERSION = VERSION())
@@ -102,8 +120,6 @@ HAM_LA_DUOC_PHEP = {
     "IFNULL",
     "NULLIF",
     "GROUP_CONCAT",
-    "LPAD",
-    "RPAD",
     "FORMAT",
     "TRUNCATE",
 }
@@ -164,12 +180,34 @@ def _tenHam(node: exp.Func) -> str:
     return node.sql_name().upper()
 
 
+def _doSauTruyVanCon(node: exp.Expression) -> int:
+    sau = 0
+    cha = node.parent
+    while cha is not None:
+        if isinstance(cha, exp.Subquery):
+            sau += 1
+        cha = cha.parent
+    return sau
+
+
 def _kiemTraCauTruc(goc: exp.Expression) -> None:
+    soJoin = 0
     for node in goc.walk():
         if isinstance(node, NODE_CAM):
             raise LoiSqlKhongHopLe("Chỉ hỗ trợ truy vấn đọc dữ liệu (SELECT)")
         if isinstance(node, exp.Select) and node.args.get("locks"):
             raise LoiSqlKhongHopLe("Không được khóa dữ liệu khi truy vấn")
+        if isinstance(node, exp.Subquery) and _doSauTruyVanCon(node) + 1 > DO_SAU_TRUY_VAN_CON_TOI_DA:
+            raise LoiSqlKhongHopLe("Câu truy vấn lồng nhau quá sâu")
+        if isinstance(node, exp.Join):
+            soJoin += 1
+            if soJoin > SO_JOIN_TOI_DA:
+                raise LoiSqlKhongHopLe("Câu truy vấn ghép quá nhiều bảng")
+            kieu = str(node.args.get("kind") or "").upper()
+            if kieu == "CROSS":
+                raise LoiSqlKhongHopLe("Không hỗ trợ phép ghép tích Đề-các (CROSS JOIN)")
+        if isinstance(node, exp.RegexpLike):
+            raise LoiSqlKhongHopLe("Không được dùng biểu thức chính quy (REGEXP/RLIKE)")
         if isinstance(node, exp.Func):
             ten = _tenHam(node)
             if ten in HAM_CAM or (type(node).__name__.startswith("Current") and type(node) not in HAM_HIEN_TAI_DUOC_PHEP):
@@ -194,6 +232,8 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
     for w in goc.find_all(exp.With):
         if w is not withGoc:
             raise LoiSqlKhongHopLe("Chỉ hỗ trợ WITH ở đầu câu truy vấn")
+        if w.args.get("recursive"):
+            raise LoiSqlKhongHopLe("Không hỗ trợ truy vấn đệ quy (WITH RECURSIVE)")
     tenCte = {cte.alias_or_name.lower() for cte in goc.find_all(exp.CTE)}
     if tenCte & (set(BANG) | BANG_HE_THONG):
         raise LoiSqlKhongHopLe("Tên CTE không được trùng tên bảng")
@@ -220,6 +260,8 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
                 raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {ten}")
             raise LoiSqlKhongHopLe("Câu truy vấn dùng bảng không được hỗ trợ")
         bangThat.append(bang)
+    if len(bangThat) > SO_BANG_TOI_DA:
+        raise LoiSqlKhongHopLe("Câu truy vấn dùng quá nhiều bảng")
 
     # HE_THONG không có bảng nhanvien; nguoiDungId ở đó là khóa liên kết tài khoản (nguoidungvaitro, nhatkyhethong)
     cotCam = COT_CAM_TOAN_CUC if cheDoPhamVi == HE_THONG else COT_CAM_TOAN_CUC | COT_NHAN_VIEN_CAM
@@ -245,16 +287,17 @@ class _PhamVi:
         # -1: không khớp nhân viên nào (người hỏi không có hồ sơ) → bảng "của chính mình" rỗng, không lỗi
         self.nhanVienId = int(nhanVienId) if nhanVienId else -1
         if cheDo == PHONG_BAN:
-            self.dieuKienNguoi = f"IN ({_truyVanNhanVienTrongPhamVi(phongBanIds)})"
+            self.dieuKienNguoi = f"IN ({_truyVanNhanVienTrongPhamVi(phongBanIds, self.nhanVienId)})"
         else:
             self.dieuKienNguoi = f"= {self.nhanVienId}"
 
 
-def _truyVanNhanVienTrongPhamVi(phongBanIds: list[int]) -> str:
+def _truyVanNhanVienTrongPhamVi(phongBanIds: list[int], nhanVienId: int = -1) -> str:
     danhSach = ", ".join(str(int(i)) for i in phongBanIds)
+    themBanThan = f" OR id = {int(nhanVienId)}" if nhanVienId > 0 else ""
     return (
         "SELECT id FROM nhanvien WHERE chucDanhPhongBanId IN "
-        f"(SELECT id FROM chucdanhphongban WHERE phongBanId IN ({danhSach}))"
+        f"(SELECT id FROM chucdanhphongban WHERE phongBanId IN ({danhSach})){themBanThan}"
     )
 
 
@@ -292,7 +335,8 @@ def _truyVanThayThe(tenBang: str, phamVi: _PhamVi) -> str:
         sql = f"SELECT {', '.join(cotCuaBang('nhanvien'))} FROM nhanvien"
         if cheDo == PHONG_BAN:
             danhSach = ", ".join(str(int(i)) for i in phamVi.phongBanIds)
-            sql += f" WHERE chucDanhPhongBanId IN (SELECT id FROM chucdanhphongban WHERE phongBanId IN ({danhSach}))"
+            themBanThan = f" OR id = {int(phamVi.nhanVienId)}" if phamVi.nhanVienId > 0 else ""
+            sql += f" WHERE chucDanhPhongBanId IN (SELECT id FROM chucdanhphongban WHERE phongBanId IN ({danhSach})){themBanThan}"
         elif cheDo == CA_NHAN:
             sql += f" WHERE id = {phamVi.nhanVienId}"
         return sql

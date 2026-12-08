@@ -18,6 +18,7 @@ async function layMocMatKhau(nguoiDungId) {
     `SELECT
         MAX(CASE WHEN hanhDong = 'RESET_MAT_KHAU_TAM' THEN id END) AS idReset,
         MAX(CASE WHEN hanhDong = 'DOI_MAT_KHAU' THEN id END) AS idDoi,
+        MAX(id) AS idThayDoiGanNhat,
         TIMESTAMPDIFF(SECOND, MAX(CASE WHEN hanhDong = 'RESET_MAT_KHAU_TAM' THEN thoiGianTao END), NOW()) AS giayTuReset,
         TIMESTAMPDIFF(SECOND, MAX(thoiGianTao), NOW()) AS giayTuThayDoiGanNhat
        FROM nhatkyhethong

@@ -58,6 +58,8 @@ def lapChiMuc(yeuCau: YeuCauLapChiMuc):
     doan = chiaDoan(vanBan)
     if not doan:
         raise HTTPException(status_code=400, detail="Tài liệu không có nội dung để lập chỉ mục")
+    if len(doan) > 500:
+        raise HTTPException(status_code=400, detail="Tài liệu tách ra quá nhiều đoạn (tối đa 500 đoạn mỗi tài liệu)")
     try:
         with _khoaLapChiMuc:
             vectors = nhung.nhungDoan([d.noiDung for d in doan])

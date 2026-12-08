@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
@@ -131,9 +132,9 @@ function TrangBangCong() {
   useEffect(() => {
     goiApi
       .get('/phongBan')
-      .then((kq) => setPhongBan(kq.data))
+      .then((kq) => setPhongBan(locPhongBanTrongPhamVi(kq.data, nguoiDung)))
       .catch(() => {});
-  }, []);
+  }, [nguoiDung]);
 
   const tai = useCallback(() => {
     goiApi

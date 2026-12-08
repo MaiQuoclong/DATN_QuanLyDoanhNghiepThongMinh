@@ -246,6 +246,7 @@ function BangLoaiNghiPhep({ laHR }) {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
+  const [dangDoiTrangThai, setDangDoiTrangThai] = useState(false);
 
   const tai = useCallback(() => {
     goiApi
@@ -266,7 +267,11 @@ function BangLoaiNghiPhep({ laHR }) {
       khoa: 'soNgayToiDa',
       tieuDe: 'Tối đa',
       canPhai: true,
-      hienThi: (d) => (d.soNgayToiDa === null ? 'Không giới hạn' : `${d.soNgayToiDa} ngày/${d.truVaoQuyPhepNam ? 'đơn' : 'năm'}`),
+      hienThi: (d) => {
+        if (d.soNgayToiDa === null) return d.truVaoQuyPhepNam ? 'Theo quỹ phép năm' : 'Không giới hạn';
+        if (d.truVaoQuyPhepNam) return `${d.soNgayToiDa} ngày/đơn (theo quỹ)`;
+        return `${d.soNgayToiDa} ngày/năm${d.maLoai === 'OM_DAU' ? ' (tăng theo thâm niên)' : ''}`;
+      },
     },
     { khoa: 'coLuong', tieuDe: 'Lương', hienThi: (d) => (d.coLuong ? 'Có lương' : 'Không lương') },
     { khoa: 'truVaoQuyPhepNam', tieuDe: 'Trừ quỹ phép', hienThi: (d) => (d.truVaoQuyPhepNam ? 'Có' : 'Không') },
@@ -275,6 +280,8 @@ function BangLoaiNghiPhep({ laHR }) {
   ];
 
   const doiTrangThai = async (loai) => {
+    if (dangDoiTrangThai) return;
+    setDangDoiTrangThai(true);
     try {
       const kq = await goiApi.patch(`/loaiNghiPhep/${loai.id}`, {
         trangThai: loai.trangThai === 'DANG_AP_DUNG' ? 'NGUNG_AP_DUNG' : 'DANG_AP_DUNG',
@@ -284,6 +291,8 @@ function BangLoaiNghiPhep({ laHR }) {
       tai();
     } catch (e) {
       baoLoi(e.message);
+    } finally {
+      setDangDoiTrangThai(false);
     }
   };
 
@@ -358,6 +367,7 @@ function BangLoaiNghiPhep({ laHR }) {
             const moi = chuyenGiaTriLoai(giaTri);
             const cu = { ...dangSua, soNgayToiDa: dangSua.soNgayToiDa ?? '', moTa: dangSua.moTa ?? '' };
             const body = Object.fromEntries(Object.entries(moi).filter(([khoa, gt]) => gt !== cu[khoa]));
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             await goiApi.patch(`/loaiNghiPhep/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong('Cập nhật loại nghỉ phép thành công');

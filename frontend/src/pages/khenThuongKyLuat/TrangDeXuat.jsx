@@ -33,9 +33,17 @@ const truongNguoiKy = (dsNguoiKy) => ({
     (typeof dsNguoiKy === 'function' ? dsNguoiKy(g) : dsNguoiKy).map((n) => ({ giaTri: n.id, nhan: `${n.maNhanVien} - ${n.hoVaTen}` })),
 });
 
-const truongDeXuat = ({ coNhanVien, dsNguoiKy }) => [
+const truongDeXuat = ({ coNhanVien, dsNguoiKy, boQuaNhanVienId }) => [
   ...(coNhanVien
-    ? [{ ten: 'nhanVienId', nhan: 'Nhân viên', kieu: 'nhanVien', batBuoc: true, locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'] } }]
+    ? [
+        {
+          ten: 'nhanVienId',
+          nhan: 'Nhân viên',
+          kieu: 'nhanVien',
+          batBuoc: true,
+          locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+        },
+      ]
     : []),
   ...(coNhanVien ? [{ ten: 'loaiDeXuat', nhan: 'Loại', kieu: 'select', batBuoc: true, luaChon: thanhLuaChon(NHAN_LOAI_KTKL) }] : []),
   ...truongNoiDung,
@@ -228,6 +236,7 @@ function TrangDeXuat() {
           moTa={laHR ? 'Quyết định chỉ được ban hành (và tính vào lương) khi Giám đốc được chọn ký.' : undefined}
           truong={truongDeXuat({
             coNhanVien: true,
+            boQuaNhanVienId: nguoiDung.nhanVienId,
             // Giám đốc không ký quyết định về chính mình: bỏ nhân viên đang chọn khỏi danh sách người ký
             dsNguoiKy: laHR ? (g) => dsKyDuoc.filter((n) => String(n.id) !== String(g.nhanVienId)) : null,
           })}

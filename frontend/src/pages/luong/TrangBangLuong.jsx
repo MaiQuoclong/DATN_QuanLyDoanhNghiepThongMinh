@@ -138,7 +138,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
                 <NutBam bienThe="phu" bieuTuong={RefreshCw} disabled={dangGui} onClick={() => thucHien('tinhLai')}>
                   Tính lại
                 </NutBam>
-                <NutBam bienThe="phu" bieuTuong={Trash2} onClick={() => setDangXoa(true)}>
+                <NutBam bienThe="phu" bieuTuong={Trash2} disabled={dangGui} onClick={() => setDangXoa(true)}>
                   Xóa
                 </NutBam>
                 <NutBam bieuTuong={Send} disabled={dangGui} onClick={() => thucHien('guiDuyet')}>
@@ -146,12 +146,12 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
                 </NutBam>
               </>
             )}
-            {laGiamDoc && bang.trangThai === 'CHO_DUYET' && (
+            {laGiamDoc && bang.trangThai === 'CHO_DUYET' && bang.nguoiLapId !== nhanVienIdCuaToi && (
               <>
-                <NutBam bienThe="phu" bieuTuong={Undo2} onClick={() => setDangTraLai(true)}>
+                <NutBam bienThe="phu" bieuTuong={Undo2} disabled={dangGui} onClick={() => setDangTraLai(true)}>
                   Trả lại
                 </NutBam>
-                <NutBam bieuTuong={Check} onClick={() => setDangDuyet(true)}>
+                <NutBam bieuTuong={Check} disabled={dangGui} onClick={() => setDangDuyet(true)}>
                   Duyệt
                 </NutBam>
               </>
@@ -215,6 +215,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
                 .filter(([k, v]) => v !== dangSua[k]),
             );
             if (Object.values(body).some(Number.isNaN)) throw new Error('Các khoản phải là số');
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             await goiApi.patch(`/phieuLuong/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong('Cập nhật phiếu lương thành công');
@@ -413,13 +414,20 @@ function BaoCaoQuyLuong() {
   const [loi, setLoi] = useState('');
 
   useEffect(() => {
+    let daHuy = false;
     goiApi
       .get('/bangLuong/baoCao', { params: { nam } })
       .then((kq) => {
+        if (daHuy) return;
         setBaoCao(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        if (!daHuy) setLoi(e.message);
+      });
+    return () => {
+      daHuy = true;
+    };
   }, [nam]);
 
   const duLieuBieuDo = (baoCao?.theoThang ?? []).map((t) => ({ ten: `T${t.thang}`, tongThuNhap: t.tongThuNhap }));

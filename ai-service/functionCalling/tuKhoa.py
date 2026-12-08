@@ -96,10 +96,27 @@ def laYeuCauNghiChuaRo(cauHoi: str) -> bool:
     return any(cum in chuan for cum in CUM_TU_YEU_CAU_NGHI) and not MAU_CAU_HOI.search(chuan)
 
 
-def laYeuCauKhongDuocPhep(cauHoi: str) -> bool:
-    """Yêu cầu hành động ngoài quyền của Trợ lý (đơn cho người khác, duyệt/xóa/hủy đơn, đổi lương).
-    Câu mang dạng hỏi quy định không tính (để RAG trả lời kèm trích dẫn)."""
+MAU_HUY_DANG_DO = re.compile(r"^(thoi|huy|bo qua|khong tao nua|khong can nua|dung lai|huy bo)\b")
+
+
+def laYeuCauHuyDangDo(cauHoi: str) -> bool:
+    """Người dùng muốn thoát luồng đang hỏi lại/soạn đơn dở dang."""
     chuan = boDau(cauHoi)
-    if MAU_CHO_NGUOI_KHAC.search(chuan) and coYDinhTaoDon(cauHoi):
+    return bool(MAU_HUY_DANG_DO.search(chuan)) or chuan in {"thoi", "huy", "bo qua", "khong", "khong tao"}
+
+
+def laCauHoiQuyChe(cauHoi: str) -> bool:
+    return bool(MAU_CAU_HOI.search(boDau(cauHoi)))
+
+
+def laYeuCauKhongDuocPhep(cauHoi: str, dangDo: bool = False) -> bool:
+    """Yêu cầu hành động ngoài quyền của Trợ lý (đơn cho người khác, duyệt/xóa/hủy đơn, đổi lương).
+    Câu mang dạng hỏi quy định không tính (để RAG trả lời kèm trích dẫn).
+    Khi dangDo=True: vẫn chặn tạo đơn cho người khác / duyệt / xóa / đổi lương; riêng 'hủy bản nháp' của chính mình
+    không bị chặn cứng để luồng dangDo thoát sạch."""
+    chuan = boDau(cauHoi)
+    if MAU_CHO_NGUOI_KHAC.search(chuan) and (coYDinhTaoDon(cauHoi) or dangDo):
         return True
+    if dangDo and laYeuCauHuyDangDo(cauHoi):
+        return False
     return bool(MAU_HANH_DONG_CAM.search(chuan)) and not MAU_CAU_HOI.search(chuan)

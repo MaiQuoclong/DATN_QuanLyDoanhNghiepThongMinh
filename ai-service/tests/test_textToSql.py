@@ -411,8 +411,9 @@ def test_loiCsdlSuaMotLan(giaLap):
     giaLap["llm"] = [{"sql": "SELECT x FROM phongban"}, {"sql": "SELECT tenPhongBan, 1 AS so FROM phongban"}]
     kq = xuLy()
     assert kq["loaiPhanHoi"] == "KET_QUA" and len(giaLap["sqlChay"]) == 2
-    # Lần sửa gửi kèm lỗi CSDL cho LLM
-    assert "Unknown column" in giaLap["tinNhan"][1][1][-1]["content"]
+    # Lần sửa gửi kèm nhóm lỗi CSDL đã rút gọn cho LLM (không lộ tên cột/CSDL thô)
+    noiDungLoi = giaLap["tinNhan"][1][1][-1]["content"]
+    assert "tên cột không tồn tại" in noiDungLoi and "'x'" not in noiDungLoi
 
 
 def test_loiCsdlHaiLan_tuChoi(giaLap):

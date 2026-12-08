@@ -19,10 +19,18 @@ const KICH_THUOC = 20;
 const homNay = () => new Date().toLocaleDateString('en-CA');
 
 // Trường lập quyết định trực tiếp (chỉ Giám đốc, tự ký)
-export function truongQuyetDinh({ coNhanVien = true, coLoai = true } = {}) {
+export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVienId = null } = {}) {
   return [
     ...(coNhanVien
-      ? [{ ten: 'nhanVienId', nhan: 'Nhân viên', kieu: 'nhanVien', batBuoc: true, locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'] } }]
+      ? [
+          {
+            ten: 'nhanVienId',
+            nhan: 'Nhân viên',
+            kieu: 'nhanVien',
+            batBuoc: true,
+            locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+          },
+        ]
       : []),
     ...(coLoai ? [{ ten: 'loaiQuyetDinh', nhan: 'Loại', kieu: 'select', batBuoc: true, luaChon: thanhLuaChon(NHAN_LOAI_KTKL) }] : []),
     { ten: 'tieuDe', nhan: 'Tiêu đề', batBuoc: true, rongHet: true },
@@ -168,7 +176,7 @@ function TrangQuyetDinh() {
         <HopThoaiBieuMau
           tieuDe="Lập quyết định khen thưởng - kỷ luật"
           moTa="Bạn là người ký quyết định này"
-          truong={truongQuyetDinh()}
+          truong={truongQuyetDinh({ boQuaNhanVienId: nguoiDung.nhanVienId })}
           giaTriBanDau={{ ngayBanHanh: homNay() }}
           nhanNutGui="Ban hành"
           thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh, thongTinThang)}

@@ -120,6 +120,10 @@ async function suaPhongBan(nguoiDung, id, body, diaChiIP) {
   if (truong.tenPhongBan === '') throw new LoiUngDung(400, 'Tên phòng ban không được để trống');
 
   await chayTransaction(async (ketNoi) => {
+    // Đổi phòng ban cha: khóa toàn bộ bảng phongban theo id tăng dần để chặn hai request song song tạo vòng (A->B và B->A)
+    if (truong.phongBanChaId !== undefined) {
+      await ketNoi.execute('SELECT id FROM phongban ORDER BY id FOR UPDATE');
+    }
     const phongBan = await khoaPhongBanHoacLoi(id, ketNoi);
     // Chỉ kiểm tra khi thật sự đổi phòng cha (phòng cha cũ có thể đã ngừng hoạt động)
     if (truong.phongBanChaId && truong.phongBanChaId !== phongBan.phongBanChaId) {
@@ -226,10 +230,11 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP) 
     if (nhanVien.trangThaiLamViec === 'DA_NGHI_VIEC' || nhanVien.trangThaiLamViec === 'TAM_NGHI') {
       throw new LoiUngDung(409, 'Chỉ bổ nhiệm nhân viên đang làm việc');
     }
-    // Đọc trạng thái tài khoản có khóa (nhanvien -> nguoidung): Admin khóa song song không lọt qua
-    if (nhanVien.nguoiDungId) {
-      nhanVien.trangThaiTaiKhoan = await nguoiDungRepository.khoaVaLayTrangThai(nhanVien.nguoiDungId, ketNoi);
+    if (!nhanVien.nguoiDungId) {
+      throw new LoiUngDung(409, 'Nhân viên chưa có tài khoản đăng nhập nên không thể bổ nhiệm làm trưởng bộ phận');
     }
+    // Đọc trạng thái tài khoản có khóa (nhanvien -> nguoidung): Admin khóa song song không lọt qua
+    nhanVien.trangThaiTaiKhoan = await nguoiDungRepository.khoaVaLayTrangThai(nhanVien.nguoiDungId, ketNoi);
     if (nhanVien.trangThaiTaiKhoan === 'KHOA') {
       throw new LoiUngDung(409, 'Tài khoản của nhân viên đang bị khóa, cần Admin mở khóa trước khi bổ nhiệm');
     }
