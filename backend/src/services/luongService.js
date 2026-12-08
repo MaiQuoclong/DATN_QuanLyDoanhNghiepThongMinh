@@ -49,16 +49,22 @@ function tongThuongKpiTheoNhanVien(cacPhieuKpi, luongCoBanTheoNhanVien) {
 async function themTachThuong(cacPhieu) {
   if (!cacPhieu.length) return cacPhieu;
   const cacThang = cacPhieu.map((p) => maThang(p.thang, p.nam)).sort();
-  const kpi = await luongRepository.layKpiNghiemThuTrongThang(
-    khoangNgayCuaThang(cacThang[0]).tuNgay,
-    khoangNgayCuaThang(cacThang[cacThang.length - 1]).denNgay,
-    { nhanVienIds: [...new Set(cacPhieu.map((p) => p.nhanVienId))] },
-  );
+  const tuNgay = khoangNgayCuaThang(cacThang[0]).tuNgay;
+  const denNgay = khoangNgayCuaThang(cacThang[cacThang.length - 1]).denNgay;
+  const nhanVienIds = [...new Set(cacPhieu.map((p) => p.nhanVienId))];
+  const [kpi, quyetDinh] = await Promise.all([
+    luongRepository.layKpiNghiemThuTrongThang(tuNgay, denNgay, { nhanVienIds }),
+    luongRepository.layQuyetDinhTheoNhanVienTrongThang(nhanVienIds, tuNgay, denNgay),
+  ]);
   return cacPhieu.map((p) => {
     const thang = maThang(p.thang, p.nam);
     const kpiThang = kpi.filter((k) => k.nhanVienId === p.nhanVienId && String(k.ngayNghiemThu).slice(0, 7) === thang);
     const thuongKpi = tongThuongKpiTheoNhanVien(kpiThang, new Map([[p.nhanVienId, p.luongCoBan]])).get(p.nhanVienId) ?? 0;
-    return { ...p, thuongKpi, thuongPhatKhac: Number(p.thuongKPI) - thuongKpi };
+    // Quyết định KT/KL ban hành trong tháng của phiếu: tổng có thể khác thuongPhatKhac khi HR chỉnh tay phiếu nháp
+    const cacQuyetDinhKtkl = quyetDinh
+      .filter((q) => q.nhanVienId === p.nhanVienId && String(q.ngayBanHanh).slice(0, 7) === thang)
+      .map(({ soQuyetDinh, loaiQuyetDinh, tieuDe, soTien, ngayBanHanh }) => ({ soQuyetDinh, loaiQuyetDinh, tieuDe, soTien, ngayBanHanh }));
+    return { ...p, thuongKpi, thuongPhatKhac: Number(p.thuongKPI) - thuongKpi, cacQuyetDinhKtkl };
   });
 }
 
@@ -496,6 +502,7 @@ async function xuatExcel(id) {
     'Thưởng/Phạt',
     'Trong đó thưởng KPI',
     'Trong đó khen thưởng - kỷ luật',
+    'Quyết định KT/KL trong tháng',
     'Phụ cấp',
     'Tổng thu nhập',
     'Bảo hiểm',
@@ -517,6 +524,7 @@ async function xuatExcel(id) {
       p.thuongKPI,
       p.thuongKpi,
       p.thuongPhatKhac,
+      p.cacQuyetDinhKtkl.map((q) => `${q.soQuyetDinh} (${q.loaiQuyetDinh === 'KHEN_THUONG' ? '+' : '-'}${q.soTien})`).join('; '),
       p.tongPhuCap,
       p.tongThuNhap,
       p.khauTruBaoHiem,
