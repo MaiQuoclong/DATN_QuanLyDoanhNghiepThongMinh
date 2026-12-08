@@ -75,6 +75,21 @@ function TrangDonCuaToi() {
           trangThai={!coQuy ? undefined : quy.soNgayConLai <= 0 ? 'loi' : 'thanhCong'}
         />
       </div>
+      {quy?.hanMucTheoLoai?.length > 0 && (
+        <div className="luoiThe" style={{ marginBottom: 16 }}>
+          {quy.hanMucTheoLoai.map((h) => (
+            <TheThongKe
+              key={h.loaiNghiPhepId}
+              tieuDe={`${h.tenLoai} năm ${quy.nam}`}
+              giaTri={`${h.soNgayConLai}/${h.mucNam}`}
+              moTa={`ngày còn lại (đã duyệt ${h.soNgayDaDuyet}, chờ duyệt ${h.soNgayChoDuyet})${
+                h.thamNienNam !== null ? ` · thâm niên ${h.thamNienNam} năm` : ''
+              }`}
+              trangThai={h.soNgayConLai <= 0 ? 'loi' : undefined}
+            />
+          ))}
+        </div>
+      )}
 
       <DanhSachDon cheDo="cuaToi" lamMoi={lamMoi} onDaXuLy={taiQuy} />
 
