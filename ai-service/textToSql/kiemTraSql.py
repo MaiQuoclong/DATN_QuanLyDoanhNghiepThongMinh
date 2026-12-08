@@ -175,7 +175,8 @@ def _kiemTraCauTruc(goc: exp.Expression) -> None:
             if ten in HAM_CAM or (type(node).__name__.startswith("Current") and type(node) not in HAM_HIEN_TAI_DUOC_PHEP):
                 raise LoiSqlKhongHopLe(f"Không được dùng hàm {ten}")
             if isinstance(node, exp.Anonymous) and ten not in HAM_LA_DUOC_PHEP:
-                raise LoiSqlKhongHopLe(f"Hàm {ten} không được hỗ trợ")
+                # Tên hàm lạ do LLM sinh: không đưa nguyên văn lên giao diện (chống chèn chữ qua prompt injection)
+                raise LoiSqlKhongHopLe("Câu truy vấn dùng hàm không được hỗ trợ")
 
 
 def _tenCsdlDuAn() -> str:
@@ -214,7 +215,10 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
         if ten not in duocPhep:
             if ten in {"hopdonglaodong", "lichsuhopdong", "bangtonghopluong", "phieuluongnhanvien"}:
                 raise LoiSqlKhongHopLe("Bạn không có quyền truy vấn dữ liệu lương/hợp đồng")
-            raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {bang.name}")
+            # Chỉ nêu tên khi là bảng thật trong schema; tên lạ do LLM sinh không hiện nguyên văn
+            if ten in BANG:
+                raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {ten}")
+            raise LoiSqlKhongHopLe("Câu truy vấn dùng bảng không được hỗ trợ")
         bangThat.append(bang)
 
     # HE_THONG không có bảng nhanvien; nguoiDungId ở đó là khóa liên kết tài khoản (nguoidungvaitro, nhatkyhethong)
