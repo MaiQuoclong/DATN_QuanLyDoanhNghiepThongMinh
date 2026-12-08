@@ -1,10 +1,10 @@
 const { THAM_SO_LUONG, THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const { layNgayLamViec } = require('./tinhNgayNghi');
-const { laCuoiTuan, laNgayLe } = require('./ngayLe');
+const { laCuoiTuan, laNgayLeBaoGomCuoiTuan } = require('./ngayLe');
 
-// Hệ số làm thêm theo loại ngày của bản ghi chấm công (Điều 98)
+// Hệ số làm thêm theo loại ngày của bản ghi chấm công (Điều 98: lễ kể cả rơi cuối tuần vẫn tính 300%)
 function heSoLamThemCuaNgay(ngay) {
-  if (laNgayLe(ngay)) return THAM_SO_LUONG.heSoLamThemNgayLe;
+  if (laNgayLeBaoGomCuoiTuan(ngay)) return THAM_SO_LUONG.heSoLamThemNgayLe;
   if (laCuoiTuan(ngay)) return THAM_SO_LUONG.heSoLamThemCuoiTuan;
   return THAM_SO_LUONG.heSoLamThem;
 }

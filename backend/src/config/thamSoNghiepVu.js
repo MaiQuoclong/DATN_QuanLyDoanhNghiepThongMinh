@@ -15,6 +15,14 @@ const THAM_SO_NGHI_PHEP = {
   soNgayChuyenGiamDoc: 5, // đơn nghỉ dài hơn 5 ngày làm việc chuyển thẳng giamDoc duyệt
   soNgayPhepNamMacDinh: 12, // quỹ phép năm mặc định khi HR cấp hàng loạt
   soNgayDatTruocToiDa: 365, // chỉ được tạo đơn bắt đầu trong vòng 365 ngày tới
+  // Loại nghỉ ốm đau: mức năm theo thâm niên (Luật BHXH 41/2024/QH15 Điều 43, điều kiện làm việc bình thường):
+  // đóng BHXH < 15 năm: soNgayToiDa của loại (30); 15 – < 30 năm: 40; từ 30 năm: 60 ngày làm việc/năm.
+  // Schema không lưu số năm đóng BHXH -> dùng thâm niên từ ngayVaoLam tới 01/01 năm nghỉ. Xét bậc từ cao xuống thấp.
+  cacMaLoaiOmDau: ['OM_DAU'],
+  mucOmDauTheoThamNien: [
+    [30, 60],
+    [15, 40],
+  ],
 };
 
 // Ngày lễ, Tết (Bộ luật Lao động 2019 Điều 112): người lao động nghỉ hưởng nguyên lương, không tính vào công chuẩn,

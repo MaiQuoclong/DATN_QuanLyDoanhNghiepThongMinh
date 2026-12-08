@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import useThongBao from '../../hooks/useThongBao';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import NutBam from '../../components/NutBam';
@@ -10,6 +11,7 @@ import HopThoaiTaoDon from '../../components/nghiPhep/HopThoaiTaoDon';
 
 // Đơn của tôi: quỹ phép năm nay + danh sách đơn, tạo / hủy đơn
 function TrangDonCuaToi() {
+  const { nguoiDung } = useXacThuc();
   const [quy, setQuy] = useState(null);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangTao, setDangTao] = useState(false);
@@ -20,6 +22,7 @@ function TrangDonCuaToi() {
       setMauDon(trangThaiDieuHuong?.mauDon ?? null);
       setDangTao(true);
     }, []),
+    Boolean(nguoiDung.nhanVienId),
   );
 
   const taiQuy = useCallback(() => {
@@ -75,6 +78,21 @@ function TrangDonCuaToi() {
           trangThai={!coQuy ? undefined : quy.soNgayConLai <= 0 ? 'loi' : 'thanhCong'}
         />
       </div>
+      {quy?.hanMucTheoLoai?.length > 0 && (
+        <div className="luoiThe" style={{ marginBottom: 16 }}>
+          {quy.hanMucTheoLoai.map((h) => (
+            <TheThongKe
+              key={h.loaiNghiPhepId}
+              tieuDe={`${h.tenLoai} năm ${quy.nam}`}
+              giaTri={`${h.soNgayConLai}/${h.mucNam}`}
+              moTa={`ngày còn lại (đã duyệt ${h.soNgayDaDuyet}, chờ duyệt ${h.soNgayChoDuyet})${
+                h.thamNienNam !== null ? ` · thâm niên ${h.thamNienNam} năm` : ''
+              }`}
+              trangThai={h.soNgayConLai <= 0 ? 'loi' : undefined}
+            />
+          ))}
+        </div>
+      )}
 
       <DanhSachDon cheDo="cuaToi" lamMoi={lamMoi} onDaXuLy={taiQuy} />
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Check, Plus, X } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
@@ -178,11 +179,13 @@ function DanhSachYeuCau({ cheDo }) {
   const [dangXem, setDangXem] = useState(null);
   const [dangTao, setDangTao] = useState(false);
   const [mauDon, setMauDon] = useState(null);
+  const { nguoiDung } = useXacThuc();
   useMoKhiCoThamSo(
     useCallback((trangThaiDieuHuong) => {
       setMauDon(trangThaiDieuHuong?.mauDon ?? null);
       setDangTao(true);
     }, []),
+    Boolean(nguoiDung.nhanVienId),
   );
 
   const tai = useCallback(() => {
@@ -290,22 +293,24 @@ function DanhSachYeuCau({ cheDo }) {
 
 function TrangDieuChinhCong() {
   const { nguoiDung } = useXacThuc();
+  const [thamSo] = useSearchParams();
   const coQuyenDuyet = nguoiDung.vaiTro.some((vt) => NGUOI_DUYET.includes(vt));
-  const [tab, setTab] = useState(coQuyenDuyet ? 'duyet' : 'cuaToi');
+  const [tab, setTab] = useState(coQuyenDuyet && thamSo.get('tao') !== '1' ? 'duyet' : 'cuaToi');
+  const tabHienThi = thamSo.get('tao') === '1' ? 'cuaToi' : tab;
 
   return (
     <div>
       {coQuyenDuyet && (
         <div className="tabGachChan">
-          <button type="button" className={tab === 'duyet' ? 'dangChon' : ''} onClick={() => setTab('duyet')}>
+          <button type="button" className={tabHienThi === 'duyet' ? 'dangChon' : ''} onClick={() => setTab('duyet')}>
             Cần duyệt
           </button>
-          <button type="button" className={tab === 'cuaToi' ? 'dangChon' : ''} onClick={() => setTab('cuaToi')}>
+          <button type="button" className={tabHienThi === 'cuaToi' ? 'dangChon' : ''} onClick={() => setTab('cuaToi')}>
             Của tôi
           </button>
         </div>
       )}
-      <DanhSachYeuCau key={tab} cheDo={tab} />
+      <DanhSachYeuCau key={tabHienThi} cheDo={tabHienThi} />
     </div>
   );
 }

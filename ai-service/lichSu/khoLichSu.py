@@ -10,12 +10,16 @@ dùng xác nhận. Mỗi lần gọi mở kết nối riêng (an toàn khi FastA
 
 import json
 import sqlite3
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from cauHinh import layCauHinh
+
+_khoaKhoiTao = threading.Lock()
+_dbDaKhoiTao: set[str] = set()
 
 
 class LoiLichSu(Exception):
@@ -34,44 +38,56 @@ def _bayGioMs() -> int:
     return int(time.time() * 1000)
 
 
+def _khoiTaoBang(ketNoi: sqlite3.Connection) -> None:
+    ketNoi.execute("PRAGMA journal_mode=WAL")
+    ketNoi.execute("PRAGMA synchronous=NORMAL")
+    ketNoi.execute(
+        """CREATE TABLE IF NOT EXISTS tinNhan (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            phienId INTEGER NOT NULL,
+            dauPhien TEXT NOT NULL,
+            vaiTro TEXT NOT NULL,
+            noiDung TEXT NOT NULL,
+            nguonJson TEXT NOT NULL DEFAULT '[]',
+            thoiGian TEXT NOT NULL
+        )"""
+    )
+    ketNoi.execute("CREATE INDEX IF NOT EXISTS idxTinNhanPhien ON tinNhan(phienId, dauPhien, id)")
+    # Nâng cấp tệp cũ (5.4): cột dữ liệu có cấu trúc của tin trợ lý (loaiPhanHoi, banNhapId, thamSo...)
+    cacCot = {d["name"] for d in ketNoi.execute("PRAGMA table_info(tinNhan)").fetchall()}
+    if "duLieuJson" not in cacCot:
+        ketNoi.execute("ALTER TABLE tinNhan ADD COLUMN duLieuJson TEXT")
+    ketNoi.execute(
+        """CREATE TABLE IF NOT EXISTS banNhapDon (
+            id TEXT PRIMARY KEY,
+            phienId INTEGER NOT NULL,
+            dauPhien TEXT NOT NULL,
+            nguoiDungId INTEGER NOT NULL,
+            loai TEXT NOT NULL,
+            thamSoJson TEXT NOT NULL,
+            trangThai TEXT NOT NULL,
+            ketQuaJson TEXT,
+            hetHan INTEGER NOT NULL,
+            capNhatLuc INTEGER NOT NULL,
+            thoiGian TEXT NOT NULL
+        )"""
+    )
+    ketNoi.execute("CREATE INDEX IF NOT EXISTS idxBanNhapPhien ON banNhapDon(phienId, dauPhien, trangThai)")
+
+
 def _ketNoi() -> sqlite3.Connection:
     duongDan = Path(layCauHinh().duongDanLichSu)
+    khoaDb = str(duongDan.resolve())
     try:
         duongDan.parent.mkdir(parents=True, exist_ok=True)
+        tonTaiTruoc = duongDan.exists()
         ketNoi = sqlite3.connect(str(duongDan), timeout=10)
         ketNoi.row_factory = sqlite3.Row
-        ketNoi.execute(
-            """CREATE TABLE IF NOT EXISTS tinNhan (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                phienId INTEGER NOT NULL,
-                dauPhien TEXT NOT NULL,
-                vaiTro TEXT NOT NULL,
-                noiDung TEXT NOT NULL,
-                nguonJson TEXT NOT NULL DEFAULT '[]',
-                thoiGian TEXT NOT NULL
-            )"""
-        )
-        ketNoi.execute("CREATE INDEX IF NOT EXISTS idxTinNhanPhien ON tinNhan(phienId, dauPhien, id)")
-        # Nâng cấp tệp cũ (5.4): cột dữ liệu có cấu trúc của tin trợ lý (loaiPhanHoi, banNhapId, thamSo...)
-        cacCot = {d["name"] for d in ketNoi.execute("PRAGMA table_info(tinNhan)").fetchall()}
-        if "duLieuJson" not in cacCot:
-            ketNoi.execute("ALTER TABLE tinNhan ADD COLUMN duLieuJson TEXT")
-        ketNoi.execute(
-            """CREATE TABLE IF NOT EXISTS banNhapDon (
-                id TEXT PRIMARY KEY,
-                phienId INTEGER NOT NULL,
-                dauPhien TEXT NOT NULL,
-                nguoiDungId INTEGER NOT NULL,
-                loai TEXT NOT NULL,
-                thamSoJson TEXT NOT NULL,
-                trangThai TEXT NOT NULL,
-                ketQuaJson TEXT,
-                hetHan INTEGER NOT NULL,
-                capNhatLuc INTEGER NOT NULL,
-                thoiGian TEXT NOT NULL
-            )"""
-        )
-        ketNoi.execute("CREATE INDEX IF NOT EXISTS idxBanNhapPhien ON banNhapDon(phienId, dauPhien, trangThai)")
+        if not tonTaiTruoc or khoaDb not in _dbDaKhoiTao:
+            with _khoaKhoiTao:
+                if not tonTaiTruoc or khoaDb not in _dbDaKhoiTao:
+                    _khoiTaoBang(ketNoi)
+                    _dbDaKhoiTao.add(khoaDb)
         return ketNoi
     except sqlite3.Error as loi:
         raise LoiLichSu("Không mở được kho lịch sử trò chuyện") from loi

@@ -14,10 +14,10 @@ const MAU_MAT_KHAU_MANH = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 // Chống dò mật khẩu: tối đa 10 lần SAI / 15 phút (tắt khi chạy test).
 // Đếm theo IP + tài khoản để cả văn phòng dùng chung IP (NAT) không bị khóa lây nhau.
 // Hạn chế đã biết: kẻ tấn công đổi IP liên tục vẫn vượt được; nâng lên v8 phải bọc IP bằng ipKeyGenerator.
-function taoGioiHanThuMatKhau(layKhoa) {
+function taoGioiHanThuMatKhau(layKhoa, gioiHan = 10) {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 10,
+    limit: gioiHan,
     skipSuccessfulRequests: true,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
@@ -27,6 +27,8 @@ function taoGioiHanThuMatKhau(layKhoa) {
   });
 }
 
+// Chặn password spraying từ cùng một IP thử nhiều tên đăng nhập khác nhau
+const gioiHanDangNhapTheoIp = taoGioiHanThuMatKhau((req) => `ip:${req.ip}`, 60);
 const gioiHanDangNhap = taoGioiHanThuMatKhau(
   (req) =>
     `${req.ip}|${String(req.body?.tenDangNhap ?? '')
@@ -38,6 +40,7 @@ const gioiHanDoiMatKhau = taoGioiHanThuMatKhau((req) => `nguoiDung:${req.nguoiDu
 
 router.post(
   '/dangNhap',
+  gioiHanDangNhapTheoIp,
   gioiHanDangNhap,
   kiemTraDuLieu({
     tenDangNhap: { nhan: 'Tên đăng nhập', batBuoc: true, toiDa: 100 },

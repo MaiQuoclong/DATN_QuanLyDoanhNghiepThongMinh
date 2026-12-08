@@ -14,7 +14,7 @@ CHE_DO_PHAM_VI = (TOAN_CONG_TY, PHONG_BAN, CA_NHAN, HE_THONG)
 # Cột nhanvien không bao giờ lộ qua báo cáo (aiReadonly cũng không được GRANT)
 COT_NHAN_VIEN_CAM = {"nguoiDungId", "soTaiKhoanNganHang", "tenNganHang"}
 # Cột cấm ở mọi bảng, mọi vai trò
-COT_CAM_TOAN_CUC = {"matKhauMaHoa", "soTaiKhoanNganHang", "tenNganHang"}
+COT_CAM_TOAN_CUC = {"matKhauMaHoa", "soTaiKhoanNganHang", "tenNganHang", "duongDanFileHopDong"}
 # Cột tham chiếu nhanvien.id của "người xử lý" (duyệt, đánh giá, đề xuất, ký, trưởng phòng...):
 # với quanLy, id ngoài phạm vi phòng ban bị thay bằng NULL ngay trong truy vấn con thay bảng
 COT_THAM_CHIEU_NGUOI = {
@@ -120,7 +120,7 @@ BANG: dict[str, tuple[str, dict[str, str]]] = {
             "ngayKetThuc": "",
             "soNgayNghi": "số ngày",
             "lyDo": "",
-            "phuongThucTao": "WEB | AI_CHAT",
+            "phuongThucTao": "FORM_GIAO_DIEN | AI_CHAT",
             "trangThai": "CHO_DUYET | DA_DUYET | TU_CHOI | DA_HUY",
             "nguoiDuyetId": "→ nhanvien.id",
             "lyDoTuChoi": "",
@@ -241,7 +241,6 @@ BANG: dict[str, tuple[str, dict[str, str]]] = {
             "luongCoBan": "VND",
             "mucPhuCap": "VND",
             "trangThai": "HIEU_LUC | HET_HAN | DA_CHAM_DUT ...",
-            "duongDanFileHopDong": "",
             "ngayTao": "",
         },
     ),

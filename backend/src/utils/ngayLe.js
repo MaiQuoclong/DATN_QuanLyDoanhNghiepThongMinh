@@ -39,7 +39,16 @@ const daKhaiBaoNgayLe = (nam) => Boolean(THAM_SO_NGAY_LE.theoNam[nam]);
 
 const laNgayLe = (ngay) => layNgayLeCuaNam(Number(ngay.slice(0, 4))).has(ngay);
 
+// Bao gồm cả ngày lễ gốc rơi vào Thứ 7 / Chủ nhật (dùng cho hệ số làm thêm 300% Điều 98 Bộ luật Lao động)
+function laNgayLeBaoGomCuoiTuan(ngay) {
+  if (laNgayLe(ngay)) return true;
+  const nam = Number(ngay.slice(0, 4));
+  const mmdd = ngay.slice(5, 10);
+  if (THAM_SO_NGAY_LE.coDinh.includes(mmdd)) return true;
+  return (THAM_SO_NGAY_LE.theoNam[nam] ?? []).includes(ngay);
+}
+
 // Ngày không phải làm việc theo ca hành chính: thứ 7, Chủ nhật hoặc ngày lễ
 const laNgayNghiChung = (ngay) => laCuoiTuan(ngay) || laNgayLe(ngay);
 
-module.exports = { laCuoiTuan, laNgayLe, laNgayNghiChung, layNgayLeCuaNam, daKhaiBaoNgayLe };
+module.exports = { laCuoiTuan, laNgayLe, laNgayLeBaoGomCuoiTuan, laNgayNghiChung, layNgayLeCuaNam, daKhaiBaoNgayLe };

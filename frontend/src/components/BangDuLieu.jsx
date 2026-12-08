@@ -2,6 +2,20 @@ import { useMemo, useState } from 'react';
 import { ArrowUpDown, MoreHorizontal } from 'lucide-react';
 import './BangDuLieu.css';
 
+const LA_SO = /^-?\d+(\.\d+)?$/;
+
+function soSanhGiaTri(x, y) {
+  const xRong = x === null || x === undefined || x === '';
+  const yRong = y === null || y === undefined || y === '';
+  if (xRong && yRong) return 0;
+  if (xRong) return 1;
+  if (yRong) return -1;
+  const xLaSo = typeof x === 'number' || (typeof x === 'string' && LA_SO.test(x));
+  const yLaSo = typeof y === 'number' || (typeof y === 'string' && LA_SO.test(y));
+  if (xLaSo && yLaSo) return Number(x) - Number(y);
+  return String(x).localeCompare(String(y), 'vi', { numeric: true });
+}
+
 // Bảng dữ liệu chung: header sticky, bấm tiêu đề cột để sắp xếp.
 // dangTai: true thì hiện "Đang tải..." thay cho thông báo rỗng.
 // cot: [{ khoa, tieuDe, bieuTuong?, canPhai?, hienThi?: (dong) => node, sapXep?: false }]
@@ -13,7 +27,12 @@ function BangDuLieu({ cot, duLieu, khoaDong = 'id', onHanhDong, thongBaoRong = '
     return [...duLieu].sort((a, b) => {
       const x = a[sapXep.khoa];
       const y = b[sapXep.khoa];
-      const ketQua = x > y ? 1 : x < y ? -1 : 0;
+      const xRong = x === null || x === undefined || x === '';
+      const yRong = y === null || y === undefined || y === '';
+      if (xRong && yRong) return 0;
+      if (xRong) return 1;
+      if (yRong) return -1;
+      const ketQua = soSanhGiaTri(x, y);
       return sapXep.tang ? ketQua : -ketQua;
     });
   }, [duLieu, sapXep]);

@@ -11,7 +11,14 @@ router.use(xacThucJwt);
 
 const MOI_VAI_TRO = ['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien'];
 const LY_DO = { nhan: 'Lý do', toiDa: 500 };
-const DUONG_DAN_FILE = { nhan: 'Đường dẫn file hợp đồng', toiDa: 255 };
+// Chỉ chấp nhận URL http(s) hoặc đường dẫn tương đối an toàn (chặn javascript:, data:, vbscript:, path traversal ..)
+const MAU_DUONG_DAN_FILE = /^(?:https?:\/\/[^\s"'<>]+|\/(?!\/)(?:(?!\.\.)[^\s"'<>])+)$/;
+const DUONG_DAN_FILE = {
+  nhan: 'Đường dẫn file hợp đồng',
+  toiDa: 255,
+  mauKiemTra: MAU_DUONG_DAN_FILE,
+  thongBaoMau: 'Đường dẫn file hợp đồng phải bắt đầu bằng https://, http:// hoặc / và không chứa ".."',
+};
 
 router.get('/', phanQuyen(['HR', 'giamDoc']), batLoiBatDongBo(hopDongController.layDanhSachHopDong));
 // Các đường dẫn cố định đặt trước /:id

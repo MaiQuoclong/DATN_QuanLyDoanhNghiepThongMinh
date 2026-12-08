@@ -57,6 +57,13 @@
   display: flex;
   gap: 8px;
   margin: 0 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabModule::-webkit-scrollbar {
+  display: none;
 }
 
 .tabPill {
@@ -253,7 +260,7 @@
   padding: calc(var(--caoThanhTren) + 24px) 28px 28px calc(var(--rongThanhIcon) + 28px);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1360px) {
   .thuongHieu {
     width: auto;
   }
@@ -290,8 +297,12 @@
   .chuGoiY {
     display: none;
   }
-  .tabModule {
+  .tenModule {
     display: none;
+  }
+  .tabPill {
+    padding: 6px 10px;
+    font-size: 13px;
   }
   .noiDung {
     padding: calc(var(--caoThanhTren) + 16px) 16px 76px;

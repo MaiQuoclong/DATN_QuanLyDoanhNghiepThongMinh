@@ -216,7 +216,13 @@ function BangQuyPhep({ laHR, nhanVienIdCuaToi }) {
 
 const TRUONG_LOAI = [
   { ten: 'tenLoai', nhan: 'Tên loại', batBuoc: true, rongHet: true },
-  { ten: 'soNgayToiDa', nhan: 'Số ngày tối đa mỗi đơn', kieu: 'number', ghiChu: 'Để trống nếu không giới hạn' },
+  {
+    ten: 'soNgayToiDa',
+    nhan: 'Số ngày tối đa',
+    kieu: 'number',
+    ghiChu:
+      'Loại không trừ quỹ: tối đa mỗi năm (nghỉ ốm tự nâng 40/60 theo thâm niên); loại trừ quỹ: tối đa mỗi đơn. Để trống nếu không giới hạn',
+  },
   { ten: 'coLuong', nhan: 'Hưởng lương', kieu: 'select', luaChon: CO_KHONG, batBuoc: true },
   { ten: 'truVaoQuyPhepNam', nhan: 'Trừ vào quỹ phép năm', kieu: 'select', luaChon: CO_KHONG, batBuoc: true },
   { ten: 'moTa', nhan: 'Mô tả', kieu: 'textarea' },
@@ -240,6 +246,7 @@ function BangLoaiNghiPhep({ laHR }) {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
+  const [dangDoiTrangThai, setDangDoiTrangThai] = useState(false);
 
   const tai = useCallback(() => {
     goiApi
@@ -256,7 +263,16 @@ function BangLoaiNghiPhep({ laHR }) {
   const cot = [
     { khoa: 'maLoai', tieuDe: 'Mã' },
     { khoa: 'tenLoai', tieuDe: 'Tên loại' },
-    { khoa: 'soNgayToiDa', tieuDe: 'Tối đa/đơn', canPhai: true, hienThi: (d) => d.soNgayToiDa ?? 'Không giới hạn' },
+    {
+      khoa: 'soNgayToiDa',
+      tieuDe: 'Tối đa',
+      canPhai: true,
+      hienThi: (d) => {
+        if (d.soNgayToiDa === null) return d.truVaoQuyPhepNam ? 'Theo quỹ phép năm' : 'Không giới hạn';
+        if (d.truVaoQuyPhepNam) return `${d.soNgayToiDa} ngày/đơn (theo quỹ)`;
+        return `${d.soNgayToiDa} ngày/năm${d.maLoai === 'OM_DAU' ? ' (tăng theo thâm niên)' : ''}`;
+      },
+    },
     { khoa: 'coLuong', tieuDe: 'Lương', hienThi: (d) => (d.coLuong ? 'Có lương' : 'Không lương') },
     { khoa: 'truVaoQuyPhepNam', tieuDe: 'Trừ quỹ phép', hienThi: (d) => (d.truVaoQuyPhepNam ? 'Có' : 'Không') },
     { khoa: 'soDon', tieuDe: 'Số đơn', canPhai: true },
@@ -264,6 +280,8 @@ function BangLoaiNghiPhep({ laHR }) {
   ];
 
   const doiTrangThai = async (loai) => {
+    if (dangDoiTrangThai) return;
+    setDangDoiTrangThai(true);
     try {
       const kq = await goiApi.patch(`/loaiNghiPhep/${loai.id}`, {
         trangThai: loai.trangThai === 'DANG_AP_DUNG' ? 'NGUNG_AP_DUNG' : 'DANG_AP_DUNG',
@@ -273,6 +291,8 @@ function BangLoaiNghiPhep({ laHR }) {
       tai();
     } catch (e) {
       baoLoi(e.message);
+    } finally {
+      setDangDoiTrangThai(false);
     }
   };
 
@@ -347,6 +367,7 @@ function BangLoaiNghiPhep({ laHR }) {
             const moi = chuyenGiaTriLoai(giaTri);
             const cu = { ...dangSua, soNgayToiDa: dangSua.soNgayToiDa ?? '', moTa: dangSua.moTa ?? '' };
             const body = Object.fromEntries(Object.entries(moi).filter(([khoa, gt]) => gt !== cu[khoa]));
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             await goiApi.patch(`/loaiNghiPhep/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong('Cập nhật loại nghỉ phép thành công');

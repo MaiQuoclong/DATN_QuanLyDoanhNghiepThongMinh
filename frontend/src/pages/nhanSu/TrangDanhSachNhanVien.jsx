@@ -4,6 +4,7 @@ import { Download, UserPlus } from 'lucide-react';
 import { taiTepTuApi, tenTepTheoNgay } from '../../utils/taiTepBlob';
 import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import useThongBao from '../../hooks/useThongBao';
 import BangDuLieu from '../../components/BangDuLieu';
@@ -58,9 +59,9 @@ function TrangDanhSachNhanVien() {
   useEffect(() => {
     goiApi
       .get('/phongBan')
-      .then((kq) => setPhongBan(kq.data))
+      .then((kq) => setPhongBan(locPhongBanTrongPhamVi(kq.data, nguoiDung)))
       .catch(() => {});
-  }, []);
+  }, [nguoiDung]);
 
   const tai = useCallback(() => {
     goiApi

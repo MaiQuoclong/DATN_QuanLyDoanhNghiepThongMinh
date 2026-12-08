@@ -48,7 +48,7 @@ async function capNhatVaiTro(req, res) {
 }
 
 async function layNhatKyHeThong(req, res) {
-  const ketQua = await nguoiDungService.layNhatKy({
+  const ketQua = await nguoiDungService.layNhatKy(req.nguoiDung, {
     nguoiDungId: laySoNguyenDuong(req.query.nguoiDungId, undefined, 'Người dùng'),
     hanhDong: typeof req.query.hanhDong === 'string' && req.query.hanhDong ? req.query.hanhDong.slice(0, 100) : undefined,
     tuNgay: layNgay(req.query.tuNgay, 'Từ ngày'),

@@ -332,6 +332,10 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       hoSo.trangThaiTaiKhoan = await nguoiDungRepository.khoaVaLayTrangThai(hoSo.nguoiDungId, ketNoi);
     }
     if (hoSo.nguoiDungId && nghiViec && hoSo.trangThaiTaiKhoan !== 'KHOA') {
+      const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(hoSo.nguoiDungId, ketNoi);
+      if (vaiTroDich.includes('Admin') && (await nguoiDungRepository.demAdminHoatDong(ketNoi)) <= 1) {
+        throw new LoiUngDung(409, 'Không thể cho nghỉ việc: hệ thống phải còn ít nhất một Admin đang hoạt động');
+      }
       await nguoiDungRepository.capNhatTrangThai(hoSo.nguoiDungId, 'KHOA', ketNoi);
       await themNhatKy(hoSo.nguoiDungId, 'KHOA_TAI_KHOAN_NGHI_VIEC', diaChiIP, hoSo.maNhanVien, ketNoi);
     } else if (hoSo.nguoiDungId && quayLaiLamViec && hoSo.trangThaiTaiKhoan === 'KHOA') {

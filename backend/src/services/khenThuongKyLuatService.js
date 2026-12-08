@@ -162,9 +162,13 @@ async function suaDeXuat(nguoiDung, id, body, diaChiIP) {
   if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
   return chayTransaction(async (ketNoi) => {
     const dx = await khoaDeXuatCuaMinh(nguoiDung, id, ketNoi);
+    const thucSuDoi = Object.fromEntries(
+      Object.entries(thayDoi).filter(([k, v]) => (k === 'soTienDeXuat' ? Number(v) !== Number(dx[k]) : v !== dx[k])),
+    );
+    if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
     // Nhân viên có thể đã chuyển phòng/nghỉ việc sau khi tạo đề xuất: kiểm tra lại phạm vi
     await kiemTraNhanVienDuocDeXuat(nguoiDung, dx.nhanVienId, ketNoi);
-    await ktklRepository.capNhatDeXuat(id, thayDoi, ketNoi);
+    await ktklRepository.capNhatDeXuat(id, thucSuDoi, ketNoi);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'SUA_DE_XUAT_KTKL', diaChiIP, `Đề xuất #${dx.id}`, ketNoi);
     return ktklRepository.layDeXuatTheoId(id, ketNoi);
   });

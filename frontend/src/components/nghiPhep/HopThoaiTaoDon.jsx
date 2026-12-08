@@ -51,9 +51,14 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
   // Cùng cách tính với backend: bỏ T7/CN và ngày lễ; nửa ngày chỉ khi ngày đó là ngày làm việc
   const soNgayLamViec = demNgayLamViec(giaTri.ngayBatDau, giaTri.ngayKetThuc, ngayLe);
   const soNgay = motNgay && giaTri.nuaNgay && soNgayLamViec === 1 ? 0.5 : soNgayLamViec;
+  // Loại không trừ quỹ (ốm, kết hôn, tang): hạn mức năm của chính mình, backend kiểm tra lại khi gửi
+  const hanMuc = loai && !loai.truVaoQuyPhepNam ? quyCungNam?.hanMucTheoLoai?.find((h) => h.loaiNghiPhepId === loai.id) : null;
+
+  const khongCoNgayLamViec = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && soNgay === 0 && !loiNgayLe);
 
   const gui = async (e) => {
     e.preventDefault();
+    if (dangGui || khongCoNgayLamViec) return;
     setDangGui(true);
     setLoi('');
     try {
@@ -80,7 +85,7 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
           <NutBam bienThe="phu" type="button" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam type="submit" form="formTaoDon" disabled={dangGui}>
+          <NutBam type="submit" form="formTaoDon" disabled={dangGui || khongCoNgayLamViec}>
             {dangGui ? 'Đang gửi...' : 'Gửi đơn'}
           </NutBam>
         </>
@@ -102,7 +107,12 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
             <small className="chuPhu">
               {loai.coLuong ? 'Có lương' : 'Không lương'}
               {loai.truVaoQuyPhepNam ? ' · trừ quỹ phép năm' : ' · không trừ quỹ phép'}
-              {loai.soNgayToiDa !== null && ` · tối đa ${loai.soNgayToiDa} ngày/đơn`}
+              {hanMuc && ` · tối đa ${hanMuc.mucNam} ngày/năm · còn ${hanMuc.soNgayConLai} ngày`}
+              {!hanMuc &&
+                loai.soNgayToiDa !== null &&
+                (loai.truVaoQuyPhepNam
+                  ? ` · tối đa ${loai.soNgayToiDa} ngày/đơn`
+                  : ` · có giới hạn ngày/năm (ốm đau theo thâm niên), hệ thống kiểm tra khi gửi`)}
               {loai.moTa && ` · ${loai.moTa}`}
             </small>
           )}
@@ -139,6 +149,7 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
         {loai?.truVaoQuyPhepNam && quyCungNam && quyCungNam.soNgayConLai !== null && ` · quỹ phép còn ${quyCungNam.soNgayConLai} ngày`}
         {loai?.truVaoQuyPhepNam && quyCungNam && quyCungNam.soNgayConLai === null && ' · bạn chưa được cấp quỹ phép năm nay'}
         {loai?.truVaoQuyPhepNam && quy && !quyCungNam && ' · quỹ phép năm khác được kiểm tra khi gửi'}
+        {hanMuc && soNgay > hanMuc.soNgayConLai && ` · vượt hạn mức năm (còn ${hanMuc.soNgayConLai} ngày)`}
       </div>
     </HopThoai>
   );
