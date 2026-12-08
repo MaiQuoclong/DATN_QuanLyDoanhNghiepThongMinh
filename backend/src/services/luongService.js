@@ -336,6 +336,7 @@ async function duyetBang(nguoiDung, id, diaChiIP) {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ duyệt được bảng lương đang chờ duyệt');
     await chanNguoiLapDuyet(nguoiDung, bang, ketNoi, 'duyệt');
+    await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'DA_DUYET', nguoiDung.nhanVienId, ketNoi);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'DUYET_BANG_LUONG', diaChiIP ?? null, bang.maBangLuong, ketNoi);
   });

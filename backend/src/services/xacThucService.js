@@ -46,7 +46,12 @@ async function kiemTraMatKhauTam(nguoiDungId) {
   const moc = await layMocMatKhau(nguoiDungId);
   const batBuocDoi = moc.idReset !== null && (moc.idDoi === null || moc.idReset > moc.idDoi);
   const hetHan = batBuocDoi && moc.giayTuReset > HAN_MAT_KHAU_TAM_GIAY;
-  return { batBuocDoi, hetHan, giayTuThayDoiGanNhat: moc.giayTuThayDoiGanNhat };
+  return {
+    batBuocDoi,
+    hetHan,
+    idThayDoiGanNhat: moc.idThayDoiGanNhat ?? null,
+    giayTuThayDoiGanNhat: moc.giayTuThayDoiGanNhat,
+  };
 }
 
 // Gọi ở mọi request có token: token chỉ mang danh tính, còn trạng thái tài khoản, vai trò
@@ -86,10 +91,13 @@ async function kiemTraPhien(token) {
   if (daDangXuat) {
     throw new LoiUngDung(401, 'Phiên đăng nhập đã đăng xuất, vui lòng đăng nhập lại');
   }
-  // Token phát hành trước lần đổi/reset mật khẩu gần nhất -> thu hồi (so bằng số giây, không phụ thuộc múi giờ).
-  // Giả định Node và MySQL chạy cùng máy (đồng hồ khớp); dung sai 1 giây tránh thu hồi nhầm token vừa cấp.
+  // Token phát hành trước lần đổi/reset mật khẩu hoặc khóa tài khoản gần nhất -> thu hồi ngay lập tức theo mocNhatKy
+  // (không phụ thuộc đồng hồ hay dung sai 1 giây; giữ thêm kiểm tra tuổi token làm lớp dự phòng)
   const tuoiToken = Math.floor(Date.now() / 1000) - noiDung.iat;
-  if (matKhauTam.giayTuThayDoiGanNhat !== null && tuoiToken > matKhauTam.giayTuThayDoiGanNhat + 1) {
+  if (
+    (matKhauTam.idThayDoiGanNhat !== null && mocNhatKy < matKhauTam.idThayDoiGanNhat) ||
+    (matKhauTam.giayTuThayDoiGanNhat !== null && tuoiToken > matKhauTam.giayTuThayDoiGanNhat + 1)
+  ) {
     throw new LoiUngDung(401, 'Mật khẩu đã thay đổi, vui lòng đăng nhập lại');
   }
   if (matKhauTam.hetHan) {

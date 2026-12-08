@@ -69,10 +69,16 @@ LY_DO_TU_CHOI_LLM = "Câu hỏi này không phải yêu cầu báo cáo dữ li�
 
 
 def _loiChoLlm(loi: "ketNoiCsdl.LoiTruyVan") -> str:
-    """Chỉ gửi LLM lỗi cột/cú pháp; lỗi quyền (lộ tên bảng/cột bị chặn) thay bằng câu chung."""
+    """Chỉ gửi LLM nhóm lỗi tóm tắt (không gửi nguyên văn lỗi MariaDB để tránh lộ tên CSDL/cột nội bộ)."""
     noiDung = str(loi)
-    if re.search(r"Unknown column|Unknown table|syntax|doesn't exist|Invalid use of group|isn't in GROUP BY", noiDung, re.I):
-        return noiDung[:300]
+    if re.search(r"Unknown column", noiDung, re.I):
+        return "tên cột không tồn tại, hãy chỉ dùng đúng tên cột trong danh sách đã cho"
+    if re.search(r"Unknown table|doesn't exist", noiDung, re.I):
+        return "tên bảng không tồn tại, hãy chỉ dùng đúng tên bảng trong danh sách đã cho"
+    if re.search(r"Invalid use of group|isn't in GROUP BY", noiDung, re.I):
+        return "lỗi GROUP BY hoặc hàm tổng hợp, hãy kiểm tra lại danh sách cột trong GROUP BY"
+    if re.search(r"syntax", noiDung, re.I):
+        return "lỗi cú pháp SQL cho MariaDB 10.4, hãy viết lại câu SELECT đúng cú pháp"
     return "câu lệnh không chạy được, hãy viết lại chỉ dùng bảng/cột trong danh sách"
 
 

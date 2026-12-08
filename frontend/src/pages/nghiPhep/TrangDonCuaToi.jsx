@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import useThongBao from '../../hooks/useThongBao';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import NutBam from '../../components/NutBam';
@@ -10,6 +11,7 @@ import HopThoaiTaoDon from '../../components/nghiPhep/HopThoaiTaoDon';
 
 // Đơn của tôi: quỹ phép năm nay + danh sách đơn, tạo / hủy đơn
 function TrangDonCuaToi() {
+  const { nguoiDung } = useXacThuc();
   const [quy, setQuy] = useState(null);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangTao, setDangTao] = useState(false);
@@ -20,6 +22,7 @@ function TrangDonCuaToi() {
       setMauDon(trangThaiDieuHuong?.mauDon ?? null);
       setDangTao(true);
     }, []),
+    Boolean(nguoiDung.nhanVienId),
   );
 
   const taiQuy = useCallback(() => {

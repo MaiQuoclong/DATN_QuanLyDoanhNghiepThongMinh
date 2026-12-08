@@ -54,8 +54,11 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
   // Loại không trừ quỹ (ốm, kết hôn, tang): hạn mức năm của chính mình, backend kiểm tra lại khi gửi
   const hanMuc = loai && !loai.truVaoQuyPhepNam ? quyCungNam?.hanMucTheoLoai?.find((h) => h.loaiNghiPhepId === loai.id) : null;
 
+  const khongCoNgayLamViec = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && soNgay === 0 && !loiNgayLe);
+
   const gui = async (e) => {
     e.preventDefault();
+    if (dangGui || khongCoNgayLamViec) return;
     setDangGui(true);
     setLoi('');
     try {
@@ -82,7 +85,7 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
           <NutBam bienThe="phu" type="button" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam type="submit" form="formTaoDon" disabled={dangGui}>
+          <NutBam type="submit" form="formTaoDon" disabled={dangGui || khongCoNgayLamViec}>
             {dangGui ? 'Đang gửi...' : 'Gửi đơn'}
           </NutBam>
         </>

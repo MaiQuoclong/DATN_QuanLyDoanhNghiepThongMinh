@@ -137,15 +137,28 @@ def donDepMoCoi(taiLieuIdsHienCo: set[int], maTheoId: dict[int, str] | None = No
     return daDon
 
 
-def timKiem(vector: list[float], soLuong: int = 5) -> list[dict]:
-    """Các đoạn gần câu hỏi nhất, kèm diem = độ tương đồng cosine (1 - khoảng cách), giảm dần."""
+def timKiem(vector: list[float], soLuong: int = 5, taiLieuIdsHienCo: list[int] | set[int] | None = None) -> list[dict]:
+    """Các đoạn gần câu hỏi nhất, kèm diem = độ tương đồng cosine (1 - khoảng cách), giảm dần.
+
+    taiLieuIdsHienCo: khi truyền, lọc thẳng bằng Chroma `where` để vector mồ côi không chiếm top N che tài liệu thật."""
     collection = _layCollection()
     try:
-        soDoan = collection.count()
+        where = None
+        if taiLieuIdsHienCo is not None:
+            dsId = [int(i) for i in taiLieuIdsHienCo]
+            if not dsId:
+                return []
+            where = {"taiLieuId": {"$in": dsId}}
+            soDoan = len(collection.get(where=where, include=[])["ids"])
+        else:
+            soDoan = collection.count()
         if soDoan == 0:
             return []
         kq = collection.query(
-            query_embeddings=[vector], n_results=min(soLuong, soDoan), include=["documents", "metadatas", "distances"]
+            query_embeddings=[vector],
+            n_results=min(soLuong, soDoan),
+            where=where,
+            include=["documents", "metadatas", "distances"],
         )
     except Exception as loi:
         raise LoiKhoVector("Không truy vấn được kho vector") from loi

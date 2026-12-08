@@ -15,7 +15,14 @@ import re
 from datetime import date, timedelta
 
 from functionCalling import congCu
-from functionCalling.tuKhoa import TRA_LOI_KHONG_DUOC_PHEP, coYDinhTaoDon, laYeuCauKhongDuocPhep, laYeuCauNghiChuaRo
+from functionCalling.tuKhoa import (
+    TRA_LOI_KHONG_DUOC_PHEP,
+    coYDinhTaoDon,
+    laCauHoiQuyChe,
+    laYeuCauHuyDangDo,
+    laYeuCauKhongDuocPhep,
+    laYeuCauNghiChuaRo,
+)
 from lichSu import khoLichSu
 from llm.claudeClient import LoiLlm, goiLlmVoiCongCu
 from rag import hoiDap as ragHoiDap
@@ -238,12 +245,17 @@ def xuLy(
 ) -> dict:
     cauHoi = cauHoi.strip()
     dangDo = _ngocCanhDangDo(phienId, dauPhien)
-    # Chặn cứng trước LLM: đơn hộ người khác / duyệt / xóa / đổi lương → từ chối cố định, không soạn bản nháp
-    # ("hủy" khi đang có bản nháp dở vẫn theo luồng soạn đơn để người dùng bỏ bản nháp của chính mình)
-    if dangDo is None and laYeuCauKhongDuocPhep(cauHoi):
+    # Chặn cứng trước LLM (kể cả khi đang soạn dở): đơn hộ người khác / duyệt / xóa / đổi lương → từ chối cố định
+    if laYeuCauKhongDuocPhep(cauHoi, dangDo=dangDo is not None):
         ragHoiDap._kiemTraHanChot(hanChot)
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, TRA_LOI_KHONG_DUOC_PHEP, [], {"loaiPhanHoi": "TRA_LOI"})
         return _ketQua(phienId, TRA_LOI_KHONG_DUOC_PHEP, "TU_CHOI", "TRA_LOI", luot)
+    # Thoát ngữ cảnh hỏi lại khi người dùng nói hủy/thôi/bỏ qua
+    if dangDo and dangDo["nguon"] == "HOI_LAI" and laYeuCauHuyDangDo(cauHoi):
+        ragHoiDap._kiemTraHanChot(hanChot)
+        traLoi = "Đã hủy soạn đơn. Bạn cần hỗ trợ thêm gì cứ nhắn mình nhé."
+        luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], {"loaiPhanHoi": "TRA_LOI"})
+        return _ketQua(phienId, traLoi, "LLM", "TRA_LOI", luot)
     if dangDo is None and not coYDinhTaoDon(cauHoi):
         return _rag(phienId, dauPhien, cauHoi, taiLieuIdsHienCo, hanChot, taiLieuHienCo)
 
@@ -281,6 +293,9 @@ def xuLy(
         return _ketQua(phienId, traLoi, "DU_PHONG", "TRA_LOI", luot, nguon)
 
     if ketQuaLlm is None and dangDo and dangDo["nguon"] == "HOI_LAI":
+        # Nếu người dùng chuyển sang hỏi quy chế giữa lúc đang hỏi lại -> thoát HOI_LAI sang RAG
+        if laCauHoiQuyChe(cauHoi):
+            return _rag(phienId, dauPhien, cauHoi, taiLieuIdsHienCo, hanChot, taiLieuHienCo)
         # Đang hỏi lại mà LLM không gọi tool (câu trả lời mơ hồ): giữ tham số đã gom, hỏi lại phần còn thiếu
         ragHoiDap._kiemTraHanChot(hanChot)
         thieu = dangDo["thieu"] or list(NHAN_TRUONG)[:1]

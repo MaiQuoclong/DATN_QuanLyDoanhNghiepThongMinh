@@ -232,7 +232,8 @@ async function suaChiTieu(nguoiDung, id, body, diaChiIP) {
   return chayTransaction(async (ketNoi) => {
     const { chiTieu, phamVi } = await kiemTraQuyenChiTieu(nguoiDung, id, ketNoi);
     const moi = {};
-    if (body.tenChiTieu !== undefined) moi.tenChiTieu = layChuoi(body.tenChiTieu, 'Tên chỉ tiêu', { batBuoc: true, toiDa: 150 });
+    if (body.tenChiTieu !== undefined)
+      moi.tenChiTieu = layChuoi(body.tenChiTieu, 'Tên chỉ tiêu', { batBuoc: true, toiThieu: 2, toiDa: 150 });
     if (body.moTa !== undefined) moi.moTa = layChuoi(body.moTa, 'Mô tả', { toiDa: 2000 });
     if (body.donViDo !== undefined) moi.donViDo = layChuoi(body.donViDo, 'Đơn vị đo', { toiDa: 50 });
     if (body.trongSoMacDinh !== undefined) moi.trongSoMacDinh = layTrongSo(body.trongSoMacDinh, 'Trọng số mặc định');
@@ -338,18 +339,20 @@ async function layChiTietPhieu(nguoiDung, id, ketNoi) {
   return themQuyen(nguoiDung, { ...phieu, chiTiet }, ketNoi);
 }
 
-// Khóa kỳ (chia sẻ) rồi phiếu, kiểm tra kỳ đang mở và trạng thái phiếu mong đợi
+// Khóa kỳ (chia sẻ) rồi phiếu, kiểm tra kỳ đang mở và trạng thái phiếu mong đợi.
+// Đọc kyDanhGiaId qua pool (ngoài snapshot transaction) trước để khóa kỳ -> phiếu luôn dùng dữ liệu mới nhất.
 async function khoaPhieuTrongKyMo(nguoiDung, id, trangThaiMongDoi, ketNoi) {
-  const phieuGoc = await layPhieuDuocXem(nguoiDung, id, ketNoi);
-  const ky = await kpiRepository.khoaKy(phieuGoc.kyDanhGiaId, ketNoi, 'SHARE');
+  const phieuTruoc = await kpiRepository.layPhieuTheoId(id);
+  if (!phieuTruoc) throw new LoiUngDung(404, 'Không tìm thấy phiếu đánh giá KPI');
+  const ky = await kpiRepository.khoaKy(phieuTruoc.kyDanhGiaId, ketNoi, 'SHARE');
   const khoa = await kpiRepository.khoaPhieu(id, ketNoi);
   if (!khoa) throw new LoiUngDung(404, 'Không tìm thấy phiếu đánh giá KPI');
+  const phieu = await layPhieuDuocXem(nguoiDung, id, ketNoi);
   if (ky.trangThai !== 'DANG_MO') throw new LoiUngDung(409, 'Kỳ đánh giá đã đóng, không thể thay đổi phiếu');
   if (khoa.trangThai !== trangThaiMongDoi) {
     const nhan = { BAN_NHAP: 'bản nháp', CHO_DUYET: 'chờ nghiệm thu', DA_DUYET: 'đã nghiệm thu' };
     throw new LoiUngDung(409, `Phiếu đang ở trạng thái ${nhan[khoa.trangThai] ?? khoa.trangThai}, không thể thực hiện thao tác này`);
   }
-  const phieu = await kpiRepository.layPhieuTheoId(id, ketNoi);
   return { phieu, chiTiet: await kpiRepository.layChiTietPhieu(id, ketNoi) };
 }
 

@@ -28,8 +28,11 @@ function HopThoaiBieuMau({
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
 
+  const thongBaoDong = thongBaoTheoGiaTri ? thongBaoTheoGiaTri(giaTri) : null;
+
   const gui = async (e) => {
     e.preventDefault();
+    if (dangGui || thongBaoDong?.khoaGui) return;
     setDangGui(true);
     setLoi('');
     try {
@@ -39,8 +42,6 @@ function HopThoaiBieuMau({
       setDangGui(false);
     }
   };
-
-  const thongBaoDong = thongBaoTheoGiaTri ? thongBaoTheoGiaTri(giaTri) : null;
   const layLuaChon = (luaChon, gt) => (typeof luaChon === 'function' ? luaChon(gt) : luaChon);
   // Đổi một trường có thể làm lựa chọn đang chọn của select phụ thuộc không còn hợp lệ -> xóa lựa chọn đó
   const doi = (ten) => (e) =>

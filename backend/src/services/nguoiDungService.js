@@ -10,6 +10,20 @@ const { TRANG_THAI_TAI_KHOAN } = require('../utils/trangThai');
 const MA_VAI_TRO = ['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien'];
 // HR chỉ cấp mật khẩu tạm cho tài khoản không có các vai trò này (docs/phan-quyen.md quy tắc 9)
 const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
+// Nhật ký nhạy cảm về lương/hợp đồng/KTKL: Admin thuần (không có giamDoc/HR) không được thấy chi tiết số tiền/nội dung
+const HANH_DONG_NHAY_CAM_CHI_TIET = new Set([
+  'SUA_PHIEU_LUONG',
+  'LAP_BANG_LUONG',
+  'TINH_LAI_BANG_LUONG_KTKL',
+  'TINH_LAI_BANG_LUONG_KPI',
+  'KY_QUYET_DINH_KTKL',
+  'LAP_QUYET_DINH_KTKL',
+  'TRINH_KY_KTKL',
+  'THEM_HOP_DONG',
+  'GIA_HAN_HOP_DONG',
+  'DIEU_CHINH_HOP_DONG',
+  'CHAM_DUT_HOP_DONG',
+]);
 
 function chanTuThaoTac(nguoiDung, nguoiDungId, thongBao) {
   if (nguoiDung.nguoiDungId === nguoiDungId) throw new LoiUngDung(403, thongBao);
@@ -63,6 +77,12 @@ async function datLaiMatKhau(nguoiDung, nguoiDungId, diaChiIP) {
 
   const taiKhoan = await chayTransaction(async (ketNoi) => {
     const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+    if (tk.trangThai === 'KHOA') {
+      throw new LoiUngDung(409, 'Tài khoản đang bị khóa, cần mở khóa trước khi cấp mật khẩu tạm');
+    }
+    if (tk.trangThaiLamViec === 'DA_NGHI_VIEC') {
+      throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể cấp mật khẩu tạm');
+    }
     if (!nguoiDung.vaiTro.includes('Admin')) {
       const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(nguoiDungId, ketNoi);
       if (vaiTroDich.some((vt) => VAI_TRO_CAP_CAO.includes(vt))) {
@@ -127,8 +147,10 @@ async function capNhatVaiTro(nguoiDung, nguoiDungId, dsVaiTro, diaChiIP) {
     if (vaiTroMoi.size === 0) throw new LoiUngDung(400, 'Tài khoản phải có ít nhất một vai trò');
 
     const vaiTroCu = await nguoiDungRepository.layDanhSachVaiTro(nguoiDungId, ketNoi);
-    // Admin không tự cấp thêm vai trò cho mình (tránh tự mở quyền xem lương/hợp đồng), chỉ được giữ hoặc bớt
-    if (nguoiDung.nguoiDungId === nguoiDungId && [...vaiTroMoi].some((vt) => !vaiTroCu.includes(vt))) {
+    // Admin không tự cấp thêm vai trò cho mình (tránh tự mở quyền xem lương/hợp đồng), chỉ được giữ hoặc bớt.
+    // Bỏ qua 'nhanVien' tự động giữ cho tài khoản có hồ sơ để Admin vẫn có thể gỡ bớt vai trò khác của mình.
+    const tuCapThem = [...vaiTroMoi].some((vt) => !vaiTroCu.includes(vt) && !(tk.nhanVienId && vt === 'nhanVien'));
+    if (nguoiDung.nguoiDungId === nguoiDungId && tuCapThem) {
       throw new LoiUngDung(403, 'Không được tự cấp thêm vai trò cho chính mình');
     }
     if (vaiTroCu.includes('Admin') && !vaiTroMoi.has('Admin')) {
@@ -170,10 +192,16 @@ async function layTaiKhoan(nguoiDungId) {
   return { ...thongTin, vaiTro };
 }
 
-async function layNhatKy(boLoc) {
+async function layNhatKy(nguoiDung, boLoc) {
   const { trang, kichThuoc } = boLoc;
   const { items, tongSo } = await layDanhSachNhatKy(boLoc);
-  return { items, phanTrang: { trang, kichThuoc, tongSo } };
+  const xemChiTietNhayCam = nguoiDung?.vaiTro?.includes('giamDoc') || nguoiDung?.vaiTro?.includes('HR');
+  const ketQuaItems = xemChiTietNhayCam
+    ? items
+    : items.map((dong) =>
+        HANH_DONG_NHAY_CAM_CHI_TIET.has(dong.hanhDong) && dong.chiTiet ? { ...dong, chiTiet: '(Ẩn chi tiết nhạy cảm)' } : dong,
+      );
+  return { items: ketQuaItems, phanTrang: { trang, kichThuoc, tongSo } };
 }
 
 module.exports = {

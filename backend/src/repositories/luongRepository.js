@@ -175,7 +175,8 @@ async function layTatCaPhieuCuaBang(bangId, ketNoi) {
   const [dong] = await ketNoi.execute(
     `SELECT p.id, p.soNgayCongThucTe, p.luongCoBan, p.luongLamThemOT, p.thuongKPI, p.tongPhuCap,
             p.khauTruBaoHiem, p.khauTruThueTNCN
-       FROM phieuluongnhanvien p WHERE p.bangTongHopLuongId = ?`,
+       FROM phieuluongnhanvien p WHERE p.bangTongHopLuongId = ?
+       LOCK IN SHARE MODE`,
     [bangId],
   );
   return dong.map(chuanHoaPhieu);
@@ -185,7 +186,7 @@ async function layTatCaPhieuCuaBang(bangId, ketNoi) {
 
 // Nhân viên được tính lương tháng: có hợp đồng giao với tháng (kể cả DA_CHAM_DUT giữa tháng — khi chấm dứt
 // ngayKetThuc = ngày chấm dứt), đã vào làm trước cuối tháng.
-// Người đã nghỉ việc chỉ tính nếu còn ngày chấm công trong tháng. Mỗi người lấy hợp đồng bắt đầu muộn nhất.
+// Người đã nghỉ việc vẫn tính nếu còn ngày chấm công hoặc đơn nghỉ có lương đã duyệt trong tháng. Mỗi người lấy hợp đồng bắt đầu muộn nhất.
 async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) {
   const [dong] = await ketNoi.execute(
     `SELECT nv.id AS nhanVienId, nv.maNhanVien, hd.luongCoBan, hd.mucPhuCap
@@ -196,11 +197,14 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
                AND h.ngayBatDau <= ? AND (h.ngayKetThuc IS NULL OR h.ngayKetThuc >= ?)
              ORDER BY h.ngayBatDau DESC, h.id DESC LIMIT 1)
       WHERE nv.ngayVaoLam <= ?
-        AND (nv.trangThaiLamViec <> 'DA_NGHI_VIEC' OR EXISTS (
-             SELECT 1 FROM banghichamcong cc WHERE cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?))
+        AND (nv.trangThaiLamViec <> 'DA_NGHI_VIEC'
+             OR EXISTS (SELECT 1 FROM banghichamcong cc WHERE cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?)
+             OR EXISTS (SELECT 1 FROM dondexuatnghiphep dn JOIN loainghiphep ln ON ln.id = dn.loaiNghiPhepId
+                         WHERE dn.nhanVienId = nv.id AND dn.trangThai = 'DA_DUYET' AND ln.coLuong = 1
+                           AND dn.ngayBatDau <= ? AND dn.ngayKetThuc >= ?))
         ${nhanVienId ? 'AND nv.id = ?' : ''}
       ORDER BY nv.id`,
-    [denNgay, tuNgay, denNgay, tuNgay, denNgay, ...(nhanVienId ? [nhanVienId] : [])],
+    [denNgay, tuNgay, denNgay, tuNgay, denNgay, denNgay, tuNgay, ...(nhanVienId ? [nhanVienId] : [])],
   );
   return dong.map((d) => ({ ...d, luongCoBan: Number(d.luongCoBan), mucPhuCap: Number(d.mucPhuCap) }));
 }

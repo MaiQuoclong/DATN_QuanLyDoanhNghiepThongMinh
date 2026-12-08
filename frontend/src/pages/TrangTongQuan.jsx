@@ -627,13 +627,21 @@ function TrangTongQuan() {
             ) : (
               <div className="the theBieuDo">
                 <div className="dauThe">
-                  <h3>Đơn từ nhân viên đang chờ duyệt</h3>
-                  <Link to="/nghiPhep/duyetDon" className="lienKet" style={{ fontSize: 12 }}>
+                  <h3>{laGiamDoc || laQuanLy ? 'Đơn từ nhân viên đang chờ duyệt' : 'Điều chỉnh công đang chờ duyệt'}</h3>
+                  <Link
+                    to={laGiamDoc || laQuanLy ? '/nghiPhep/duyetDon' : '/chamCong/dieuChinh'}
+                    className="lienKet"
+                    style={{ fontSize: 12 }}
+                  >
                     Xử lý ngay →
                   </Link>
                 </div>
                 {donChoDuyet.length === 0 && dieuChinhCho.length === 0 ? (
-                  <div className="trongDanhSach">Không có đơn nghỉ phép hoặc điều chỉnh công nào đang chờ duyệt</div>
+                  <div className="trongDanhSach">
+                    {laGiamDoc || laQuanLy
+                      ? 'Không có đơn nghỉ phép hoặc điều chỉnh công nào đang chờ duyệt'
+                      : 'Không có yêu cầu điều chỉnh công nào đang chờ duyệt'}
+                  </div>
                 ) : (
                   <div className="danhSachTomTat">
                     {donChoDuyet.slice(0, 3).map((d) => (

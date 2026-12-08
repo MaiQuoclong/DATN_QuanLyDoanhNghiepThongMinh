@@ -19,7 +19,7 @@ function themDieuKienIn(dieuKien, thamSo, cot, danhSach) {
 // Nhân viên kèm phòng ban hiện tại và cờ giamDoc (kiểm tra phạm vi, người ký)
 async function layNhanVienCoBan(id, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
-    `SELECT nv.id, nv.maNhanVien, nv.hoVaTen, nv.trangThaiLamViec, cdpb.phongBanId, ${SQL_LA_GIAM_DOC} AS laGiamDoc,
+    `SELECT nv.id, nv.maNhanVien, nv.hoVaTen, nv.ngayVaoLam, nv.trangThaiLamViec, cdpb.phongBanId, ${SQL_LA_GIAM_DOC} AS laGiamDoc,
             nd.trangThai AS trangThaiTaiKhoan
        FROM nhanvien nv LEFT JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId
        LEFT JOIN nguoidung nd ON nd.id = nv.nguoiDungId
