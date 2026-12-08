@@ -300,6 +300,12 @@ def _truyVanThayThe(tenBang: str, phamVi: _PhamVi) -> str:
         return ""
     if tenBang in BANG_BAN_THAN_PHONG_BAN:
         return _bangCuaBanThan(tenBang, phamVi)
+    if tenBang == "dexuatkhenthuongkyluat":
+        # quanLy chỉ xem đề xuất DO MÌNH TẠO, không xem đề xuất về chính mình (khớp web + phan-quyen.md)
+        return (
+            f"SELECT {_danhSachCotDaChe(tenBang, phamVi)} FROM dexuatkhenthuongkyluat "
+            f"WHERE nguoiDeXuatId = {int(phamVi.nhanVienId)} AND nhanVienId <> {int(phamVi.nhanVienId)}"
+        )
     if tenBang in BANG_CO_NHAN_VIEN_ID:
         cot = _danhSachCotDaChe(tenBang, phamVi) if _coCotThamChieuNguoi(tenBang) else "*"
         return f"SELECT {cot} FROM {tenBang} WHERE nhanVienId {phamVi.dieuKienNguoi}"

@@ -120,7 +120,7 @@ BANG: dict[str, tuple[str, dict[str, str]]] = {
             "ngayKetThuc": "",
             "soNgayNghi": "số ngày",
             "lyDo": "",
-            "phuongThucTao": "WEB | AI_CHAT",
+            "phuongThucTao": "FORM_GIAO_DIEN | AI_CHAT",
             "trangThai": "CHO_DUYET | DA_DUYET | TU_CHOI | DA_HUY",
             "nguoiDuyetId": "→ nhanvien.id",
             "lyDoTuChoi": "",
