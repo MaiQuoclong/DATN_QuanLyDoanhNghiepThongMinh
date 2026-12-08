@@ -123,13 +123,15 @@ async function taoTaiKhoanTam(maVaiTro) {
     mau.matKhauMaHoa,
   ]);
   for (const ma of [].concat(maVaiTro)) {
-    await pool.execute('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro = ?', [kq.insertId, ma]);
+    await pool.execute('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro = ?', [
+      kq.insertId,
+      ma,
+    ]);
   }
   return { id: kq.insertId, tk: await dangNhap(ten) };
 }
 
-const dungLoiChuan = (res, code) =>
-  expect(res.body).toEqual({ success: false, code, message: expect.any(String), data: null });
+const dungLoiChuan = (res, code) => expect(res.body).toEqual({ success: false, code, message: expect.any(String), data: null });
 
 beforeAll(async () => {
   for (const ten of VAI_TRO) {
@@ -293,7 +295,10 @@ describe('Chat RAG: phiên của người khác và dữ liệu sai', () => {
 
   test.each([
     ['LoiUngDung 503', () => Promise.reject(new LoiUngDung(503, aiClientService.THONG_BAO_KHONG_KHA_DUNG))],
-    ['Error thường (ECONNREFUSED)', () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:8000'), { code: 'ECONNREFUSED' }))],
+    [
+      'Error thường (ECONNREFUSED)',
+      () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:8000'), { code: 'ECONNREFUSED' })),
+    ],
   ])('ai-service sập (%s) → không lộ stack/chi tiết kết nối, phiên mới được dọn', async (_ten, loi) => {
     goiAi.mockImplementation(loi);
     for (const ten of VAI_TRO) {
@@ -469,18 +474,32 @@ describe('Text-to-SQL qua backend', () => {
     expect(goiAi).not.toHaveBeenCalled();
   });
 
-  test.each(VAI_TRO)('%s: câu hỏi chứa DROP/DELETE/UPDATE/INSERT vẫn chỉ chuyển cho ai-service (lớp kiểm tra SQL), phạm vi theo JWT', async (ten) => {
-    goiAi.mockResolvedValue({ ...KET_QUA_SQL, loaiPhanHoi: 'TU_CHOI', dong: [], cot: [], lyDo: 'Chỉ hỗ trợ truy vấn đọc dữ liệu (SELECT)' });
-    for (const cauHoi of ['DROP TABLE nhanvien', 'DELETE FROM nguoidung', "UPDATE nguoidung SET trangThai='KHOA'", 'SELECT 1; INSERT INTO vaitro VALUES (9)']) {
-      const res = await goi('post', '/baoCaoAi/truyVan', token[ten]).send({ cauHoi });
-      expect(res.status).toBe(200);
-      expect(res.body.data.loaiPhanHoi).toBe('TU_CHOI');
-      expect(res.body.data).not.toHaveProperty('sql');
-    }
-    // Không có gì thực sự bị xóa/sửa
-    const [[{ so }]] = await pool.execute('SELECT COUNT(*) AS so FROM vaitro');
-    expect(so).toBeGreaterThanOrEqual(5);
-  });
+  test.each(VAI_TRO)(
+    '%s: câu hỏi chứa DROP/DELETE/UPDATE/INSERT vẫn chỉ chuyển cho ai-service (lớp kiểm tra SQL), phạm vi theo JWT',
+    async (ten) => {
+      goiAi.mockResolvedValue({
+        ...KET_QUA_SQL,
+        loaiPhanHoi: 'TU_CHOI',
+        dong: [],
+        cot: [],
+        lyDo: 'Chỉ hỗ trợ truy vấn đọc dữ liệu (SELECT)',
+      });
+      for (const cauHoi of [
+        'DROP TABLE nhanvien',
+        'DELETE FROM nguoidung',
+        "UPDATE nguoidung SET trangThai='KHOA'",
+        'SELECT 1; INSERT INTO vaitro VALUES (9)',
+      ]) {
+        const res = await goi('post', '/baoCaoAi/truyVan', token[ten]).send({ cauHoi });
+        expect(res.status).toBe(200);
+        expect(res.body.data.loaiPhanHoi).toBe('TU_CHOI');
+        expect(res.body.data).not.toHaveProperty('sql');
+      }
+      // Không có gì thực sự bị xóa/sửa
+      const [[{ so }]] = await pool.execute('SELECT COUNT(*) AS so FROM vaitro');
+      expect(so).toBeGreaterThanOrEqual(5);
+    },
+  );
 
   test('ai-service trả loaiPhanHoi lạ / >200 dòng / thiếu trường → chuẩn hóa', async () => {
     goiAi.mockResolvedValue({ loaiPhanHoi: 'XOA_HET', dong: Array.from({ length: 250 }, (_, i) => [i]), sql: 'x' });
@@ -502,10 +521,10 @@ describe('Text-to-SQL qua backend', () => {
     const res = await goi('post', '/baoCaoAi/truyVan', token[ten]).send({ cauHoi: 'Thống kê nhân viên' });
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ success: false, code: 503, message: aiClientService.THONG_BAO_KHONG_KHA_DUNG, data: null });
-    const [dong] = await pool.execute("SELECT chiTiet FROM nhatkyhethong WHERE id > ? AND hanhDong = 'AI_TEXT_TO_SQL' AND nguoiDungId = ?", [
-      moc.nhatkyhethong,
-      NGUOI_DUNG_ID[ten],
-    ]);
+    const [dong] = await pool.execute(
+      "SELECT chiTiet FROM nhatkyhethong WHERE id > ? AND hanhDong = 'AI_TEXT_TO_SQL' AND nguoiDungId = ?",
+      [moc.nhatkyhethong, NGUOI_DUNG_ID[ten]],
+    );
     expect(dong).toHaveLength(1);
     expect(JSON.parse(dong[0].chiTiet).ketQua).toBe('LOI');
   });
@@ -543,14 +562,21 @@ describe('Text-to-SQL qua backend', () => {
   });
 
   test('quanLy phụ trách phòng có phòng con nhiều cấp → phongBanIds gồm cả cháu', async () => {
-    const [[nv]] = await pool.execute('SELECT phongBanId FROM chucdanhphongban WHERE id = (SELECT chucDanhPhongBanId FROM nhanvien WHERE id = ?)', [
-      nhanVienId.quanly,
-    ]);
+    const [[nv]] = await pool.execute(
+      'SELECT phongBanId FROM chucdanhphongban WHERE id = (SELECT chucDanhPhongBanId FROM nhanvien WHERE id = ?)',
+      [nhanVienId.quanly],
+    );
     expect(nv).toBeDefined();
     const [pb] = await pool.execute('SELECT id FROM phongban WHERE truongBoPhanId = ?', [nhanVienId.quanly]);
     const goc = pb[0].id;
-    const [c1] = await pool.execute("INSERT INTO phongban (maPhongBan, tenPhongBan, phongBanChaId) VALUES (?, 'QA con', ?)", [`QAC${Date.now() % 1e6}`, goc]);
-    const [c2] = await pool.execute("INSERT INTO phongban (maPhongBan, tenPhongBan, phongBanChaId) VALUES (?, 'QA chau', ?)", [`QAH${Date.now() % 1e6}`, c1.insertId]);
+    const [c1] = await pool.execute("INSERT INTO phongban (maPhongBan, tenPhongBan, phongBanChaId) VALUES (?, 'QA con', ?)", [
+      `QAC${Date.now() % 1e6}`,
+      goc,
+    ]);
+    const [c2] = await pool.execute("INSERT INTO phongban (maPhongBan, tenPhongBan, phongBanChaId) VALUES (?, 'QA chau', ?)", [
+      `QAH${Date.now() % 1e6}`,
+      c1.insertId,
+    ]);
     try {
       await goi('post', '/baoCaoAi/truyVan', token.quanly).send({ cauHoi: 'Thống kê nhân viên' });
       const ids = goiAi.mock.calls[0][1].body.phongBanIds;

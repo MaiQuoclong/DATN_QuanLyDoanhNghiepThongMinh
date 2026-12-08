@@ -74,7 +74,17 @@ function aiGia() {
     }
     if (duongDan.startsWith('/noiBo/lichSu/')) return { tinNhan: [] };
     if (duongDan === '/noiBo/baoCao/truyVan') {
-      return { loaiPhanHoi: 'KET_QUA', sql: 'SELECT 1 LIMIT 200', cot: [{ ten: 'x', kieu: 'SO' }], dong: [[1]], soDong: 1, biCatBot: false, bieuDo: { loai: 'BANG', x: null, y: [] }, giaiThich: 'x', lyDo: null };
+      return {
+        loaiPhanHoi: 'KET_QUA',
+        sql: 'SELECT 1 LIMIT 200',
+        cot: [{ ten: 'x', kieu: 'SO' }],
+        dong: [[1]],
+        soDong: 1,
+        biCatBot: false,
+        bieuDo: { loai: 'BANG', x: null, y: [] },
+        giaiThich: 'x',
+        lyDo: null,
+      };
     }
     return {};
   });
@@ -91,8 +101,15 @@ async function dangNhap(ten) {
 async function taoTaiKhoanTam(maVaiTro = 'nhanVien') {
   const [[mau]] = await pool.execute("SELECT matKhauMaHoa FROM nguoidung WHERE tenDangNhap = 'nhanvien'");
   const ten = `qajti${Date.now() % 1e8}${Math.floor(Math.random() * 1000)}`;
-  const [kq] = await pool.execute('INSERT INTO nguoidung (tenDangNhap, email, matKhauMaHoa) VALUES (?, ?, ?)', [ten, `${ten}@vd.local`, mau.matKhauMaHoa]);
-  await pool.execute('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro = ?', [kq.insertId, maVaiTro]);
+  const [kq] = await pool.execute('INSERT INTO nguoidung (tenDangNhap, email, matKhauMaHoa) VALUES (?, ?, ?)', [
+    ten,
+    `${ten}@vd.local`,
+    mau.matKhauMaHoa,
+  ]);
+  await pool.execute('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro = ?', [
+    kq.insertId,
+    maVaiTro,
+  ]);
   return { id: kq.insertId, ten };
 }
 async function demNhatKy(hanhDong, chiTiet) {
@@ -185,7 +202,9 @@ describe('QA thu hồi JWT: endpoint AI với token đã đăng xuất (5 vai tr
     const res = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, b);
     expect([200, 201]).toContain(res.status);
     expect(res.body.success).toBe(true);
-    const [[don]] = await pool.execute('SELECT trangThai FROM dondexuatnghiphep WHERE id > ? ORDER BY id DESC LIMIT 1', [moc.dondexuatnghiphep]);
+    const [[don]] = await pool.execute('SELECT trangThai FROM dondexuatnghiphep WHERE id > ? ORDER BY id DESC LIMIT 1', [
+      moc.dondexuatnghiphep,
+    ]);
     expect(don.trangThai).toBe('CHO_DUYET');
     // Token A vẫn không xác nhận lại được
     expect((await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, a)).status).toBe(401);
