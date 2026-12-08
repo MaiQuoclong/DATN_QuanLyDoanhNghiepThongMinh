@@ -17,6 +17,11 @@ module.exports = [
     },
   },
   {
+    // Script E2E (ES module, top-level await), chạy tay bằng npm run e2e
+    files: ['scripts/e2e/**/*.mjs'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } },
+  },
+  {
     files: ['tests/**/*.js'],
     ...jest.configs['flat/recommended'],
     languageOptions: { globals: { ...globals.node, ...globals.jest } },
