@@ -240,6 +240,20 @@ async function layThuongPhatTrongThang(tuNgay, denNgay, ketNoi) {
   return new Map(dong.map((d) => [d.nhanVienId, Number(d.thuongPhat)]));
 }
 
+// Danh sách quyết định KT/KL theo lô nhân viên trong khoảng ngày (cùng điều kiện layThuongPhatTrongThang, không khóa):
+// hiển thị trên chi tiết phiếu lương / file xuất để nhân viên đối chiếu khoản thưởng/phạt.
+async function layQuyetDinhTheoNhanVienTrongThang(nhanVienIds, tuNgay, denNgay, ketNoi = pool) {
+  if (!nhanVienIds.length) return [];
+  const [dong] = await ketNoi.execute(
+    `SELECT nhanVienId, soQuyetDinh, loaiQuyetDinh, tieuDe, soTien, ngayBanHanh
+       FROM quyetdinhkhenthuongkyluat
+      WHERE ngayBanHanh BETWEEN ? AND ? AND nhanVienId IN (${nhanVienIds.map(() => '?').join(', ')})
+      ORDER BY ngayBanHanh, id`,
+    [tuNgay, denNgay, ...nhanVienIds],
+  );
+  return dong.map((d) => ({ ...d, soTien: Number(d.soTien) }));
+}
+
 // Phiếu KPI đã nghiệm thu trong khoảng ngày (thưởng KPI trả vào lương tháng chứa ngayNghiemThu).
 // khoa = true khi sinh phiếu lương: khóa chia sẻ như layThuongPhatTrongThang để số liệu không đổi giữa chừng.
 async function layKpiNghiemThuTrongThang(tuNgay, denNgay, { ketNoi = pool, khoa = false, nhanVienIds = null } = {}) {
@@ -378,6 +392,7 @@ module.exports = {
   layChamCongTrongThang,
   layDonNghiDaDuyetTrongThang,
   layThuongPhatTrongThang,
+  layQuyetDinhTheoNhanVienTrongThang,
   layKpiNghiemThuTrongThang,
   layPhieuDaDuyetTheoNam,
   daThamGiaLapBang,

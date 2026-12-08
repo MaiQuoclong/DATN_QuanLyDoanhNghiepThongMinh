@@ -9,6 +9,7 @@
     "test": "jest --runInBand",
     "khoiTaoCsdl": "node scripts/khoiTaoCsdl.js",
     "lapChiMuc": "node scripts/lapChiMucTatCa.js",
+    "e2e": "node scripts/e2e/chayTatCa.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

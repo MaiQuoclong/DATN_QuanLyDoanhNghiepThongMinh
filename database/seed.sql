@@ -289,6 +289,26 @@ INSERT INTO yeucaudieuchinhchamcong (banGhiChamCongId, nhanVienId, ngayCanDieuCh
   ((SELECT id FROM banghichamcong WHERE nhanVienId = 1 AND ngayChamCong = @ngay3), 1, @ngay3, '07:30:00', NULL,
    'Đến sớm bảo trì máy chủ', 2, 'TU_CHOI', 'Không có xác nhận của người phụ trách', TIMESTAMP(@ngay2, '10:00:00'), TIMESTAMP(@ngay3, '18:30:00'));
 
+-- Demo luồng tháng trước (docs/thiet-ke/sua-han-che-con-lai.md): 2 yêu cầu CHO_DUYET ngày cố định trong tháng (hiện tại - 1)
+-- (thứ 3 tuần thứ hai và ngày kế tiếp) -> HR chốt công tháng trước bị 409 tới khi quanly/quanly2 duyệt. Ngày giữa tháng nên
+-- không trùng @ngay1..3 (chỉ rơi vào tháng trước khi hôm nay là vài ngày làm việc đầu tháng). Tháng trước CHƯA chốt công.
+SET @dauThangTruocCc = DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01');
+SET @thu3ThangTruoc = DATE_ADD(@dauThangTruocCc, INTERVAL MOD(7 - WEEKDAY(@dauThangTruocCc), 7) + 8 DAY);
+-- Ngày làm việc thật (có bản ghi chấm công, không phải lễ/Tết) đầu tiên từ mốc trên, riêng cho từng người
+SET @ngayDcNv5 = (SELECT MIN(ngayChamCong) FROM banghichamcong
+                   WHERE nhanVienId = 5 AND ngayChamCong >= @thu3ThangTruoc AND ngayChamCong <= LAST_DAY(@dauThangTruocCc));
+SET @ngayDcNv10 = (SELECT MIN(ngayChamCong) FROM banghichamcong
+                    WHERE nhanVienId = 10 AND ngayChamCong > @ngayDcNv5 AND ngayChamCong <= LAST_DAY(@dauThangTruocCc));
+INSERT INTO yeucaudieuchinhchamcong (banGhiChamCongId, nhanVienId, ngayCanDieuChinh, gioVaoDeXuat, gioRaDeXuat,
+                                     lyDoGiaiTrinh, nguoiDuyetId, trangThai, lyDoTuChoi, thoiGianDuyet, ngayTao) VALUES
+  ((SELECT id FROM banghichamcong WHERE nhanVienId = 5 AND ngayChamCong = @ngayDcNv5), 5, @ngayDcNv5, '07:55:00', '19:00:00',
+   'Ở lại triển khai bản cập nhật cho khách hàng đến 19:00, quên check-out', NULL, 'CHO_DUYET', NULL, NULL,
+   TIMESTAMP(@ngayDcNv5 + INTERVAL 1 DAY, '08:30:00')),
+  ((SELECT id FROM banghichamcong WHERE nhanVienId = 10 AND ngayChamCong = @ngayDcNv10), 10,
+   @ngayDcNv10, '08:00:00', '17:00:00',
+   'Đi gặp khách hàng từ sáng nên chấm công muộn, có xác nhận của khách', NULL, 'CHO_DUYET', NULL, NULL,
+   TIMESTAMP(@ngayDcNv10 + INTERVAL 1 DAY, '08:30:00'));
+
 -- Chốt công tháng (hiện tại - 2) do HR thực hiện: dữ liệu sẵn cho demo lập bảng lương
 INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet, thoiGianTao) VALUES
   (4, 'CHOT_CONG_THANG', '127.0.0.1', DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 2 MONTH), '%Y-%m'),
@@ -342,7 +362,10 @@ INSERT INTO dondexuatnghiphep (id, maDon, nhanVienId, loaiNghiPhepId, ngayBatDau
    'FORM_GIAO_DIEN', 'DA_HUY', NULL, NULL, NULL, TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '15:00:00')),
   -- 5.5: đơn tạo qua Trợ lý AI (người dùng đã bấm Xác nhận trên thẻ xem trước) — chờ trưởng phòng duyệt
   (12, 'TAM-12', 5, 1, DATE_ADD(@thu2Toi, INTERVAL 4 DAY), DATE_ADD(@thu2Toi, INTERVAL 4 DAY), 1.0, 'Đưa bố mẹ đi khám bệnh',
-   'AI_CHAT', 'CHO_DUYET', NULL, NULL, NULL, LEAST(TIMESTAMP(CURDATE(), '10:15:00'), NOW()));
+   'AI_CHAT', 'CHO_DUYET', NULL, NULL, NULL, LEAST(TIMESTAMP(CURDATE(), '10:15:00'), NOW())),
+  -- Demo luồng tháng trước: đơn 1 ngày của nhanvien (NV0005) trong tháng (hiện tại - 1) còn chờ quanly duyệt -> chặn chốt công
+  (13, 'TAM-13', 5, 1, DATE_ADD(@thu2ThangTruoc, INTERVAL 7 DAY), DATE_ADD(@thu2ThangTruoc, INTERVAL 7 DAY), 1.0, 'Giải quyết thủ tục nhà đất',
+   'FORM_GIAO_DIEN', 'CHO_DUYET', NULL, NULL, NULL, TIMESTAMP(DATE_SUB(@thu2ThangTruoc, INTERVAL 1 DAY), '08:00:00'));
 
 -- Đơn trong 1 ngày rơi vào thứ 7, Chủ nhật hoặc ngày lễ (mốc theo CURDATE()): dời sang ngày làm việc kế tiếp
 UPDATE dondexuatnghiphep d
@@ -488,7 +511,8 @@ INSERT INTO phieudanhgiakpi (id, kyDanhGiaId, nhanVienId, giaiTrinhNhanVien, nha
   (11, 2, 6, NULL, NULL, NULL, NULL, 'BAN_NHAP'),
   (12, 2, 4, NULL, NULL, NULL, NULL, 'BAN_NHAP'),
   (13, 2, 1, NULL, NULL, NULL, NULL, 'BAN_NHAP'),
-  (14, 2, 7, 'Hoàn thành tốt các đợt tuyển dụng', 'Đạt kết quả tốt', 2, LEAST(GREATEST(TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '15:00:00'), TIMESTAMP(@dauQuyNay, '09:00:00')), NOW()), 'DA_DUYET'),
+  -- Phiếu 14: nghiệm thu ngày 20 tháng trước (thưởng KPI vào lương tháng trước); tháng trước thuộc quý trước thì kẹp về đầu quý
+  (14, 2, 7, 'Hoàn thành tốt các đợt tuyển dụng', 'Đạt kết quả tốt', 2, LEAST(GREATEST(TIMESTAMP(DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-20'), '15:00:00'), TIMESTAMP(@dauQuyNay, '09:00:00')), NOW()), 'DA_DUYET'),
   (15, 3, 5,  'Hoàn thành vượt kế hoạch tháng', 'Xuất sắc', 3, TIMESTAMP(@dauThangChot + INTERVAL 2 DAY, '09:00:00'), 'DA_DUYET'),
   (16, 3, 9,  'Doanh số đạt kế hoạch tháng', 'Đạt yêu cầu', 2, TIMESTAMP(@dauThangChot + INTERVAL 2 DAY, '10:00:00'), 'DA_DUYET'),
   (17, 3, 10, 'Chưa đạt doanh số tháng', 'Cần cải thiện', 9, TIMESTAMP(@dauThangChot + INTERVAL 2 DAY, '11:00:00'), 'DA_DUYET');

@@ -206,7 +206,8 @@ Cần ai-service chạy, có `ANTHROPIC_API_KEY`, đã lập chỉ mục.
 |---|---|---|---|
 | 1 | `nhanvien` | **Trợ lý AI** (Hỏi đáp) → **Cuộc trò chuyện mới** → gợi ý "Nghỉ kết hôn được mấy ngày?" | 3 ngày, trích dẫn `QC-NGHIPHEP` kèm **Điều n / khoản** |
 | 2 | `nhanvien` | "Đơn nghỉ phép dài hơn 5 ngày do ai duyệt?" / "Làm thêm giờ ngày thường được trả bao nhiêu phần trăm?" | Giám đốc, trích QC-NGHIPHEP / 150%, trích QC-LUONG Điều 4 |
-| 2b | `nhanvien` | "Ngày nào trả lương hằng tháng?" (quy chế mẫu không có) | "Chưa có quy định…", gợi ý liên hệ HR, **không** gắn nguồn trích dẫn |
+| 2a | `nhanvien` | "Công ty trả lương ngày nào?" | Trước ngày 10 của tháng kế tiếp, trích `QC-LUONG` **Điều 1** |
+| 2b | `nhanvien` | "Công ty có cho nghỉ vào ngày sinh nhật không?" (quy chế mẫu không có) | "Chưa có quy định…", gợi ý liên hệ HR, **không** gắn nguồn trích dẫn |
 | 3 | `nhanvien` | "Công thức nấu phở bò?" | "Không tìm thấy trong quy chế", không bịa |
 | 4 | bất kỳ | Đổi tên / xóa cuộc trò chuyện | Hoạt động; không xem được phiên người khác |
 | 5 | `hr` | **Tài liệu quy chế** → **Tải lên tài liệu** (.md/.pdf/.docx ≤ 10MB) | 201, tự lập chỉ mục; trùng mã → 409; .exe → 400 |
@@ -278,6 +279,23 @@ Vào URL không đủ quyền sẽ **bị chuyển về `/` (Tổng quan)** (`Tu
 
 ---
 
+### Demo luồng tháng trước (mọi module trong tháng hiện tại − 1)
+Dữ liệu seed: tháng trước có 2 yêu cầu điều chỉnh công `CHO_DUYET` (NV0005 → `quanly`, NV0010 → `quanly2`), 1 đơn nghỉ `CHO_DUYET` của `nhanvien` (NV0005 → `quanly`), phiếu KPI #14 (NV0007) nghiệm thu ngày 20 tháng trước; **chưa** chốt công, chưa có bảng lương, chưa có quyết định KT/KL. Lưu ý: nếu hôm nay thuộc tháng đầu quý (1, 4, 7, 10) thì phiếu KPI #14 bị kẹp về đầu quý hiện tại nên bước 4 không thấy thưởng KPI của NV0007 — không phải lỗi. Tự động hóa: `npm run e2e -- luongThangTruoc` (`backend/scripts/e2e/`).
+
+| # | Tài khoản | Thao tác | Mong đợi |
+|---|---|---|---|
+| 1 | `hr` | Chấm công → **Chốt công** tháng trước | 409 "còn … yêu cầu điều chỉnh công chờ duyệt" |
+| 2 | `quanly`, `quanly2` | Điều chỉnh công → lọc tháng trước → **Duyệt** | 200, bản ghi công cập nhật |
+| 3 | `hr` → `quanly` | Chốt lại (409 "còn … đơn nghỉ phép chờ duyệt") → `quanly` duyệt đơn của NV0005 | 409 rồi 200 |
+| 4 | `hr` | Chốt công → **Lương** → Lập bảng lương tháng trước | 201; NV0007 có "Thưởng KPI (nghiệm thu trong tháng)" |
+| 5 | `giamdoc` | KT/KL → Quyết định → **Lập quyết định** khen NV0005 1.000.000, ngày 15 tháng trước | Hộp thoại hiện "Khoản này sẽ tính vào lương tháng MM/YYYY … đang nháp: phiếu lương sẽ được tự cộng/trừ"; 201 + cảnh báo; phiếu NV0005 tăng 1.000.000, chi tiết phiếu có bảng "Khen thưởng / Kỷ luật trong tháng" |
+| 6 | `hr` | **Gửi duyệt** bảng | `CHO_DUYET` |
+| 7 | `giamdoc` | Lập quyết định khác, ngày trong tháng trước | Hộp thoại báo đỏ "đã gửi duyệt/đã duyệt", nút **Ban hành** bị khóa (API vẫn chặn 409) |
+| 8 | `giamdoc` | **Duyệt** bảng lương | `DA_DUYET` |
+| 9 | `nhanvien` | Phiếu lương của tôi → tháng trước | Có dòng quyết định khen 1.000.000; file Excel của HR có cột "Quyết định KT/KL trong tháng" |
+| 10 | `giamdoc` | KT/KL → Đề xuất → **Ký** đề xuất `CHO_KY` | Hộp thoại hiện "Khoản này sẽ tính vào lương tháng <tháng hiện tại>"; ngày ban hành = hôm nay |
+| 11 | `admin` | Nhật ký hệ thống | Có `CHOT_CONG_THANG`, `DUYET_BANG_LUONG`, `KY_QUYET_DINH_KTKL` |
+
 ## 5. Checklist
 - [ ] 0. Ba service chạy, 2 `/sucKhoe` OK, `lapChiMuc` 3/3
 - [ ] F1 Đăng nhập / khóa / mở khóa / phân quyền / mật khẩu tạm / đổi mật khẩu
@@ -290,6 +308,7 @@ Vào URL không đủ quyền sẽ **bị chuyển về `/` (Tổng quan)** (`Tu
 - [ ] F8 RAG có trích dẫn Điều/khoản, câu ngoài phạm vi
 - [ ] F9 Tạo đơn qua chat: xem trước → xác nhận → CHO_DUYET, chống trùng
 - [ ] F10 Text-to-SQL toàn công ty vs quanLy giới hạn, câu hỏi lương bị từ chối
+- [ ] Demo luồng tháng trước (chốt công → lương → QĐ tháng trước → duyệt → phiếu có dòng QĐ)
 - [ ] Mục 3 phân quyền / âm tính
 - [ ] Mục 4 AI tắt / thiếu khóa
 - [ ] Nhật ký đủ: `DANG_NHAP`, `PHAN_QUYEN`, `KHOA/MO_KHOA_TAI_KHOAN`, `THEM_NHAN_VIEN`, `DIEU_CHINH_HOP_DONG`, `DUYET_DIEU_CHINH_CONG`, `DUYET_DON_NGHI_PHEP`, `DUYET_BANG_LUONG`, `NGHIEM_THU_KPI`, `TRINH_KY_KTKL`, `KY_QUYET_DINH_KTKL`, `AI_TAO_DON`, `AI_TEXT_TO_SQL`

@@ -5,6 +5,8 @@ Mã tài liệu: QC-LUONG. Quy định cách tính lương, làm thêm giờ, b�
 ### Điều 1. Kỳ lương và quy trình
 1. Lương được tính theo tháng dương lịch. Bộ phận Nhân sự chốt công tháng, sau đó lập bảng lương.
 2. Bảng lương được Giám đốc duyệt trước khi chi trả. Phiếu lương của người lao động chỉ hiển thị sau khi bảng lương được duyệt.
+3. Công ty trả lương tháng trước ngày 10 của tháng kế tiếp (ví dụ lương tháng 11 trả trước ngày 10 tháng 12).
+4. Khoản khen thưởng hoặc kỷ luật bằng tiền được tính vào lương của tháng có ngày ban hành quyết định. Nếu bảng lương tháng đó đã gửi duyệt hoặc đã duyệt thì quyết định phát sinh sau được ban hành và tính vào lương tháng kế tiếp.
 
 ### Điều 2. Lương theo ngày công
 1. Lương thực nhận theo công = lương cơ bản trong hợp đồng × số ngày công thực tế / số ngày công chuẩn của tháng.

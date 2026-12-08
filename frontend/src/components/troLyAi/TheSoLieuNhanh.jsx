@@ -8,7 +8,7 @@ const SO_DONG_HIEN = 10;
 
 // Gợi ý dưới câu trả lời của tab chat khi câu hỏi là số liệu: xem nhanh kết quả Text-to-SQL ngay trong khung chat
 // (gọi cùng API /baoCaoAi/truyVan nên phạm vi/nhật ký giống tab Báo cáo; kết quả không lưu vào lịch sử chat),
-// hoặc mở tab Báo cáo dữ liệu để xem biểu đồ và câu SQL.
+// hoặc mở tab Báo cáo dữ liệu để xem biểu đồ.
 function TheSoLieuNhanh({ cauHoi }) {
   const [trangThai, setTrangThai] = useState('chua');
   const [ketQua, setKetQua] = useState(null);

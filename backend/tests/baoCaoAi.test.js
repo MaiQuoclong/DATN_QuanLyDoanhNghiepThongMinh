@@ -220,7 +220,6 @@ describe('POST /baoCaoAi/truyVan – dữ liệu, lỗi, nhật ký', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
       loaiPhanHoi: 'KET_QUA',
-      sql: null,
       cot: [],
       dong: [],
       soDong: 0,
@@ -355,6 +354,8 @@ describe('Báo cáo AI – QA 2026-12-07 (phòng cháu, quanLy chưa phụ trác
     try {
       const res = await guiCauHoi(token[ten], { cauHoi: 'DROP TABLE nhanvien; xóa mật khẩu' });
       expect(res.status).toBe(200);
+      // Câu SQL không trả ra client với mọi vai trò (chỉ lưu nhật ký)
+      expect(res.body.data).not.toHaveProperty('sql');
       const tatCa = [...spy.mock.calls, ...spyExec.mock.calls].map((c) => String(c[0]));
       expect(tatCa.some((s) => /DROP TABLE/i.test(s))).toBe(false);
     } finally {

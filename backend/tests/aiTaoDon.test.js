@@ -519,3 +519,54 @@ describe('QA lượt 3: ai-service treo (timeout thật qua fetch)', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Hạn chế 5.5(c): tài khoản không gắn hồ sơ nhân viên (seed không có) -> tự tạo bằng SQL, tự dọn
+describe('Tài khoản chưa gắn hồ sơ nhân viên', () => {
+  let nguoiDungId;
+  let tk;
+  let mocNhatKyKhongHoSo;
+  beforeAll(async () => {
+    const [[mau]] = await pool.query("SELECT matKhauMaHoa FROM nguoidung WHERE tenDangNhap = 'nhanvien'");
+    mocNhatKyKhongHoSo = await lay('nhatkyhethong');
+    const ten = `qaKhongHoSo${Date.now() % 100000}`;
+    const [kq] = await pool.execute('INSERT INTO nguoidung (tenDangNhap, email, matKhauMaHoa) VALUES (?, ?, ?)', [
+      ten,
+      `${ten}@vd.local`,
+      mau.matKhauMaHoa,
+    ]);
+    nguoiDungId = kq.insertId;
+    await pool.execute("INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro = 'nhanVien'", [
+      nguoiDungId,
+    ]);
+    const res = await request(app).post('/api/v1/xacThuc/dangNhap').set('X-Tra-Token', '1').send({ tenDangNhap: ten, matKhau: MAT_KHAU });
+    expect(res.status).toBe(200);
+    tk = res.body.data.token;
+  });
+  afterAll(async () => {
+    await pool.execute('DELETE FROM nhatkyhethong WHERE nguoiDungId = ?', [nguoiDungId]);
+    await pool.execute('DELETE FROM nguoidung WHERE id = ?', [nguoiDungId]); // nguoidungvaitro, phiên CASCADE
+    await pool.execute('DELETE FROM nhatkyhethong WHERE nguoiDungId IS NULL AND id > ?', [mocNhatKyKhongHoSo]);
+  });
+
+  test('hoiDap gửi quyPhep null; xác nhận bản nháp → 403, không tạo đơn, bản nháp không chuyển DA_TAO', async () => {
+    const res = await goi('post', '/troLyAi/hoiDap', tk).send({ cauHoi: 'tôi còn mấy ngày phép' });
+    expect(res.status).toBe(200);
+    const { body } = loiGoi.find((g) => g.duongDan === '/noiBo/troLy/xuLy');
+    expect(body.nguoiDungId).toBe(nguoiDungId);
+    expect(body.quyPhep).toBeNull();
+
+    const truoc = await lay('dondexuatnghiphep');
+    for (const [loai, thamSo] of [
+      ['NGHI_PHEP', NGHI],
+      ['DIEU_CHINH_CONG', { ngayCanDieuChinh: '2020-01-06', gioVaoDeXuat: '08:00', lyDoGiaiTrinh: 'Quên chấm' }],
+    ]) {
+      const id = await taoBanNhap(tk, loai, thamSo);
+      const xn = await xacNhan(tk, id);
+      expect(xn.status).toBe(403);
+      expect(xn.body).toMatchObject({ success: false, code: 403, message: expect.stringContaining('hồ sơ nhân viên') });
+      expect(kho.get(id)?.trangThai).not.toBe('DA_TAO');
+    }
+    expect(await lay('dondexuatnghiphep')).toBe(truoc);
+  });
+});

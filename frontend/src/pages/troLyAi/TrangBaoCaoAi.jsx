@@ -38,7 +38,6 @@ function TrangBaoCaoAi() {
   const [ketQua, setKetQua] = useState(null);
   const [cauHoiDaGui, setCauHoiDaGui] = useState('');
   const [loi, setLoi] = useState('');
-  const [hienSql, setHienSql] = useState(false);
 
   const gui = async (noiDung = cauHoi) => {
     const cauHoiGon = noiDung.trim();
@@ -49,7 +48,6 @@ function TrangBaoCaoAi() {
       const kq = await goiApi.post('/baoCaoAi/truyVan', { cauHoi: cauHoiGon }, { timeout: THOI_GIAN_CHO_BAO_CAO });
       setKetQua(kq.data);
       setCauHoiDaGui(cauHoiGon);
-      setHienSql(false);
     } catch (e) {
       setKetQua(null);
       setLoi(e.message);
@@ -138,19 +136,6 @@ function TrangBaoCaoAi() {
           <BieuDoKetQua bieuDo={ketQua.bieuDo} cot={ketQua.cot} dong={ketQua.dong} />
           <BangDuLieu cot={cot} duLieu={duLieu} khoaDong="_stt" thongBaoRong="Không có dữ liệu phù hợp" />
         </>
-      )}
-
-      {ketQua?.sql && (
-        <div style={{ marginTop: 12 }}>
-          <NutBam type="button" bienThe="ma" onClick={() => setHienSql((h) => !h)}>
-            {hienSql ? 'Ẩn câu SQL' : 'Xem câu SQL đã chạy'}
-          </NutBam>
-          {hienSql && (
-            <pre className="the" style={{ padding: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13 }}>
-              {ketQua.sql}
-            </pre>
-          )}
-        </div>
       )}
     </div>
   );
