@@ -1,14 +1,16 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const LoiUngDung = require('../utils/LoiUngDung');
 const ghiNhatKy = require('../utils/ghiNhatKy');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
-const { layMocMatKhau, themNhatKy } = require('../repositories/nhatKyRepository');
+const { layMocMatKhau, themNhatKy, ghiDangXuatPhien, daDangXuatPhien, layIdNhatKyLonNhat } = require('../repositories/nhatKyRepository');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 
 const SO_VONG_BAM = 10;
 const HAN_MAT_KHAU_TAM_GIAY = 24 * 60 * 60;
 const THUAT_TOAN_JWT = 'HS256';
+const DINH_DANG_MA_PHIEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Hash giả: vẫn chạy bcrypt.compare khi không có tài khoản để thời gian phản hồi không lộ tên đăng nhập
 const HASH_GIA = '$2b$10$S2YqVioREd9xLdhLS6LWzeuQmLUNR2cwgZa0wDBc1WwE/C88T8Fbi';
 
@@ -25,12 +27,16 @@ function layBiMatJwt() {
   return biMat;
 }
 
-function kyToken(thongTin) {
+async function kyToken(thongTin) {
+  // mocNhatKy: id nhật ký lớn nhất lúc cấp token. DANG_XUAT của token luôn có id lớn hơn -> kiểm tra thu hồi
+  // chỉ quét khoảng khóa chính sau mốc, không quét toàn bộ lịch sử nhật ký của người dùng mỗi request.
+  const mocNhatKy = await layIdNhatKyLonNhat();
   return jwt.sign(
     // Chỉ mang danh tính; vai trò, nhanVienId, trạng thái do kiemTraPhien đọc lại từ CSDL
-    { nguoiDungId: thongTin.nguoiDungId },
+    { nguoiDungId: thongTin.nguoiDungId, mocNhatKy },
     layBiMatJwt(),
-    { algorithm: THUAT_TOAN_JWT, expiresIn: process.env.JWT_HET_HAN || '8h' },
+    // jwtid: mã phiên ngẫu nhiên của riêng token này, dùng để thu hồi đúng token khi đăng xuất
+    { algorithm: THUAT_TOAN_JWT, expiresIn: process.env.JWT_HET_HAN || '8h', jwtid: crypto.randomUUID() },
   );
 }
 
@@ -59,17 +65,26 @@ async function kiemTraPhien(token) {
     throw loi;
   }
 
-  const { nguoiDungId } = noiDung;
+  const { nguoiDungId, jti: maPhien, mocNhatKy } = noiDung;
   if (!Number.isInteger(nguoiDungId) || nguoiDungId <= 0) {
     throw new LoiUngDung(401, 'Token không hợp lệ');
   }
-  const [thongTin, vaiTro, matKhauTam] = await Promise.all([
+  // Token không có mã phiên (ký ngoài hệ thống hoặc trước khi có cơ chế thu hồi) không thể đăng xuất được -> từ chối
+  if (typeof maPhien !== 'string' || !DINH_DANG_MA_PHIEN.test(maPhien) || !Number.isInteger(mocNhatKy) || mocNhatKy < 0) {
+    throw new LoiUngDung(401, 'Token không hợp lệ');
+  }
+  const [thongTin, vaiTro, matKhauTam, daDangXuat] = await Promise.all([
     nguoiDungRepository.layThongTin(nguoiDungId),
     nguoiDungRepository.layDanhSachVaiTro(nguoiDungId),
     kiemTraMatKhauTam(nguoiDungId),
+    daDangXuatPhien(nguoiDungId, maPhien, mocNhatKy),
   ]);
   if (thongTin?.trangThai !== 'DANG_HOAT_DONG') {
     throw new LoiUngDung(401, 'Tài khoản đã bị khóa hoặc không còn tồn tại');
+  }
+  // Schema không có bảng phiên: phiên đã đăng xuất suy ra từ bản ghi DANG_XUAT mang mã phiên trong nhatkyhethong
+  if (daDangXuat) {
+    throw new LoiUngDung(401, 'Phiên đăng nhập đã đăng xuất, vui lòng đăng nhập lại');
   }
   // Token phát hành trước lần đổi/reset mật khẩu gần nhất -> thu hồi (so bằng số giây, không phụ thuộc múi giờ).
   // Giả định Node và MySQL chạy cùng máy (đồng hồ khớp); dung sai 1 giây tránh thu hồi nhầm token vừa cấp.
@@ -82,7 +97,7 @@ async function kiemTraPhien(token) {
   }
 
   // nhanVienId đọc lại từ CSDL: hồ sơ có thể được liên kết sau khi token đã cấp
-  return { nguoiDungId, nhanVienId: thongTin.nhanVienId, vaiTro, batBuocDoiMatKhau: matKhauTam.batBuocDoi };
+  return { nguoiDungId, nhanVienId: thongTin.nhanVienId, vaiTro, batBuocDoiMatKhau: matKhauTam.batBuocDoi, maPhien };
 }
 
 async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
@@ -122,7 +137,7 @@ async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
   await ghiNhatKy(taiKhoan.id, 'DANG_NHAP', diaChiIP);
 
   return {
-    token: kyToken(thongTin),
+    token: await kyToken(thongTin),
     nguoiDung: { ...thongTin, vaiTro, batBuocDoiMatKhau: batBuocDoi },
   };
 }
@@ -164,11 +179,12 @@ async function doiMatKhau(nguoiDungId, matKhauCu, matKhauMoi, diaChiIP) {
 
   // Token cũ bị thu hồi theo mốc DOI_MAT_KHAU, cấp token mới cho phiên hiện tại
   const nguoiDung = await layThongTinCaNhan(nguoiDungId);
-  return { token: kyToken(nguoiDung), nguoiDung };
+  return { token: await kyToken(nguoiDung), nguoiDung };
 }
 
-async function dangXuat(nguoiDungId, diaChiIP) {
-  await ghiNhatKy(nguoiDungId, 'DANG_XUAT', diaChiIP);
+// Không dùng ghiNhatKy (nuốt lỗi): ghi DANG_XUAT thất bại nghĩa là token chưa bị thu hồi, phải báo lỗi
+async function dangXuat(nguoiDungId, maPhien, diaChiIP) {
+  await ghiDangXuatPhien(nguoiDungId, maPhien, diaChiIP ?? null);
 }
 
 module.exports = {

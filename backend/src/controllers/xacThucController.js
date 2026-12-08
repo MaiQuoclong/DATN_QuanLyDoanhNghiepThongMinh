@@ -28,10 +28,10 @@ async function doiMatKhau(req, res) {
   return traKetQuaCoToken(req, res, ketQua, 'Đổi mật khẩu thành công');
 }
 
-// Luôn xóa cookie; chỉ ghi DANG_XUAT khi phiên còn hợp lệ
+// Luôn xóa cookie (kể cả khi ghi nhật ký lỗi); chỉ ghi DANG_XUAT (thu hồi token) khi phiên còn hợp lệ
 async function dangXuat(req, res) {
-  if (req.nguoiDung) await xacThucService.dangXuat(req.nguoiDung.nguoiDungId, req.ip);
   xoaCookieToken(res);
+  if (req.nguoiDung) await xacThucService.dangXuat(req.nguoiDung.nguoiDungId, req.nguoiDung.maPhien, req.ip);
   return thanhCong(res, null, 'Đăng xuất thành công');
 }
 
