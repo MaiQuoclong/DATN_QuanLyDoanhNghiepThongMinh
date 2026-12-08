@@ -953,3 +953,12 @@ def test_tuChoiNhanhKhongGoiLlm(monkeypatch, cauHoi):
 )
 def test_cauHoiBinhThuongKhongBiChanNhanh(cauHoi):
     assert sinhSql.lyDoTuChoiNhanh(cauHoi) is None
+
+
+def test_quanLyDeXuatKtklChiDoMinhTao_khongXemVeChinhMinh():
+    # Khớp web + phan-quyen.md: quanLy chỉ xem đề xuất do mình tạo, không lộ đề xuất CHO_KY về chính mình
+    sql = kiemTraVaVietLai("SELECT * FROM dexuatkhenthuongkyluat WHERE trangThai = 'CHO_KY'", PB, [3], 200, 7)
+    assert "nguoiDeXuatId = 7 AND nhanVienId <> 7" in sql
+    assert "-1" in kiemTraVaVietLai("SELECT * FROM dexuatkhenthuongkyluat", PB, [3], 200, None)
+    with pytest.raises(LoiSqlKhongHopLe):
+        kiemTraVaVietLai("SELECT * FROM dexuatkhenthuongkyluat", "CA_NHAN", [], 200, 7)

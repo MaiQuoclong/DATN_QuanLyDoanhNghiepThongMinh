@@ -216,7 +216,13 @@ function BangQuyPhep({ laHR, nhanVienIdCuaToi }) {
 
 const TRUONG_LOAI = [
   { ten: 'tenLoai', nhan: 'Tên loại', batBuoc: true, rongHet: true },
-  { ten: 'soNgayToiDa', nhan: 'Số ngày tối đa mỗi đơn', kieu: 'number', ghiChu: 'Để trống nếu không giới hạn' },
+  {
+    ten: 'soNgayToiDa',
+    nhan: 'Số ngày tối đa',
+    kieu: 'number',
+    ghiChu:
+      'Loại không trừ quỹ: tối đa mỗi năm (nghỉ ốm tự nâng 40/60 theo thâm niên); loại trừ quỹ: tối đa mỗi đơn. Để trống nếu không giới hạn',
+  },
   { ten: 'coLuong', nhan: 'Hưởng lương', kieu: 'select', luaChon: CO_KHONG, batBuoc: true },
   { ten: 'truVaoQuyPhepNam', nhan: 'Trừ vào quỹ phép năm', kieu: 'select', luaChon: CO_KHONG, batBuoc: true },
   { ten: 'moTa', nhan: 'Mô tả', kieu: 'textarea' },
@@ -256,7 +262,12 @@ function BangLoaiNghiPhep({ laHR }) {
   const cot = [
     { khoa: 'maLoai', tieuDe: 'Mã' },
     { khoa: 'tenLoai', tieuDe: 'Tên loại' },
-    { khoa: 'soNgayToiDa', tieuDe: 'Tối đa/đơn', canPhai: true, hienThi: (d) => d.soNgayToiDa ?? 'Không giới hạn' },
+    {
+      khoa: 'soNgayToiDa',
+      tieuDe: 'Tối đa',
+      canPhai: true,
+      hienThi: (d) => (d.soNgayToiDa === null ? 'Không giới hạn' : `${d.soNgayToiDa} ngày/${d.truVaoQuyPhepNam ? 'đơn' : 'năm'}`),
+    },
     { khoa: 'coLuong', tieuDe: 'Lương', hienThi: (d) => (d.coLuong ? 'Có lương' : 'Không lương') },
     { khoa: 'truVaoQuyPhepNam', tieuDe: 'Trừ quỹ phép', hienThi: (d) => (d.truVaoQuyPhepNam ? 'Có' : 'Không') },
     { khoa: 'soDon', tieuDe: 'Số đơn', canPhai: true },

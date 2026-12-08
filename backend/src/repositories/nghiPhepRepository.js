@@ -139,6 +139,33 @@ async function demNgayChoDuyetTrongNam(nhanVienId, nam, boQuaDonId, ketNoi = poo
   return Number(dong.soNgay);
 }
 
+// Tổng ngày đã duyệt / chờ duyệt của một loại nghỉ trong năm (đơn không vắt năm nên lọc theo ngayBatDau)
+async function tongNgayTheoLoaiTrongNam(nhanVienId, loaiNghiPhepId, nam, ketNoi = pool) {
+  const [[dong]] = await ketNoi.execute(
+    `SELECT COALESCE(SUM(CASE WHEN trangThai = 'DA_DUYET' THEN soNgayNghi END), 0) AS daDuyet,
+            COALESCE(SUM(CASE WHEN trangThai = 'CHO_DUYET' THEN soNgayNghi END), 0) AS choDuyet
+       FROM dondexuatnghiphep
+      WHERE nhanVienId = ? AND loaiNghiPhepId = ? AND trangThai IN ('CHO_DUYET', 'DA_DUYET')
+        AND ngayBatDau BETWEEN ? AND ?`,
+    [nhanVienId, loaiNghiPhepId, `${nam}-01-01`, `${nam}-12-31`],
+  );
+  return { daDuyet: Number(dong.daDuyet), choDuyet: Number(dong.choDuyet) };
+}
+
+// Như trên nhưng cho mọi loại (hiển thị hạn mức theo loại): Map loaiNghiPhepId -> { daDuyet, choDuyet }
+async function layTongTheoLoaiTrongNam(nhanVienId, nam) {
+  const [dong] = await pool.execute(
+    `SELECT loaiNghiPhepId,
+            COALESCE(SUM(CASE WHEN trangThai = 'DA_DUYET' THEN soNgayNghi END), 0) AS daDuyet,
+            COALESCE(SUM(CASE WHEN trangThai = 'CHO_DUYET' THEN soNgayNghi END), 0) AS choDuyet
+       FROM dondexuatnghiphep
+      WHERE nhanVienId = ? AND trangThai IN ('CHO_DUYET', 'DA_DUYET') AND ngayBatDau BETWEEN ? AND ?
+      GROUP BY loaiNghiPhepId`,
+    [nhanVienId, `${nam}-01-01`, `${nam}-12-31`],
+  );
+  return new Map(dong.map((d) => [d.loaiNghiPhepId, { daDuyet: Number(d.daDuyet), choDuyet: Number(d.choDuyet) }]));
+}
+
 // Danh sách quỹ phép theo nhân viên (cả người chưa được cấp: quyId null)
 async function layDanhSachQuy({ nam, phamViPhongBanIds, phongBanId, tuKhoa, viTri, soLuong }) {
   if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0 };
@@ -322,6 +349,8 @@ module.exports = {
   layNhanVienChuaCoQuy,
   capQuyHangLoat,
   demNgayChoDuyetTrongNam,
+  tongNgayTheoLoaiTrongNam,
+  layTongTheoLoaiTrongNam,
   layDanhSachQuy,
   layDonTheoId,
   khoaDon,
