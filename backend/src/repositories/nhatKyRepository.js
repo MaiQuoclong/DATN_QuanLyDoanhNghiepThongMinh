@@ -28,6 +28,32 @@ async function layMocMatKhau(nguoiDungId) {
   return dong[0];
 }
 
+// chiTiet của bản ghi DANG_XUAT: mã phiên (jti) của token bị thu hồi
+function chiTietDangXuat(maPhien) {
+  return `maPhien=${maPhien}`;
+}
+
+async function ghiDangXuatPhien(nguoiDungId, maPhien, diaChiIP) {
+  await themNhatKy(nguoiDungId, 'DANG_XUAT', diaChiIP, chiTietDangXuat(maPhien));
+}
+
+async function layIdNhatKyLonNhat() {
+  const [dong] = await pool.execute('SELECT COALESCE(MAX(id), 0) AS moc FROM nhatkyhethong');
+  return Number(dong[0].moc);
+}
+
+// Token có mã phiên này đã đăng xuất chưa. Chỉ xét bản ghi sau mocNhatKy (id lúc cấp token, nằm trong token đã ký):
+// quét theo khoảng khóa chính thay vì toàn bộ lịch sử nhật ký của người dùng ở mỗi request.
+async function daDangXuatPhien(nguoiDungId, maPhien, mocNhatKy) {
+  const [dong] = await pool.execute(
+    `SELECT 1 FROM nhatkyhethong
+      WHERE id > ? AND nguoiDungId = ? AND hanhDong = 'DANG_XUAT' AND chiTiet = ?
+      LIMIT 1`,
+    [mocNhatKy, nguoiDungId, chiTietDangXuat(maPhien)],
+  );
+  return dong.length > 0;
+}
+
 // Hành động mới nhất (theo id) của một người dùng trong danh sách cho trước
 async function layHanhDongGanNhat(nguoiDungId, cacHanhDong, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
@@ -72,4 +98,12 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuNgay, denNgay, viTri
   return { items, tongSo: Number(dem.tongSo) };
 }
 
-module.exports = { themNhatKy, layMocMatKhau, layHanhDongGanNhat, layDanhSachNhatKy };
+module.exports = {
+  themNhatKy,
+  layMocMatKhau,
+  layHanhDongGanNhat,
+  layDanhSachNhatKy,
+  ghiDangXuatPhien,
+  daDangXuatPhien,
+  layIdNhatKyLonNhat,
+};

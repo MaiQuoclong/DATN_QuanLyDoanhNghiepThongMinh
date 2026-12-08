@@ -15,9 +15,16 @@ export function NhaCungCapXacThuc({ children }) {
 
   // Backend xóa cookie và ghi DANG_XUAT; chờ xong mới xóa phiên để Set-Cookie xóa của lần đăng xuất
   // không ghi đè cookie của lần đăng nhập ngay sau đó. Lỗi mạng cũng không chặn đăng xuất ở client.
+  // Máy chủ lỗi (5xx) nghĩa là chưa ghi được DANG_XUAT -> token chưa bị thu hồi: trả cảnh báo để báo người dùng.
   const dangXuat = useCallback(async () => {
-    await goiApi.post('/xacThuc/dangXuat').catch(() => {});
+    const canhBao = await goiApi
+      .post('/xacThuc/dangXuat')
+      .then(() => null)
+      .catch((loi) =>
+        loi?.code >= 500 ? 'Đã đăng xuất trên trình duyệt nhưng máy chủ chưa thu hồi được phiên. Hãy đăng nhập rồi đăng xuất lại.' : null,
+      );
     xoaPhien();
+    return canhBao;
   }, [xoaPhien]);
 
   useEffect(() => {

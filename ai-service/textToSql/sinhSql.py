@@ -190,7 +190,9 @@ def xuLyBaoCao(
         return _phanHoi(TU_CHOI, lyDo=lyDoNhanh)
     cauHinh = layCauHinh()
     heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
-    tinNhan = [{"role": "user", "content": f"<cau_hoi>\n{cauHoi.strip()}\n</cau_hoi>"}]
+    # Khử thẻ: câu hỏi không đóng/mở được <cau_hoi> để giả làm chỉ dẫn hệ thống (giống rag/hoiDap._khuThe)
+    cauHoiDaKhu = cauHoi.strip().replace("<", "‹").replace(">", "›")
+    tinNhan = [{"role": "user", "content": f"<cau_hoi>\n{cauHoiDaKhu}\n</cau_hoi>"}]
 
     try:
         duLieu = _goiLlmSinhSql(heThong, tinNhan, hanChot)
