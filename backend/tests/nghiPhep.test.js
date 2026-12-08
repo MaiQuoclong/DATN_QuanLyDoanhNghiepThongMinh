@@ -11,7 +11,7 @@ const { tinhSoNgayNghi, layNgayLamViec, layCacThang, tinhSoNgayPhepNam } = requi
 // Dữ liệu mẫu (database/seed.sql): PB1 BGD (trưởng NV0002 giamDoc, không có vai trò quanLy), PB2 PNS (không trưởng),
 // PB3 PKT (trưởng NV0003 quanly), PB4 PKT-PT con của PB3 (không trưởng), PB5 PKD (trưởng NV0009 quanly2).
 // cdpb 5 = Lập trình viên / PKT-PT, cdpb 8 = NV kinh doanh / PKD.
-// Loại seed: 1 PHEP_NAM (trừ quỹ, tối đa 12), 2 OM_DAU (không trừ quỹ, 30), 3 KET_HON (tối đa 3).
+// Loại seed: 1 PHEP_NAM (trừ quỹ, không giới hạn mỗi đơn), 2 OM_DAU (không trừ quỹ, 30/năm), 3 KET_HON (3/năm).
 // Test dùng năm 2021 cố định (không phụ thuộc CURDATE()), tự tạo quỹ cho năm đó.
 const MAT_KHAU = 'MatKhau@123';
 const HASH_MAT_KHAU = '$2b$10$zD6lfRlSpyvz9L74T597FOGTh28RJBVSK4Lw2ncM6/kuxXzfzUcpm';
