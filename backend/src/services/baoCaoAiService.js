@@ -104,7 +104,10 @@ async function truyVan(nguoiDung, cauHoi, ip) {
   }
   // Ghi cả khi bị từ chối để có vết kiểm toán các câu hỏi cố ý vượt quyền
   await ghiNhatKyTruyVan(nguoiDung, ip, cauHoiGon, ketQua, phamVi);
-  return { ...ketQua, phamVi: phamVi.cheDoPhamVi };
+  // Câu SQL chỉ lưu nhật ký (đã viết lại phạm vi, chứa id phòng ban/nhân viên), không trả ra giao diện
+  const traVe = { ...ketQua, phamVi: phamVi.cheDoPhamVi };
+  delete traVe.sql;
+  return traVe;
 }
 
 // Phạm vi hiện tại để giao diện chọn câu gợi ý đúng (vd quanLy chưa phụ trách phòng → CA_NHAN), không lộ phongBanIds
