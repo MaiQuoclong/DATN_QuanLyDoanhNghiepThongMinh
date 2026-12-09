@@ -175,7 +175,7 @@ function TrangTaiLieuQuyChe() {
           <h1 className="tieuDeTrang">Tài liệu quy chế</h1>
           <div className="chuPhu">Nội quy, quy chế công ty dùng làm nguồn tra cứu cho Trợ lý AI</div>
         </div>
-        {laHR && (
+        {laHR && Boolean(nguoiDung.nhanVienId) && (
           <NutBam bieuTuong={Upload} onClick={() => setDangThem(true)}>
             Tải lên tài liệu
           </NutBam>
@@ -230,8 +230,8 @@ function TrangTaiLieuQuyChe() {
             setDangThem(false);
             baoThanhCong(kq.message);
             setCanhBao(kq.data?.canhBao ?? '');
-            setTrang(1);
-            tai();
+            if (trang === 1) tai();
+            else setTrang(1);
           }}
           onDong={() => setDangThem(false)}
         />

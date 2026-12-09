@@ -126,13 +126,20 @@ function ChiTietNhanVien({ id }) {
     }
   };
 
+  const [dangCapMatKhau, setDangCapMatKhau] = useState(false);
+
   const capMatKhauTam = async () => {
+    if (dangCapMatKhau) return;
+    setDangCapMatKhau(true);
     try {
       const kq = await goiApi.post(`/nguoiDung/${hoSo.nguoiDungId}/datLaiMatKhau`);
       setMatKhauTam(kq.data.matKhauTam);
     } catch (e) {
       setMatKhauTam(null);
+      setThaoTac(null);
       setLoi(e.message);
+    } finally {
+      setDangCapMatKhau(false);
     }
   };
 

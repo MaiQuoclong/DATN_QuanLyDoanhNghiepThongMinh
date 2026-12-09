@@ -96,7 +96,10 @@ def laYeuCauNghiChuaRo(cauHoi: str) -> bool:
     return any(cum in chuan for cum in CUM_TU_YEU_CAU_NGHI) and not MAU_CAU_HOI.search(chuan)
 
 
-MAU_HUY_DANG_DO = re.compile(r"^(thoi|huy|bo qua|khong tao nua|khong can nua|dung lai|huy bo)\b")
+MAU_HUY_DANG_DO = re.compile(
+    r"^(thoi|huy|bo qua|khong tao nua|khong can nua|dung lai|huy bo)"
+    r"(?:\s+(nhe|nha|di|luon|don|ban nhap|khong tao nua|khong can nua|giup minh|giup toi))*$"
+)
 
 
 def laYeuCauHuyDangDo(cauHoi: str) -> bool:

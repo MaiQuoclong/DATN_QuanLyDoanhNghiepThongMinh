@@ -99,8 +99,11 @@ function TrangChiTieuKpi() {
     { khoa: 'soLanSuDung', tieuDe: 'Số phiếu dùng', canPhai: true },
   ];
 
+  const [dangXoa, setDangXoa] = useState(false);
+
   const xoa = async (d) => {
-    if (!window.confirm(`Xóa chỉ tiêu ${d.maChiTieu}?`)) return;
+    if (dangXoa || !window.confirm(`Xóa chỉ tiêu ${d.maChiTieu}?`)) return;
+    setDangXoa(true);
     try {
       const kq = await goiApi.delete(`/chiTieuKPI/${d.id}`);
       setDangSua(null);
@@ -108,6 +111,8 @@ function TrangChiTieuKpi() {
       tai();
     } catch (e) {
       baoLoi(e.message);
+    } finally {
+      setDangXoa(false);
     }
   };
 
@@ -120,7 +125,7 @@ function TrangChiTieuKpi() {
             Phiếu đánh giá lấy chỉ tiêu của vị trí nhân viên + chỉ tiêu chung · sửa trọng số không ảnh hưởng phiếu đã tạo
           </div>
         </div>
-        {quanTri && (
+        {quanTri && (laHR || dsViTri.length > 0) && (
           <NutBam bieuTuong={Plus} onClick={() => setDangThem(true)}>
             Thêm chỉ tiêu
           </NutBam>
@@ -193,6 +198,7 @@ function TrangChiTieuKpi() {
               moTa: dangSua.moTa ?? '',
             };
             const body = Object.fromEntries(Object.entries(moi).filter(([k, v]) => v !== cu[k]));
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             await goiApi.patch(`/chiTieuKPI/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong('Cập nhật chỉ tiêu KPI thành công');

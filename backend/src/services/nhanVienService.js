@@ -59,7 +59,7 @@ function chonTruong(body, danhSachCot) {
 }
 
 function congNam(ngay, soNam) {
-  return `${Number(ngay.slice(0, 4)) + soNam}${ngay.slice(4)}`;
+  return `${String(Number(ngay.slice(0, 4)) + soNam).padStart(4, '0')}${ngay.slice(4)}`;
 }
 
 function ngayHomNayCong(soNgay) {
@@ -339,7 +339,9 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       await nguoiDungRepository.capNhatTrangThai(hoSo.nguoiDungId, 'KHOA', ketNoi);
       await themNhatKy(hoSo.nguoiDungId, 'KHOA_TAI_KHOAN_NGHI_VIEC', diaChiIP, hoSo.maNhanVien, ketNoi);
     } else if (hoSo.nguoiDungId && quayLaiLamViec && hoSo.trangThaiTaiKhoan === 'KHOA') {
-      const lanGanNhat = await layHanhDongGanNhat(hoSo.nguoiDungId, HANH_DONG_KHOA_MO, ketNoi);
+      const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(hoSo.nguoiDungId, ketNoi);
+      const duocTuMoKhoa = nguoiDung.vaiTro.includes('Admin') || !vaiTroDich.some((vt) => VAI_TRO_CAP_CAO.includes(vt));
+      const lanGanNhat = duocTuMoKhoa ? await layHanhDongGanNhat(hoSo.nguoiDungId, HANH_DONG_KHOA_MO, ketNoi) : null;
       if (lanGanNhat === 'KHOA_TAI_KHOAN_NGHI_VIEC') {
         await nguoiDungRepository.capNhatTrangThai(hoSo.nguoiDungId, 'DANG_HOAT_DONG', ketNoi);
         await themNhatKy(hoSo.nguoiDungId, 'MO_KHOA_TAI_KHOAN_NGHI_VIEC', diaChiIP, hoSo.maNhanVien, ketNoi);

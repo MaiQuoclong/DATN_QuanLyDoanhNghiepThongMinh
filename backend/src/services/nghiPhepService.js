@@ -473,6 +473,7 @@ async function huyDon(nguoiDung, id, diaChiIP) {
     const don = await nghiPhepRepository.khoaDon(id, ketNoi);
     if (!don || don.nhanVienId !== nguoiDung.nhanVienId) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép của bạn');
     if (don.trangThai !== 'CHO_DUYET') throw new LoiUngDung(409, 'Chỉ hủy được đơn đang chờ duyệt');
+    await chanThangDaChot(don.ngayBatDau, don.ngayKetThuc, ketNoi);
     await nghiPhepRepository.capNhatTrangThaiDon(id, { trangThai: 'DA_HUY' }, ketNoi);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'HUY_DON_NGHI_PHEP', diaChiIP ?? null, `Đơn #${id}`, ketNoi);
   });
@@ -590,7 +591,8 @@ async function tuChoiDon(nguoiDungGoc, id, { lyDoTuChoi }, diaChiIP) {
   // Khóa chia sẻ cây phòng ban có thể deadlock với HR đang bổ nhiệm -> chạy lại transaction
   await chayVoiThuLai(() =>
     chayTransaction(async (ketNoi) => {
-      const { hoSo } = await khoaDonChoDuyet(nguoiDung, don, ketNoi);
+      const { donKhoa, hoSo } = await khoaDonChoDuyet(nguoiDung, don, ketNoi);
+      await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
       await nghiPhepRepository.capNhatTrangThaiDon(
         id,
         {

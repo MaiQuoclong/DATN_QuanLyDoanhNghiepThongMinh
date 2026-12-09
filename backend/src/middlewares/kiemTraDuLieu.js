@@ -19,7 +19,7 @@ function kiemTraDoiTuong(luat, body) {
   for (const [truong, quyTac] of Object.entries(luat)) {
     const nhan = quyTac.nhan ?? truong;
     let giaTri = body[truong];
-    const rong = giaTri === undefined || giaTri === null || String(giaTri).trim() === '';
+    const rong = giaTri === undefined || giaTri === null || (typeof giaTri === 'string' && giaTri.trim() === '');
     if (rong) {
       if (quyTac.batBuoc) throw new LoiUngDung(400, `${nhan} không được để trống`);
       continue;

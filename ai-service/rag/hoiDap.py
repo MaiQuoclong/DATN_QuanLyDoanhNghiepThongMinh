@@ -90,10 +90,11 @@ def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:
         vaiTro = "user" if t["vaiTro"] == "nguoiDung" else "assistant"
         if not tinNhan and vaiTro == "assistant":
             continue
+        noiDung = _khuThe(t["noiDung"])
         if tinNhan and tinNhan[-1]["role"] == vaiTro:
-            tinNhan[-1]["content"] += "\n\n" + t["noiDung"]
+            tinNhan[-1]["content"] += "\n\n" + noiDung
         else:
-            tinNhan.append({"role": vaiTro, "content": t["noiDung"]})
+            tinNhan.append({"role": vaiTro, "content": noiDung})
     # Câu hỏi mới là tin user: lịch sử phải kết thúc bằng assistant để xen kẽ đúng
     if tinNhan and tinNhan[-1]["role"] == "user":
         tinNhan.pop()

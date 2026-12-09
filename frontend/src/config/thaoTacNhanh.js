@@ -8,7 +8,14 @@ const thaoTacNhanh = [
   { ma: 'dieuChinhCong', ten: 'Gửi điều chỉnh công', bieuTuong: ClockAlert, duongDan: '/chamCong/dieuChinh?tao=1', canHoSo: true },
   { ma: 'troLyAi', ten: 'Hỏi Trợ lý AI', bieuTuong: Bot, duongDan: '/troLyAi' },
   { ma: 'themNhanVien', ten: 'Thêm nhân viên', bieuTuong: UserPlus, duongDan: '/nhanSu/danhSach?tao=1', vaiTro: ['HR'] },
-  { ma: 'taiLieuQuyChe', ten: 'Tải tài liệu quy chế', bieuTuong: FileUp, duongDan: '/troLyAi/taiLieu?tao=1', vaiTro: ['HR'] },
+  {
+    ma: 'taiLieuQuyChe',
+    ten: 'Tải tài liệu quy chế',
+    bieuTuong: FileUp,
+    duongDan: '/troLyAi/taiLieu?tao=1',
+    vaiTro: ['HR'],
+    canHoSo: true,
+  },
 ];
 
 export function layThaoTacDuocDung(nguoiDung) {

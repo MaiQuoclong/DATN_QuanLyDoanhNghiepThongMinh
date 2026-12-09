@@ -38,13 +38,17 @@ const COT = [
 function HopThoaiVaiTro({ taiKhoan, onDong, onXong }) {
   const [chon, setChon] = useState(taiKhoan.vaiTro);
   const [loi, setLoi] = useState('');
+  const [dangGui, setDangGui] = useState(false);
   const doi = (vt) => setChon((cu) => (cu.includes(vt) ? cu.filter((x) => x !== vt) : [...cu, vt]));
   const luu = async () => {
+    if (dangGui) return;
+    setDangGui(true);
     try {
       await goiApi.put(`/nguoiDung/${taiKhoan.nguoiDungId}/vaiTro`, { vaiTro: chon });
       onXong();
     } catch (e) {
       setLoi(e.message);
+      setDangGui(false);
     }
   };
   return (
@@ -56,7 +60,9 @@ function HopThoaiVaiTro({ taiKhoan, onDong, onXong }) {
           <NutBam bienThe="phu" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam onClick={luu}>Lưu</NutBam>
+          <NutBam disabled={dangGui} onClick={luu}>
+            {dangGui ? 'Đang lưu...' : 'Lưu'}
+          </NutBam>
         </>
       }
     >
@@ -86,6 +92,7 @@ function TrangTaiKhoan() {
   const [dangChon, setDangChon] = useState(null);
   const [thaoTac, setThaoTac] = useState(null);
   const [matKhauTam, setMatKhauTam] = useState(null);
+  const [dangCapMatKhau, setDangCapMatKhau] = useState(false);
 
   const tai = useCallback(() => {
     goiApi
@@ -114,6 +121,8 @@ function TrangTaiKhoan() {
   const laMinh = dangChon?.nguoiDungId === nguoiDung.nguoiDungId;
 
   const capMatKhau = async () => {
+    if (dangCapMatKhau) return;
+    setDangCapMatKhau(true);
     try {
       const kq = await goiApi.post(`/nguoiDung/${dangChon.nguoiDungId}/datLaiMatKhau`);
       setMatKhauTam(kq.data.matKhauTam);
@@ -121,6 +130,8 @@ function TrangTaiKhoan() {
     } catch (e) {
       setLoi(e.message);
       dong();
+    } finally {
+      setDangCapMatKhau(false);
     }
   };
 
@@ -175,7 +186,7 @@ function TrangTaiKhoan() {
             <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
               Phân quyền
             </NutBam>
-            {!laMinh && (
+            {!laMinh && dangChon.trangThai !== 'KHOA' && (
               <NutBam bienThe="phu" bieuTuong={KeyRound} onClick={() => setThaoTac('matKhau')}>
                 Cấp mật khẩu tạm
               </NutBam>
@@ -218,7 +229,9 @@ function TrangTaiKhoan() {
                 <NutBam bienThe="phu" onClick={dong}>
                   Hủy
                 </NutBam>
-                <NutBam onClick={capMatKhau}>Cấp mật khẩu</NutBam>
+                <NutBam disabled={dangCapMatKhau} onClick={capMatKhau}>
+                  {dangCapMatKhau ? 'Đang cấp...' : 'Cấp mật khẩu'}
+                </NutBam>
               </>
             )
           }
