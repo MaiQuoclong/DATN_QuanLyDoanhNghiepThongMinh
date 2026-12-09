@@ -45,10 +45,12 @@ function layChuoi(giaTri, nhan, { batBuoc = false, toiDa = 255, toiThieu = 0 } =
   return kq;
 }
 
-// Số thập phân tối đa 2 chữ số trong [toiThieu, toiDa] (DECIMAL(4,2) điểm, DECIMAL(5,2) trọng số)
+// Số thập phân tối đa 2 chữ số trong [toiThieu, toiDa] (DECIMAL(4,2) điểm, DECIMAL(5,2) trọng số).
+// Kiểm tra theo chuỗi để tránh sai số IEEE-754 (vd 9.2 * 100 = 919.9999999999999)
 function laySoThapPhan(giaTri, nhan, toiThieu, toiDa) {
-  const so = typeof giaTri === 'string' && giaTri.trim() !== '' ? Number(giaTri) : giaTri;
-  if (typeof so !== 'number' || !Number.isFinite(so) || so < toiThieu || so > toiDa || Math.round(so * 100) !== so * 100) {
+  const chuoi = typeof giaTri === 'number' || typeof giaTri === 'string' ? String(giaTri).trim() : '';
+  const so = /^\d{1,3}(\.\d{1,2})?$/.test(chuoi) ? Number(chuoi) : NaN;
+  if (!Number.isFinite(so) || so < toiThieu || so > toiDa) {
     throw new LoiUngDung(400, `${nhan} phải là số từ ${toiThieu} đến ${toiDa}, tối đa 2 chữ số thập phân`);
   }
   return so;

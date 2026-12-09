@@ -335,6 +335,8 @@ async function duyetBang(nguoiDung, id, diaChiIP) {
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ duyệt được bảng lương đang chờ duyệt');
+    // Khóa chia sẻ hợp đồng TRƯỚC câu SELECT thường đầu tiên (chanNguoiLapDuyet) để REPEATABLE READ không đọc snapshot cũ
+    await khoaHopDongTheoThang(maThang(bang.thang, bang.nam), ketNoi);
     await chanNguoiLapDuyet(nguoiDung, bang, ketNoi, 'duyệt');
     await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'DA_DUYET', nguoiDung.nhanVienId, ketNoi);

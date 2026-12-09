@@ -113,7 +113,10 @@ async function themPhongBan(nguoiDung, { maPhongBan, tenPhongBan, phongBanChaId 
 // Sửa tên / đổi phòng ban cha (phongBanChaId = null -> thành phòng ban gốc). Mã phòng ban cố định.
 async function suaPhongBan(nguoiDung, id, body, diaChiIP) {
   const truong = {};
-  if (body.tenPhongBan !== undefined) truong.tenPhongBan = String(body.tenPhongBan).trim();
+  if (body.tenPhongBan !== undefined) {
+    if (typeof body.tenPhongBan !== 'string') throw new LoiUngDung(400, 'Tên phòng ban phải là chuỗi ký tự');
+    truong.tenPhongBan = body.tenPhongBan.trim();
+  }
   if (body.phongBanChaId !== undefined)
     truong.phongBanChaId = body.phongBanChaId === null || body.phongBanChaId === '' ? null : Number(body.phongBanChaId);
   if (Object.keys(truong).length === 0) throw new LoiUngDung(400, 'Không có thông tin nào để cập nhật');
@@ -310,7 +313,8 @@ async function suaChucDanh(nguoiDung, id, body, diaChiIP) {
   const truong = {};
   ['tenChucDanh', 'capBac'].forEach((cot) => {
     if (body[cot] === undefined) return;
-    truong[cot] = String(body[cot]).trim();
+    if (typeof body[cot] !== 'string') throw new LoiUngDung(400, `Trường ${cot} phải là chuỗi ký tự`);
+    truong[cot] = body[cot].trim();
     if (!truong[cot]) throw new LoiUngDung(400, `Trường ${cot} không được để trống`);
   });
   const trangThaiMoi = layTrangThaiTuyChon(body.trangThai, TRANG_THAI_CHUC_DANH);

@@ -198,11 +198,16 @@ function HopDongCuaToi() {
 function TrangHopDong() {
   const { nguoiDung } = useXacThuc();
   const xemToanCongTy = nguoiDung.vaiTro.some((vt) => ['HR', 'giamDoc'].includes(vt));
+  const coHoSo = Boolean(nguoiDung.nhanVienId);
   const [tab, setTab] = useState(xemToanCongTy ? 'congTy' : 'cuaToi');
+
+  if (!xemToanCongTy && !coHoSo) {
+    return <div className="thongBao canhBao">Tài khoản chưa liên kết hồ sơ nhân viên nên không có hợp đồng.</div>;
+  }
 
   return (
     <div>
-      {xemToanCongTy && (
+      {xemToanCongTy && coHoSo && (
         <div className="tabGachChan">
           <button type="button" className={tab === 'congTy' ? 'dangChon' : ''} onClick={() => setTab('congTy')}>
             Toàn công ty
@@ -212,7 +217,7 @@ function TrangHopDong() {
           </button>
         </div>
       )}
-      {tab === 'congTy' ? <HopDongToanCongTy laHR={nguoiDung.vaiTro.includes('HR')} /> : <HopDongCuaToi />}
+      {tab === 'congTy' ? <HopDongToanCongTy laHR={nguoiDung.vaiTro.includes('HR') && coHoSo} /> : <HopDongCuaToi />}
     </div>
   );
 }

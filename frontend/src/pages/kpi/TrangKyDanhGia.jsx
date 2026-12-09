@@ -37,7 +37,11 @@ function TrangKyDanhGia() {
   }, [baoLoi]);
   useEffect(tai, [tai]);
 
+  const [dangXuLy, setDangXuLy] = useState(false);
+
   const hanhDong = async (duongDan, phuongThuc = 'post') => {
+    if (dangXuLy) return;
+    setDangXuLy(true);
     try {
       const kq = await goiApi[phuongThuc](duongDan);
       setDangSua(null);
@@ -46,6 +50,8 @@ function TrangKyDanhGia() {
     } catch (e) {
       setDangSua(null);
       baoLoi(e.message);
+    } finally {
+      setDangXuLy(false);
     }
   };
 
@@ -129,6 +135,7 @@ function TrangKyDanhGia() {
           giaTriBanDau={{ tenKyDanhGia: dangSua.tenKyDanhGia, ngayBatDau: dangSua.ngayBatDau, ngayKetThuc: dangSua.ngayKetThuc }}
           onGui={async (g) => {
             const body = Object.fromEntries(Object.entries(g).filter(([k, v]) => v !== dangSua[k]));
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             const kq = await goiApi.patch(`/kyDanhGiaKPI/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong(kq.message);

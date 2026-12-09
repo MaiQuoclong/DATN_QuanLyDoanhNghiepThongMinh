@@ -274,17 +274,21 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
               </NutBam>
               <NutBam
                 bieuTuong={Trash2}
+                disabled={dangGui}
                 onClick={async () => {
+                  if (dangGui) return;
+                  setDangGui(true);
                   try {
                     await goiApi.delete(`/bangLuong/${bangId}`);
                     onQuayLai('Đã xóa bảng lương nháp');
                   } catch (e) {
                     setDangXoa(false);
+                    setDangGui(false);
                     baoLoi(e.message);
                   }
                 }}
               >
-                Xóa
+                {dangGui ? 'Đang xóa...' : 'Xóa'}
               </NutBam>
             </>
           }
@@ -496,8 +500,9 @@ function BaoCaoQuyLuong() {
 // Tab Bảng lương (HR, giamDoc): danh sách / chi tiết bảng lương và báo cáo quỹ lương
 function TrangBangLuong() {
   const { nguoiDung } = useXacThuc();
-  const laHR = nguoiDung.vaiTro.includes('HR');
-  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const coHoSo = Boolean(nguoiDung.nhanVienId);
+  const laHR = nguoiDung.vaiTro.includes('HR') && coHoSo;
+  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc') && coHoSo;
   const [tab, setTab] = useState('bang');
   const [bangDangChon, setBangDangChon] = useState(null);
   const { thongBao, baoThanhCong } = useThongBao();

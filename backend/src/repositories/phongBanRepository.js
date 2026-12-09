@@ -22,8 +22,12 @@ async function layCayPhongBan(ketNoi = pool, khoaChiaSe = false) {
   const [dong] = await ketNoi.query(
     `SELECT pb.id, pb.phongBanChaId, pb.trangThai, pb.truongBoPhanId, t.maNhanVien AS maTruong, t.hoVaTen AS tenTruong,
             t.trangThaiLamViec AS trangThaiTruong,
-            EXISTS (SELECT 1 FROM nguoidungvaitro ndvt JOIN vaitro vt ON vt.id = ndvt.vaiTroId
-                     WHERE ndvt.nguoiDungId = t.nguoiDungId AND vt.maVaiTro = 'quanLy') AS truongCoQuanLy
+            EXISTS (SELECT 1 FROM nguoidungvaitro ndvt
+                      JOIN vaitro vt ON vt.id = ndvt.vaiTroId
+                      JOIN nguoidung nd ON nd.id = ndvt.nguoiDungId
+                     WHERE ndvt.nguoiDungId = t.nguoiDungId
+                       AND vt.maVaiTro = 'quanLy'
+                       AND nd.trangThai = 'DANG_HOAT_DONG') AS truongCoQuanLy
        FROM phongban pb
        LEFT JOIN nhanvien t ON t.id = pb.truongBoPhanId${khoaChiaSe ? ' LOCK IN SHARE MODE' : ''}`,
   );

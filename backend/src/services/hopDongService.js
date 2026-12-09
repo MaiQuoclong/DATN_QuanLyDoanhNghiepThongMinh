@@ -329,6 +329,9 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
     if (hopDong.ngayKetThuc && ngayChamDut > hopDong.ngayKetThuc) {
       throw new LoiUngDung(400, 'Ngày chấm dứt không được sau ngày kết thúc hợp đồng');
     }
+    if (!hopDong.ngayKetThuc && ngayChamDut > ngayHomNayCong(SO_NGAY_BAT_DAU_TRUOC_TOI_DA)) {
+      throw new LoiUngDung(400, `Ngày chấm dứt không được sau hôm nay quá ${SO_NGAY_BAT_DAU_TRUOC_TOI_DA} ngày`);
+    }
 
     await hopDongRepository.capNhat(id, { ngayKetThuc: ngayChamDut, trangThai: 'DA_CHAM_DUT' }, ketNoi);
     await ghiDauVet(

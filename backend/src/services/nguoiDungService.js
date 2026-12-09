@@ -14,8 +14,13 @@ const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
 const HANH_DONG_NHAY_CAM_CHI_TIET = new Set([
   'SUA_PHIEU_LUONG',
   'LAP_BANG_LUONG',
+  'TINH_LAI_BANG_LUONG',
+  'TRA_LAI_BANG_LUONG',
   'TINH_LAI_BANG_LUONG_KTKL',
   'TINH_LAI_BANG_LUONG_KPI',
+  'TAO_DE_XUAT_KTKL',
+  'XOA_DE_XUAT_KTKL',
+  'TRA_LAI_DE_XUAT_KTKL',
   'KY_QUYET_DINH_KTKL',
   'LAP_QUYET_DINH_KTKL',
   'TRINH_KY_KTKL',
@@ -158,8 +163,10 @@ async function capNhatVaiTro(nguoiDung, nguoiDungId, dsVaiTro, diaChiIP) {
       if (tk.trangThai === 'DANG_HOAT_DONG') await chanMatAdminCuoiCung(ketNoi);
     }
 
-    // Trưởng bộ phận cần quanLy để dùng API phạm vi phòng mình: phải được giamDoc miễn nhiệm trước
-    if (vaiTroCu.includes('quanLy') && !vaiTroMoi.has('quanLy') && tk.nhanVienId) {
+    // Trưởng bộ phận cần quanLy (hoặc giamDoc) để dùng API phạm vi phòng mình: phải được giamDoc miễn nhiệm trước
+    const matQuyenQuanLy =
+      (vaiTroCu.includes('quanLy') || vaiTroCu.includes('giamDoc')) && !vaiTroMoi.has('quanLy') && !vaiTroMoi.has('giamDoc');
+    if (matQuyenQuanLy && tk.nhanVienId) {
       const phongLamTruong = await phongBanRepository.layPhongBanLamTruong(tk.nhanVienId, ketNoi);
       if (phongLamTruong.length) {
         throw new LoiUngDung(
