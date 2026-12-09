@@ -111,12 +111,16 @@ beforeAll(async () => {
   const [cdpb] = await pool.query('SELECT id, dinhBien FROM chucdanhphongban');
   const [ndvt] = await pool.query('SELECT nguoiDungId, vaiTroId FROM nguoidungvaitro');
   const [vt] = await pool.query('SELECT id, maVaiTro FROM vaitro');
+  const [hd] = await pool.query('SELECT id, trangThai, ngayKetThuc FROM hopdonglaodong');
+  const [[maxLshd]] = await pool.query('SELECT COALESCE(MAX(id), 0) AS moc FROM lichsuhopdong');
   anhChup = {
     nv,
     nd,
     cdpb,
     ndvt,
     vt,
+    hd,
+    maxLichSuHopDong: maxLshd.moc,
     maxNhanVien: Math.max(...nv.map((d) => d.id)),
     maxNguoiDung: Math.max(...nd.map((d) => d.id)),
   };
@@ -149,6 +153,10 @@ afterEach(async () => {
   }
   for (const d of anhChup.nd) {
     await pool.execute('UPDATE nguoidung SET trangThai = ? WHERE id = ?', [d.trangThai, d.id]);
+  }
+  await pool.execute('DELETE FROM lichsuhopdong WHERE id > ?', [anhChup.maxLichSuHopDong]);
+  for (const h of anhChup.hd) {
+    await pool.execute('UPDATE hopdonglaodong SET trangThai = ?, ngayKetThuc = ? WHERE id = ?', [h.trangThai, h.ngayKetThuc, h.id]);
   }
   for (const d of anhChup.cdpb) await datDinhBien(d.id, d.dinhBien);
   await pool.execute('DELETE FROM nguoidungvaitro');

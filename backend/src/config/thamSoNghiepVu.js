@@ -18,6 +18,9 @@ const THAM_SO_NGHI_PHEP = {
   // Loại nghỉ ốm đau: mức năm theo thâm niên (Luật BHXH 41/2024/QH15 Điều 43, điều kiện làm việc bình thường):
   // đóng BHXH < 15 năm: soNgayToiDa của loại (30); 15 – < 30 năm: 40; từ 30 năm: 60 ngày làm việc/năm.
   // Schema không lưu số năm đóng BHXH -> dùng thâm niên từ ngayVaoLam tới 01/01 năm nghỉ. Xét bậc từ cao xuống thấp.
+  // Loại việc riêng theo từng sự kiện (Điều 115 BLLĐ 2019): giới hạn soNgayToiDa trên từng đơn, không cộng dồn cả năm.
+  // Các loại không trừ quỹ còn lại có soNgayToiDa (vd: OM_DAU, loại HR tự tạo) vẫn giới hạn cộng dồn theo năm.
+  cacMaLoaiTheoSuKien: ['KET_HON', 'VIEC_TANG', 'THAI_SAN'],
   cacMaLoaiOmDau: ['OM_DAU'],
   mucOmDauTheoThamNien: [
     [30, 60],
@@ -45,10 +48,15 @@ const THAM_SO_NGAY_LE = {
 // Lương (docs/phan-quyen.md mục 7). Mức theo quy định hiện hành, đổi chính sách thì sửa tại đây.
 const THAM_SO_LUONG = {
   soGioCongMotNgay: 8,
+  // Quy đổi số giờ làm thực tế sang ngày công: < 2h = 0 công, 2h - <6h = 0.5 công, >= 6h = 1.0 công
+  nguongGioNuaCong: 2,
+  nguongGioMotCong: 6,
   // Bộ luật Lao động 2019 Điều 98: làm thêm ngày thường 150%, ngày nghỉ hằng tuần (T7, CN) 200%, ngày lễ 300%
   heSoLamThem: 1.5,
   heSoLamThemCuoiTuan: 2,
   heSoLamThemNgayLe: 3,
+  // Điều 102 & 127 BLLĐ 2019: khấu trừ bồi thường/kỷ luật tối đa 30% tiền lương thực trả sau BHXH & thuế TNCN
+  tyLeKhauTruKyLuatToiDa: 0.3,
   // Bảo hiểm bắt buộc phần người lao động đóng, tính trên lương cơ bản hợp đồng
   tyLeBaoHiem: { bhxh: 0.08, bhyt: 0.015, bhtn: 0.01 },
   mucTranDongBaoHiem: 46800000, // 20 lần lương cơ sở 2.340.000
@@ -83,6 +91,7 @@ const THAM_SO_KPI = {
   // K tối đa 1.3 (xếp loại là 5 mức cố định nên không cần trần). Trả một lần vào lương tháng nghiệm thu.
   heSoThuong: { XUAT_SAC: 1.3, TOT: 1.1, KHA: 1.0, TRUNG_BINH: 0.5, YEU: 0 },
   tyLeThuongMucTieu: 0.1, // 10% lương hợp đồng cho mỗi tháng của kỳ
+  heSoThuongThuViec: 0, // nhân viên đang thử việc không hưởng thưởng KPI (đổi sang 1 nếu muốn áp dụng)
 };
 
 module.exports = { THAM_SO_CHAM_CONG, THAM_SO_NGHI_PHEP, THAM_SO_NGAY_LE, THAM_SO_LUONG, THAM_SO_KPI };

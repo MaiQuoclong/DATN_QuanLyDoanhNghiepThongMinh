@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, Unlock, ShieldCheck, KeyRound } from 'lucide-react';
+import { Lock, Unlock, ShieldCheck, KeyRound, Plus, Mail } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import { NHAN_VAI_TRO } from '../../config/danhSachMenu';
@@ -82,6 +82,87 @@ function HopThoaiVaiTro({ taiKhoan, onDong, onXong }) {
   );
 }
 
+function HopThoaiTaoTaiKhoan({ onDong, onDaTao }) {
+  const [tenDangNhap, setTenDangNhap] = useState('');
+  const [email, setEmail] = useState('');
+  const [vaiTro, setVaiTro] = useState(['Admin']);
+  const [loi, setLoi] = useState('');
+  const [dangGui, setDangGui] = useState(false);
+  const [ketQuaTao, setKetQuaTao] = useState(null);
+
+  const doiVaiTro = (vt) => setVaiTro((cu) => (cu.includes(vt) ? cu.filter((x) => x !== vt) : [...cu, vt]));
+
+  const luu = async (e) => {
+    e.preventDefault();
+    if (dangGui) return;
+    setDangGui(true);
+    setLoi('');
+    try {
+      const kq = await goiApi.post('/nguoiDung', { tenDangNhap, email, vaiTro });
+      setKetQuaTao(kq.data);
+      onDaTao();
+    } catch (err) {
+      setLoi(err.message);
+      setDangGui(false);
+    }
+  };
+
+  return (
+    <HopThoai
+      tieuDe="Tạo tài khoản độc lập"
+      onDong={onDong}
+      chanTrang={
+        ketQuaTao ? (
+          <NutBam onClick={onDong}>Xong</NutBam>
+        ) : (
+          <>
+            <NutBam bienThe="phu" onClick={onDong}>
+              Hủy
+            </NutBam>
+            <NutBam type="submit" form="formTaoTaiKhoan" disabled={dangGui || vaiTro.length === 0}>
+              {dangGui ? 'Đang tạo...' : 'Tạo tài khoản'}
+            </NutBam>
+          </>
+        )
+      }
+    >
+      {ketQuaTao ? (
+        <>
+          <div>
+            Đã tạo tài khoản <strong>{ketQuaTao.taiKhoan.tenDangNhap}</strong>. Mật khẩu tạm (chỉ hiển thị một lần, hết hạn sau 24 giờ):
+          </div>
+          <div className="matKhauTam">{ketQuaTao.matKhauTam}</div>
+        </>
+      ) : (
+        <>
+          {loi && <div className="thongBao loi">{loi}</div>}
+          <form id="formTaoTaiKhoan" className="bieuMau" onSubmit={luu}>
+            <label className="truongForm rongHet">
+              Tên đăng nhập *
+              <input value={tenDangNhap} onChange={(e) => setTenDangNhap(e.target.value)} required placeholder="VD: admin_kythuat" />
+            </label>
+            <label className="truongForm rongHet">
+              Email *
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="VD: admin@congty.vn" />
+            </label>
+            <div className="truongForm rongHet">
+              Vai trò *
+              <div className="danhSachChon">
+                {DS_VAI_TRO.map((vt) => (
+                  <label key={vt}>
+                    <input type="checkbox" checked={vaiTro.includes(vt)} onChange={() => doiVaiTro(vt)} />
+                    {NHAN_VAI_TRO[vt]}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </form>
+        </>
+      )}
+    </HopThoai>
+  );
+}
+
 function TrangTaiKhoan() {
   const { nguoiDung } = useXacThuc();
   const [tuKhoa, setTuKhoa] = useState('');
@@ -142,6 +223,11 @@ function TrangTaiKhoan() {
           <h1 className="tieuDeTrang">Tài khoản người dùng</h1>
           <div className="chuPhu">Tổng {ketQua?.phanTrang.tongSo ?? 0} tài khoản</div>
         </div>
+        <div className="hangNutPhai">
+          <NutBam bieuTuong={Plus} onClick={() => setThaoTac('taoMoi')}>
+            Tạo tài khoản
+          </NutBam>
+        </div>
       </div>
       <ThanhLoc
         tuKhoa={tuKhoa}
@@ -186,6 +272,9 @@ function TrangTaiKhoan() {
             <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
               Phân quyền
             </NutBam>
+            <NutBam bienThe="phu" bieuTuong={Mail} onClick={() => setThaoTac('suaEmail')}>
+              Sửa email
+            </NutBam>
             {!laMinh && dangChon.trangThai !== 'KHOA' && (
               <NutBam bienThe="phu" bieuTuong={KeyRound} onClick={() => setThaoTac('matKhau')}>
                 Cấp mật khẩu tạm
@@ -204,7 +293,21 @@ function TrangTaiKhoan() {
           </div>
         </HopThoai>
       )}
+      {thaoTac === 'taoMoi' && <HopThoaiTaoTaiKhoan onDong={dong} onDaTao={tai} />}
       {thaoTac === 'vaiTro' && <HopThoaiVaiTro taiKhoan={dangChon} onDong={dong} onXong={xong} />}
+      {thaoTac === 'suaEmail' && dangChon && (
+        <HopThoaiBieuMau
+          tieuDe={`Sửa email của ${dangChon.tenDangNhap}`}
+          giaTriBanDau={{ email: dangChon.email ?? '' }}
+          truong={[{ ten: 'email', nhan: 'Email mới', batBuoc: true, rongHet: true }]}
+          nhanNutGui="Lưu email"
+          onGui={async (g) => {
+            await goiApi.patch(`/nguoiDung/${dangChon.nguoiDungId}`, g);
+            xong();
+          }}
+          onDong={dong}
+        />
+      )}
       {['khoa', 'moKhoa'].includes(thaoTac) && (
         <HopThoaiBieuMau
           tieuDe={`${thaoTac === 'khoa' ? 'Khóa' : 'Mở khóa'} ${dangChon.tenDangNhap}`}

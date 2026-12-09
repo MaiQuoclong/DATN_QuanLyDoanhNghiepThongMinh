@@ -212,6 +212,7 @@ describe('theoLoai / vuotTran (dùng chung cho trang Tổng quan)', () => {
     quanly: ['DON_NGHI_CHO_DUYET', 'DIEU_CHINH_CONG_CHO_DUYET', 'KPI_CAN_TU_CHAM', 'KPI_CAN_NGHIEM_THU'],
     hr: ['DIEU_CHINH_CONG_CHO_DUYET', 'DE_XUAT_CHO_XU_LY', 'KPI_CAN_TU_CHAM', 'HOP_DONG_SAP_HET_HAN'],
     giamdoc: [
+      'BANG_LUONG_CHO_DUYET',
       'DON_NGHI_CHO_DUYET',
       'DIEU_CHINH_CONG_CHO_DUYET',
       'DE_XUAT_CHO_KY',

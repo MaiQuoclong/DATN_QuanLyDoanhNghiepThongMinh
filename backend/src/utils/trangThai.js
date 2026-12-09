@@ -8,8 +8,8 @@ const TRANG_THAI_TAI_KHOAN = ['DANG_HOAT_DONG', 'KHOA'];
 const LOAI_HOP_DONG = ['THU_VIEC', 'XAC_DINH_THOI_HAN', 'KHONG_XAC_DINH_THOI_HAN'];
 // hopdonglaodong.trangThai lưu HIEU_LUC / DA_CHAM_DUT; HET_HAN chỉ suy ra khi đọc (quá ngày kết thúc)
 const TRANG_THAI_HOP_DONG = ['HIEU_LUC', 'HET_HAN', 'DA_CHAM_DUT'];
-// banghichamcong: HOP_LE = tự chấm, DA_DIEU_CHINH = giờ đã sửa theo yêu cầu được duyệt (thiếu check-out suy ra từ gioRa NULL)
-const TRANG_THAI_CHAM_CONG = ['HOP_LE', 'DA_DIEU_CHINH'];
+// banghichamcong: HOP_LE = tự chấm, DA_DIEU_CHINH = giờ đã sửa theo yêu cầu được duyệt, CHO_DUYET_OT = có giờ OT chờ quản lý duyệt
+const TRANG_THAI_CHAM_CONG = ['HOP_LE', 'DA_DIEU_CHINH', 'CHO_DUYET_OT'];
 const TRANG_THAI_DIEU_CHINH_CONG = ['CHO_DUYET', 'DA_DUYET', 'TU_CHOI'];
 // dondexuatnghiphep: DA_HUY = người gửi tự hủy khi đơn còn chờ duyệt (giữ lại lịch sử, không xóa dòng)
 const TRANG_THAI_DON_NGHI_PHEP = ['CHO_DUYET', 'DA_DUYET', 'TU_CHOI', 'DA_HUY'];

@@ -12,7 +12,22 @@ router.use(xacThucJwt);
 const LUAT_LY_DO = kiemTraDuLieu({ lyDo: { nhan: 'Lý do', toiDa: 200 } });
 
 router.get('/', phanQuyen(['Admin']), batLoiBatDongBo(nguoiDungController.layDanhSachTaiKhoan));
+router.post(
+  '/',
+  phanQuyen(['Admin']),
+  kiemTraDuLieu({
+    tenDangNhap: { nhan: 'Tên đăng nhập', batBuoc: true, toiThieu: 3, toiDa: 50 },
+    email: { nhan: 'Email', batBuoc: true, kieu: 'email', toiDa: 100 },
+  }),
+  batLoiBatDongBo(nguoiDungController.taoTaiKhoan),
+);
 router.get('/:id', phanQuyen(['Admin']), batLoiBatDongBo(nguoiDungController.layChiTietTaiKhoan));
+router.patch(
+  '/:id',
+  phanQuyen(['Admin']),
+  kiemTraDuLieu({ email: { nhan: 'Email', batBuoc: true, kieu: 'email', toiDa: 100 } }),
+  batLoiBatDongBo(nguoiDungController.suaTaiKhoan),
+);
 
 // HR chỉ reset được tài khoản nhanVien/quanLy: service kiểm tra vai trò đích
 router.post('/:id/datLaiMatKhau', phanQuyen(['Admin', 'HR']), batLoiBatDongBo(nguoiDungController.datLaiMatKhau));

@@ -5,6 +5,7 @@ const chamCongRepository = require('../repositories/chamCongRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { khoangNgayCuaThang, thangHienTai } = require('../utils/ngayThang');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
+const { THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const {
   demNgayCongChuan,
   tinhNgayCong,
@@ -32,13 +33,17 @@ function themChiTiet(phieu, ngayCongChuan) {
   return { ...phieu, ...tinhChiTietPhieu(phieu, ngayCongChuan) };
 }
 
-// Tổng thưởng KPI theo nhân viên từ các phiếu KPI nghiệm thu trong tháng (lương HĐ lấy từ phiếu lương / hợp đồng)
+// Tổng thưởng KPI theo nhân viên từ các phiếu KPI nghiệm thu trong tháng (lương HĐ lấy từ phiếu lương / hợp đồng).
+// Tính theo số tháng làm việc thực tế trong kỳ (từ MAX(ngayBatDau, ngayVaoLam)); thử việc nhân hệ số heSoThuongThuViec.
 function tongThuongKpiTheoNhanVien(cacPhieuKpi, luongCoBanTheoNhanVien) {
   const tong = new Map();
   for (const k of cacPhieuKpi) {
     const luongCoBan = luongCoBanTheoNhanVien.get(k.nhanVienId);
     if (luongCoBan === undefined) continue;
-    const tien = tinhThuongKpi(k.xepLoaiChung, luongCoBan, demSoThangKy(k.ngayBatDau, k.ngayKetThuc));
+    const heSoTrangThai = k.trangThaiLamViec === 'THU_VIEC' ? THAM_SO_KPI.heSoThuongThuViec : 1;
+    if (!heSoTrangThai) continue;
+    const soThang = demSoThangKy(k.ngayBatDau, k.ngayKetThuc, k.ngayVaoLam);
+    const tien = Math.round(tinhThuongKpi(k.xepLoaiChung, luongCoBan, soThang) * heSoTrangThai);
     tong.set(k.nhanVienId, (tong.get(k.nhanVienId) ?? 0) + tien);
   }
   return tong;
@@ -97,14 +102,17 @@ async function sinhPhieu(bangId, thang, ketNoi) {
     const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId);
     const soNgayCongThucTe = tinhNgayCong(
       thang,
-      new Set(banGhi.map((c) => c.ngayChamCong)),
+      new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])),
       donNghi.filter((d) => d.nhanVienId === nv.nhanVienId),
     );
+    const tongGioLamThem = banGhi.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
     const phieu = lapPhieu(
       {
         luongCoBan: nv.luongCoBan,
         mucPhuCap: nv.mucPhuCap,
+        loaiHopDong: nv.loaiHopDong,
         soNgayCongThucTe,
+        tongGioLamThem,
         gioLamThemQuyDoi: tinhGioLamThemQuyDoi(banGhi),
         thuongPhat: (thuongPhat.get(nv.nhanVienId) ?? 0) + (thuongKpi.get(nv.nhanVienId) ?? 0),
       },
@@ -288,11 +296,12 @@ async function chanBangCuHonHopDong(bang, ketNoi) {
 // Cảnh báo cho HR sau khi đổi hợp đồng: các bảng lương của tháng trong khoảng ảnh hưởng [tuNgay, denNgay] (denNgay null =
 // không giới hạn) mà nhân viên có phiếu hoặc nay đủ điều kiện tính lương. Gọi trong transaction hợp đồng (chỉ đọc,
 // không khóa bảng lương -> không tạo vòng khóa với lập/tính lại bảng). Không có bảng nào -> null.
-async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi) {
+async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi, { boQuaDaDuyetQuaKhu = false } = {}) {
   if (denNgay && denNgay < tuNgay) return null;
   const nhap = [];
   const choDuyet = [];
   const daDuyet = [];
+  const thangNay = thangHienTai();
   const cacBang = await luongRepository.layBangGiaoKhoang(tuNgay, denNgay, ketNoi);
   const coPhieu = await luongRepository.layBangCoPhieuCuaNhanVien(
     nhanVienId,
@@ -300,7 +309,9 @@ async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi) {
     ketNoi,
   );
   for (const bang of cacBang) {
-    const thang = khoangNgayCuaThang(maThang(bang.thang, bang.nam));
+    const thangChuoi = maThang(bang.thang, bang.nam);
+    if (boQuaDaDuyetQuaKhu && bang.trangThai === 'DA_DUYET' && thangChuoi < thangNay) continue;
+    const thang = khoangNgayCuaThang(thangChuoi);
     // Chưa có phiếu thì mới cần xét nay có đủ điều kiện tính lương không
     const lienQuan =
       coPhieu.has(bang.id) || (await luongRepository.layNhanVienTinhLuong(thang.tuNgay, thang.denNgay, ketNoi, nhanVienId)).length > 0;
@@ -389,6 +400,8 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
   if (body.luongLamThemOT !== undefined) moi.luongLamThemOT = laySoTien(body.luongLamThemOT, 'Lương làm thêm');
   if (body.thuongKPI !== undefined) moi.thuongKPI = laySoTien(body.thuongKPI, 'Thưởng/phạt', true);
   if (body.tongPhuCap !== undefined) moi.tongPhuCap = laySoTien(body.tongPhuCap, 'Phụ cấp');
+  if (body.khauTruBaoHiem !== undefined) moi.khauTruBaoHiem = laySoTien(body.khauTruBaoHiem, 'Khấu trừ bảo hiểm');
+  if (body.khauTruThueTNCN !== undefined) moi.khauTruThueTNCN = laySoTien(body.khauTruThueTNCN, 'Thuế TNCN');
   if (!Object.keys(moi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
 
   const banDau = await luongRepository.layPhieuTheoId(id);
@@ -416,13 +429,18 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
         if (moi.tongPhuCap !== phieu.tongPhuCap) thayDoi.push('tongPhuCap');
       }
     }
-    // Đổi ngày công -> tính lại bảo hiểm theo cùng quy tắc khi lập bảng
-    if (moi.soNgayCongThucTe !== undefined) {
-      moi.khauTruBaoHiem = tinhBaoHiem(phieu.luongCoBan, moi.soNgayCongThucTe, ngayCongChuan);
+    // Đổi ngày công -> tính lại bảo hiểm theo cùng quy tắc khi lập bảng (trừ khi HR tự nhập tay khauTruBaoHiem)
+    if (moi.soNgayCongThucTe !== undefined && moi.khauTruBaoHiem === undefined) {
+      const { tuNgay, denNgay } = khoangNgayCuaThang(maThang(bang.thang, bang.nam));
+      const [hopDong] = await luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, phieu.nhanVienId);
+      moi.khauTruBaoHiem = tinhBaoHiem(phieu.luongCoBan, moi.soNgayCongThucTe, ngayCongChuan, hopDong?.loaiHopDong);
       if (moi.khauTruBaoHiem !== phieu.khauTruBaoHiem) thayDoi.push('khauTruBaoHiem');
     }
     const sauSua = { ...phieu, ...moi };
-    sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan);
+    // Nếu HR không tự nhập thuế TNCN (vd giảm trừ người phụ thuộc) thì tự tính lại theo thu nhập mới
+    if (moi.khauTruThueTNCN === undefined) {
+      sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan);
+    }
     if (tinhChiTietPhieu(sauSua, ngayCongChuan).thucLinh < 0) {
       throw new LoiUngDung(400, 'Các khoản khấu trừ vượt quá thu nhập: thực lĩnh không được âm');
     }

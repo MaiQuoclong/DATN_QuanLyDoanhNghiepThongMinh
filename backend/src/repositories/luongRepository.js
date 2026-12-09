@@ -189,7 +189,8 @@ async function layTatCaPhieuCuaBang(bangId, ketNoi) {
 // Người đã nghỉ việc vẫn tính nếu còn ngày chấm công hoặc đơn nghỉ có lương đã duyệt trong tháng. Mỗi người lấy hợp đồng bắt đầu muộn nhất.
 async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) {
   const [dong] = await ketNoi.execute(
-    `SELECT nv.id AS nhanVienId, nv.maNhanVien, hd.luongCoBan, hd.mucPhuCap
+    `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.ngayVaoLam, nv.trangThaiLamViec,
+            hd.loaiHopDong, hd.luongCoBan, hd.mucPhuCap
        FROM nhanvien nv
        JOIN hopdonglaodong hd ON hd.id = (
             SELECT h.id FROM hopdonglaodong h
@@ -211,7 +212,10 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
 
 async function layChamCongTrongThang(tuNgay, denNgay, ketNoi) {
   const [dong] = await ketNoi.execute(
-    `SELECT nhanVienId, ngayChamCong, soGioLamThemOT FROM banghichamcong
+    `SELECT nhanVienId, ngayChamCong, soGioLamThucTe,
+            CASE WHEN trangThai = 'CHO_DUYET_OT' THEN 0 ELSE soGioLamThemOT END AS soGioLamThemOT,
+            trangThai
+       FROM banghichamcong
       WHERE ngayChamCong BETWEEN ? AND ? AND gioVao IS NOT NULL`,
     [tuNgay, denNgay],
   );
@@ -264,8 +268,11 @@ async function layKpiNghiemThuTrongThang(tuNgay, denNgay, { ketNoi = pool, khoa 
   if (nhanVienIds && !nhanVienIds.length) return [];
   const locNhanVien = nhanVienIds ? ` AND p.nhanVienId IN (${nhanVienIds.map(() => '?').join(', ')})` : '';
   const [dong] = await ketNoi.execute(
-    `SELECT p.id, p.nhanVienId, p.xepLoaiChung, p.ngayNghiemThu, k.tenKyDanhGia, k.ngayBatDau, k.ngayKetThuc
-       FROM phieudanhgiakpi p JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
+    `SELECT p.id, p.nhanVienId, p.xepLoaiChung, p.ngayNghiemThu, k.tenKyDanhGia, k.ngayBatDau, k.ngayKetThuc,
+            nv.ngayVaoLam, nv.trangThaiLamViec
+       FROM phieudanhgiakpi p
+       JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
+       JOIN nhanvien nv ON nv.id = p.nhanVienId
       WHERE p.trangThai = 'DA_DUYET' AND p.ngayNghiemThu >= ? AND p.ngayNghiemThu < DATE_ADD(?, INTERVAL 1 DAY)${locNhanVien}
       ORDER BY p.id${khoa ? ' LOCK IN SHARE MODE' : ''}`,
     [tuNgay, denNgay, ...(nhanVienIds ?? [])],

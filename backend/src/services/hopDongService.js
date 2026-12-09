@@ -138,7 +138,10 @@ function khoangAnhHuong(hanhDong, cu, moi) {
 async function timCanhBaoLuong(hanhDong, cu, moi, ketNoi) {
   const khoang = khoangAnhHuong(hanhDong, cu, moi);
   if (!khoang) return null;
-  return luongService.canhBaoBangLuongAnhHuong(moi.nhanVienId, khoang.tuNgay, khoang.denNgay, ketNoi);
+  // H3: điều chỉnh lương giữa kỳ không cảnh báo các bảng lương DA_DUYET của những tháng quá khứ
+  return luongService.canhBaoBangLuongAnhHuong(moi.nhanVienId, khoang.tuNgay, khoang.denNgay, ketNoi, {
+    boQuaDaDuyetQuaKhu: hanhDong === 'DIEU_CHINH',
+  });
 }
 
 // Chi tiết hợp đồng kèm cảnh báo bảng lương (chỉ thêm trường khi có cảnh báo)
@@ -205,6 +208,10 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
       if (nhanVien.trangThaiLamViec === 'DA_NGHI_VIEC') {
         throw new LoiUngDung(409, 'Không thể lập hợp đồng cho nhân viên đã nghỉ việc');
       }
+      // H2: nhân viên đã CHINH_THUC không thể lập hợp đồng THU_VIEC
+      if (loaiHopDong === 'THU_VIEC' && nhanVien.trangThaiLamViec === 'CHINH_THUC') {
+        throw new LoiUngDung(409, 'Nhân viên đã là nhân viên chính thức, không thể lập hợp đồng thử việc');
+      }
       if (ngayBatDau < nhanVien.ngayVaoLam) throw new LoiUngDung(400, 'Ngày bắt đầu hợp đồng không được trước ngày vào làm');
       await chanChongLan(nhanVienId, ngayBatDau, ngayKetThuc, null, ketNoi);
 
@@ -221,6 +228,17 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
         duongDanFileHopDong: body.duongDanFileHopDong?.trim() || null,
       };
       const idMoi = await hopDongRepository.them(hopDong, ketNoi);
+      // H2: nếu nhân viên đang THU_VIEC và ký hợp đồng chính thức có cờ chuyenChinhThuc -> tự chuyển sang CHINH_THUC
+      if (nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && body.chuyenChinhThuc === true) {
+        await nhanVienRepository.capNhat(nhanVienId, { trangThaiLamViec: 'CHINH_THUC' }, ketNoi);
+        await nhatKyRepository.themNhatKy(
+          nguoiDung.nguoiDungId,
+          'DOI_TRANG_THAI_LAM_VIEC',
+          diaChiIP,
+          `${nhanVien.maNhanVien}: THU_VIEC -> CHINH_THUC (ký hợp đồng ${hopDong.maHopDong})`,
+          ketNoi,
+        );
+      }
       await ghiDauVet(
         nguoiDung,
         {

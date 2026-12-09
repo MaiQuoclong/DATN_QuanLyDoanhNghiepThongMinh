@@ -98,7 +98,7 @@ async function capNhatTongQuy(id, tongSoNgayPhep, ketNoi) {
 }
 
 async function congNgayDaNghi(id, soNgay, ketNoi) {
-  await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = soNgayDaNghi + ? WHERE id = ?', [soNgay, id]);
+  await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = GREATEST(0, soNgayDaNghi + ?) WHERE id = ?', [soNgay, id]);
 }
 
 // Nhân viên chưa nghỉ việc, đã vào làm trước hết năm và chưa có quỹ năm đó (người đã có quỹ giữ nguyên).

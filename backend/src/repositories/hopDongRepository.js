@@ -185,11 +185,27 @@ async function laySapHetHan(soNgay) {
   return dong;
 }
 
+// Các hợp đồng đang hiệu lực của một nhân viên (khóa FOR UPDATE khi chấm dứt hàng loạt lúc nghỉ việc)
+async function layHopDongHieuLucCuaNhanVien(nhanVienId, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT id, maHopDong, nhanVienId, loaiHopDong,
+            DATE_FORMAT(ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            luongCoBan, mucPhuCap, trangThai
+       FROM hopdonglaodong
+      WHERE nhanVienId = ? AND trangThai = 'HIEU_LUC'
+      ORDER BY id FOR UPDATE`,
+    [nhanVienId],
+  );
+  return dong;
+}
+
 module.exports = {
   layDanhSach,
   layTheoNhanVien,
   layTheoId,
   layNhanVienCuaHopDong,
+  layHopDongHieuLucCuaNhanVien,
   khoaHopDong,
   timHopDongChongLan,
   layNgayBatDauSomNhat,

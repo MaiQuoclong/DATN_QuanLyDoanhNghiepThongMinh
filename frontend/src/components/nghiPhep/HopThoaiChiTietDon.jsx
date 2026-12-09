@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import ChipTrangThai from '../ChipTrangThai';
 import HopThoai from '../HopThoai';
 import HopThoaiBieuMau from '../HopThoaiBieuMau';
@@ -8,11 +9,19 @@ import NutBam from '../NutBam';
 import { dinhDangNgay, dinhDangThoiGian, moTaNguoiDuyetDuKien } from '../../utils/dinhDang';
 
 // Chi tiết đơn nghỉ. cheDo 'cuaToi': người gửi được hủy khi còn chờ duyệt;
-// 'duyet': người có quyền theo chuỗi duyệt (don.duocDuyet do backend tính) thấy Duyệt / Từ chối
+// 'duyet': người có quyền theo chuỗi duyệt (don.duocDuyet do backend tính) thấy Duyệt / Từ chối;
+// HR / Giám đốc / Quản lý được hủy đơn đã duyệt khi công tháng chưa chốt (hoàn quỹ phép năm).
 function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
+  const { nguoiDung } = useXacThuc();
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
+  const [dangHuyDaDuyet, setDangHuyDaDuyet] = useState(false);
+  const coQuyenHuyDaDuyet =
+    cheDo === 'duyet' &&
+    don.trangThai === 'DA_DUYET' &&
+    don.nhanVienId !== nguoiDung?.nhanVienId &&
+    (nguoiDung?.vaiTro ?? []).some((vt) => ['HR', 'giamDoc', 'quanLy'].includes(vt));
 
   const thucHien = async (hanhDong) => {
     setDangGui(true);
@@ -42,6 +51,23 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
     );
   }
 
+  if (dangHuyDaDuyet) {
+    return (
+      <HopThoaiBieuMau
+        tieuDe={`Hủy đơn đã duyệt ${don.maDon}`}
+        moTa="Nếu loại nghỉ trừ vào quỹ phép năm, số ngày phép sẽ được tự động hoàn lại. Chỉ thực hiện được khi công tháng chưa chốt."
+        truong={[{ ten: 'lyDo', nhan: 'Lý do hủy đơn', kieu: 'textarea', batBuoc: true }]}
+        nhanNutGui="Xác nhận hủy"
+        bienTheNut="vang"
+        onGui={async (giaTri) => {
+          const kq = await goiApi.post(`/donNghiPhep/${don.id}/huyDaDuyet`, giaTri);
+          onDaXuLy(kq.message);
+        }}
+        onDong={() => setDangHuyDaDuyet(false)}
+      />
+    );
+  }
+
   let chanTrang = (
     <NutBam bienThe="phu" onClick={onDong}>
       Đóng
@@ -55,6 +81,17 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
         </NutBam>
         <NutBam bieuTuong={Check} disabled={dangGui} onClick={() => thucHien('duyet')}>
           Duyệt
+        </NutBam>
+      </>
+    );
+  } else if (coQuyenHuyDaDuyet) {
+    chanTrang = (
+      <>
+        <NutBam bienThe="phu" onClick={onDong}>
+          Đóng
+        </NutBam>
+        <NutBam bienThe="vang" bieuTuong={Trash2} disabled={dangGui} onClick={() => setDangHuyDaDuyet(true)}>
+          Hủy đơn đã duyệt
         </NutBam>
       </>
     );

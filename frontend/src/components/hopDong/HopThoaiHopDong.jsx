@@ -211,6 +211,16 @@ export function HopThoaiLapHopDong({ nhanVien, onDong, onDaTao }) {
     { ten: 'ngayKetThuc', nhan: 'Ngày kết thúc', kieu: 'date', ghiChu: 'Bỏ trống với hợp đồng không xác định thời hạn' },
     { ten: 'luongCoBan', nhan: 'Lương cơ bản (đ)', kieu: 'number', batBuoc: true },
     { ten: 'mucPhuCap', nhan: 'Phụ cấp (đ)', kieu: 'number' },
+    {
+      ten: 'chuyenChinhThuc',
+      nhan: 'Chuyển trạng thái sang Chính thức (nếu đang Thử việc)',
+      kieu: 'select',
+      rongHet: true,
+      luaChon: [
+        { giaTri: 'true', nhan: 'Có — tự động chuyển sang Chính thức khi ký HĐ chính thức' },
+        { giaTri: 'false', nhan: 'Không — giữ nguyên trạng thái hiện tại' },
+      ],
+    },
     { ten: 'duongDanFileHopDong', nhan: 'Đường dẫn file hợp đồng', rongHet: true },
     { ten: 'lyDo', nhan: 'Ghi chú', kieu: 'textarea' },
   ];
@@ -219,9 +229,14 @@ export function HopThoaiLapHopDong({ nhanVien, onDong, onDaTao }) {
       tieuDe={nhanVien ? `Lập hợp đồng cho ${nhanVien.hoVaTen}` : 'Lập hợp đồng'}
       moTa="Thử việc tối đa 180 ngày; xác định thời hạn tối đa 36 tháng. Không được chồng thời gian với hợp đồng đang hiệu lực."
       truong={truong}
+      giaTriBanDau={{ chuyenChinhThuc: 'true' }}
       nhanNutGui="Lập hợp đồng"
       onGui={async (giaTri) => {
-        const kq = await goiApi.post('/hopDong', { ...giaTri, nhanVienId: nhanVien?.id ?? giaTri.nhanVienId });
+        const kq = await goiApi.post('/hopDong', {
+          ...giaTri,
+          nhanVienId: nhanVien?.id ?? giaTri.nhanVienId,
+          chuyenChinhThuc: giaTri.chuyenChinhThuc === 'true',
+        });
         onDaTao(kq.data);
       }}
       onDong={onDong}

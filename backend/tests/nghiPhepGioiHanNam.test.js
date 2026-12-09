@@ -16,6 +16,7 @@ const LOAI_OM = 2;
 const LOAI_KET_HON = 3;
 const LOAI_VIEC_TANG = 4;
 const LOAI_KHONG_LUONG = 5;
+let LOAI_NAM_3; // Loại không trừ quỹ giới hạn 3 ngày/năm (tạo tạm trong beforeAll để kiểm thử cơ chế cộng dồn năm)
 
 const token = {};
 let anhChup;
@@ -63,12 +64,18 @@ async function datTrangThai(id, trangThai) {
 
 beforeAll(async () => {
   const lay = async (bang) => (await pool.query(`SELECT COALESCE(MAX(id), 0) AS m FROM ${bang}`))[0][0].m;
+  const maxLoaiGoc = await lay('loainghiphep');
+  const [insLoai] = await pool.execute(
+    "INSERT INTO loainghiphep (maLoai, tenLoai, soNgayToiDa, coLuong, truVaoQuyPhepNam, trangThai) VALUES ('NGHI_NAM_TEST', 'Nghỉ hạn mức năm', 3, 1, 0, 'DANG_AP_DUNG')",
+  );
+  LOAI_NAM_3 = insLoai.insertId;
   anhChup = {
     maxDon: await lay('dondexuatnghiphep'),
     maxQuy: await lay('quyngayphep'),
     maxNv: await lay('nhanvien'),
     maxNd: await lay('nguoidung'),
     maxNk: await lay('nhatkyhethong'),
+    maxLoaiGoc,
     loai: (await pool.query('SELECT id, soNgayToiDa FROM loainghiphep'))[0],
   };
   for (const ten of ['admin', 'giamdoc', 'quanly', 'hr', 'nhanvien']) {
@@ -94,7 +101,11 @@ afterEach(async () => {
   }
 });
 
-afterAll(() => pool.end());
+afterAll(async () => {
+  await pool.execute('DELETE FROM loainghiphep WHERE id > ?', [anhChup.maxLoaiGoc]);
+  await pool.query('ALTER TABLE loainghiphep AUTO_INCREMENT = 1');
+  await pool.end();
+});
 
 describe('Unit gioiHanNghiPhep', () => {
   const om = { maLoai: 'OM_DAU', soNgayToiDa: 30, truVaoQuyPhepNam: false };
@@ -121,11 +132,13 @@ describe('Unit gioiHanNghiPhep', () => {
     expect(tinhMucNgayNam(omCao, '1980-01-01', NAM).mucNam).toBe(60);
   });
 
-  test('loại không phải ốm giữ soNgayToiDa; không giới hạn / trừ quỹ -> null', () => {
-    expect(tinhMucNgayNam({ maLoai: 'KET_HON', soNgayToiDa: 3, truVaoQuyPhepNam: false }, '1980-01-01', NAM)).toEqual({
+  test('loại không trừ quỹ (không phải theo sự kiện) giữ soNgayToiDa; KET_HON/VIEC_TANG theo sự kiện -> null; trừ quỹ -> null', () => {
+    expect(tinhMucNgayNam({ maLoai: 'NGHI_NAM_TEST', soNgayToiDa: 3, truVaoQuyPhepNam: false }, '1980-01-01', NAM)).toEqual({
       mucNam: 3,
       thamNienNam: null,
     });
+    expect(tinhMucNgayNam({ maLoai: 'KET_HON', soNgayToiDa: 3, truVaoQuyPhepNam: false }, '1980-01-01', NAM)).toBeNull();
+    expect(tinhMucNgayNam({ maLoai: 'VIEC_TANG', soNgayToiDa: 3, truVaoQuyPhepNam: false }, '1980-01-01', NAM)).toBeNull();
     expect(tinhMucNgayNam({ maLoai: 'KHONG_LUONG', soNgayToiDa: null, truVaoQuyPhepNam: false }, '2020-01-01', NAM)).toBeNull();
     expect(tinhMucNgayNam({ maLoai: 'PHEP_NAM', soNgayToiDa: 12, truVaoQuyPhepNam: true }, '2020-01-01', NAM)).toBeNull();
   });
@@ -140,53 +153,56 @@ describe('Unit gioiHanNghiPhep', () => {
 });
 
 describe('Tạo đơn: chặn tổng theo năm', () => {
-  test('kết hôn: 2 + 1 ngày -> 201; thêm nửa ngày -> 409 nêu còn 0 ngày, đã duyệt/chờ duyệt', async () => {
+  test('loại hạn mức năm: 2 + 1 ngày -> 201; thêm nửa ngày -> 409 nêu còn 0 ngày, đã duyệt/chờ duyệt', async () => {
     const { tk } = await taoNhanVien();
-    const don1 = await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-02');
+    const don1 = await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-02');
     await datTrangThai(don1.id, 'DA_DUYET');
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-03', '2021-03-03');
-    const res = await taoDon(tk, LOAI_KET_HON, '2021-03-04', '2021-03-04', { nuaNgay: true });
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-03', '2021-03-03');
+    const res = await taoDon(tk, LOAI_NAM_3, '2021-03-04', '2021-03-04', { nuaNgay: true });
     expect(res.status).toBe(409);
     expect(res.body.message).toBe(
-      'Loại "Nghỉ kết hôn" chỉ được nghỉ tối đa 3 ngày mỗi năm; năm 2021 bạn còn 0 ngày (đã duyệt 2, đang chờ duyệt 1)',
+      'Loại "Nghỉ hạn mức năm" chỉ được nghỉ tối đa 3 ngày mỗi năm; năm 2021 bạn còn 0 ngày (đã duyệt 2, đang chờ duyệt 1)',
     );
   });
 
-  test('vượt mức mỗi đơn vẫn trả 400 như cũ', async () => {
+  test('vượt mức mỗi đơn vẫn trả 400 như cũ; kết hôn/việc tang theo sự kiện (nhiều đơn 3 ngày/năm được phép)', async () => {
     const { tk } = await taoNhanVien();
     const res = await taoDon(tk, LOAI_KET_HON, '2021-03-01', '2021-03-04');
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('Loại "Nghỉ kết hôn" chỉ được nghỉ tối đa 3 ngày mỗi đơn');
+    // Điều 115 BLLĐ 2019: việc tang tính theo từng sự kiện
+    await taoDonOk(tk, LOAI_VIEC_TANG, '2021-03-01', '2021-03-03');
+    await taoDonOk(tk, LOAI_VIEC_TANG, '2021-06-07', '2021-06-09');
   });
 
   test('đơn TU_CHOI / DA_HUY không tính; hủy xong tạo lại được', async () => {
     const { tk } = await taoNhanVien();
-    const don1 = await taoDonOk(tk, LOAI_VIEC_TANG, '2021-03-01', '2021-03-03');
-    expect((await taoDon(tk, LOAI_VIEC_TANG, '2021-04-05', '2021-04-05')).status).toBe(409);
+    const don1 = await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-03');
+    expect((await taoDon(tk, LOAI_NAM_3, '2021-04-05', '2021-04-05')).status).toBe(409);
     await datTrangThai(don1.id, 'TU_CHOI');
-    const don2 = await taoDonOk(tk, LOAI_VIEC_TANG, '2021-04-05', '2021-04-07');
+    const don2 = await taoDonOk(tk, LOAI_NAM_3, '2021-04-05', '2021-04-07');
     expect((await goi('post', `/donNghiPhep/${don2.id}/huy`, tk)).status).toBe(200);
-    await taoDonOk(tk, LOAI_VIEC_TANG, '2021-05-03', '2021-05-05');
+    await taoDonOk(tk, LOAI_NAM_3, '2021-05-03', '2021-05-05');
   });
 
   test('đơn năm khác không tính vào hạn mức năm này', async () => {
     const { tk } = await taoNhanVien();
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-03');
-    await taoDonOk(tk, LOAI_KET_HON, '2022-03-01', '2022-03-03');
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-03');
+    await taoDonOk(tk, LOAI_NAM_3, '2022-03-01', '2022-03-03');
   });
 
-  test('loại khác nhau không cộng chung (kết hôn hết mức vẫn xin tang được)', async () => {
+  test('loại khác nhau không cộng chung (hết mức loại này vẫn xin loại khác được)', async () => {
     const { tk } = await taoNhanVien();
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-03');
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-03');
     await taoDonOk(tk, LOAI_VIEC_TANG, '2021-03-08', '2021-03-10');
   });
 
   test('hai nửa ngày khác ngày lấp vừa đủ mức', async () => {
     const { tk } = await taoNhanVien();
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-02');
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-03', '2021-03-03', { nuaNgay: true });
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-04', '2021-03-04', { nuaNgay: true });
-    expect((await taoDon(tk, LOAI_KET_HON, '2021-03-05', '2021-03-05', { nuaNgay: true })).status).toBe(409);
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-02');
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-03', '2021-03-03', { nuaNgay: true });
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-04', '2021-03-04', { nuaNgay: true });
+    expect((await taoDon(tk, LOAI_NAM_3, '2021-03-05', '2021-03-05', { nuaNgay: true })).status).toBe(409);
   });
 });
 
@@ -254,24 +270,24 @@ describe('Phép năm và nghỉ không lương', () => {
 describe('Đồng thời, duyệt và AI', () => {
   test('hai đơn đồng thời vượt mức khi cộng lại: đúng một đơn thành công', async () => {
     const { tk } = await taoNhanVien();
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-01', { nuaNgay: true }); // còn 2.5
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-01', { nuaNgay: true }); // còn 2.5
     const kq = await Promise.allSettled([
-      taoDon(tk, LOAI_KET_HON, '2021-03-08', '2021-03-09'),
-      taoDon(tk, LOAI_KET_HON, '2021-03-15', '2021-03-16'),
+      taoDon(tk, LOAI_NAM_3, '2021-03-08', '2021-03-09'),
+      taoDon(tk, LOAI_NAM_3, '2021-03-15', '2021-03-16'),
     ]);
     const maTrangThai = kq.map((k) => k.value.status).sort();
     expect(maTrangThai).toEqual([201, 409]);
     const [[d]] = await pool.execute(
       "SELECT COALESCE(SUM(soNgayNghi), 0) AS tong FROM dondexuatnghiphep WHERE id > ? AND loaiNghiPhepId = ? AND trangThai = 'CHO_DUYET'",
-      [anhChup.maxDon, LOAI_KET_HON],
+      [anhChup.maxDon, LOAI_NAM_3],
     );
     expect(Number(d.tong)).toBe(2.5);
   });
 
   test('quản lý duyệt đơn đã giữ chỗ hạn mức: 200, không kiểm lại dù HR vừa hạ mức', async () => {
     const { tk } = await taoNhanVien();
-    const don = await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-03');
-    await pool.execute('UPDATE loainghiphep SET soNgayToiDa = 1 WHERE id = ?', [LOAI_KET_HON]);
+    const don = await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-03');
+    await pool.execute('UPDATE loainghiphep SET soNgayToiDa = 1 WHERE id = ?', [LOAI_NAM_3]);
     const res = await goi('post', `/donNghiPhep/${don.id}/duyet`, token.quanly);
     expect(res.status).toBe(200);
     expect(res.body.data.trangThai).toBe('DA_DUYET');
@@ -279,9 +295,9 @@ describe('Đồng thời, duyệt và AI', () => {
 
   test('tạo đơn qua AI (AI_CHAT) cũng bị chặn hạn mức năm với cùng thông báo', async () => {
     const { nhanVien, tk } = await taoNhanVien();
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-03');
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-03');
     const nguoiDung = { nguoiDungId: nhanVien.nguoiDungId, nhanVienId: nhanVien.id, vaiTro: ['nhanVien'] };
-    const body = { loaiNghiPhepId: LOAI_KET_HON, ngayBatDau: '2021-03-08', ngayKetThuc: '2021-03-08', lyDo: 'Tạo qua trợ lý AI' };
+    const body = { loaiNghiPhepId: LOAI_NAM_3, ngayBatDau: '2021-03-08', ngayKetThuc: '2021-03-08', lyDo: 'Tạo qua trợ lý AI' };
     const loi = await nghiPhepService.taoDon(nguoiDung, body, 'AI_CHAT').catch((e) => e);
     expect(loi).toBeInstanceOf(LoiUngDung);
     expect(loi.code).toBe(409);
@@ -290,19 +306,19 @@ describe('Đồng thời, duyệt và AI', () => {
 });
 
 describe('GET /quyPhep/cuaToi: hanMucTheoLoai', () => {
-  test('chỉ loại không trừ quỹ có giới hạn, số liệu theo đơn của chính mình', async () => {
+  test('chỉ loại không trừ quỹ có giới hạn năm (không gồm KET_HON/VIEC_TANG theo sự kiện), số liệu theo đơn của chính mình', async () => {
     const { tk } = await taoNhanVien();
-    const don = await taoDonOk(tk, LOAI_KET_HON, '2021-03-01', '2021-03-02');
+    const don = await taoDonOk(tk, LOAI_NAM_3, '2021-03-01', '2021-03-02');
     await datTrangThai(don.id, 'DA_DUYET');
-    await taoDonOk(tk, LOAI_KET_HON, '2021-03-03', '2021-03-03', { nuaNgay: true });
+    await taoDonOk(tk, LOAI_NAM_3, '2021-03-03', '2021-03-03', { nuaNgay: true });
     const res = await goi('get', `/quyPhep/cuaToi?nam=${NAM}`, tk);
     expect(res.status).toBe(200);
     const ma = res.body.data.hanMucTheoLoai.map((h) => h.maLoai).sort();
-    expect(ma).toEqual(['KET_HON', 'OM_DAU', 'VIEC_TANG']);
-    expect(res.body.data.hanMucTheoLoai.find((h) => h.maLoai === 'KET_HON')).toEqual({
-      loaiNghiPhepId: LOAI_KET_HON,
-      maLoai: 'KET_HON',
-      tenLoai: 'Nghỉ kết hôn',
+    expect(ma).toEqual(['NGHI_NAM_TEST', 'OM_DAU']);
+    expect(res.body.data.hanMucTheoLoai.find((h) => h.maLoai === 'NGHI_NAM_TEST')).toEqual({
+      loaiNghiPhepId: LOAI_NAM_3,
+      maLoai: 'NGHI_NAM_TEST',
+      tenLoai: 'Nghỉ hạn mức năm',
       mucNam: 3,
       soNgayDaDuyet: 2,
       soNgayChoDuyet: 0.5,
@@ -313,12 +329,12 @@ describe('GET /quyPhep/cuaToi: hanMucTheoLoai', () => {
 
   test('loại ngừng áp dụng không xuất hiện; năm sai -> 400', async () => {
     const { tk } = await taoNhanVien();
-    await pool.execute("UPDATE loainghiphep SET trangThai = 'NGUNG_AP_DUNG' WHERE id = ?", [LOAI_VIEC_TANG]);
+    await pool.execute("UPDATE loainghiphep SET trangThai = 'NGUNG_AP_DUNG' WHERE id = ?", [LOAI_NAM_3]);
     try {
       const res = await goi('get', `/quyPhep/cuaToi?nam=${NAM}`, tk);
-      expect(res.body.data.hanMucTheoLoai.map((h) => h.maLoai)).not.toContain('VIEC_TANG');
+      expect(res.body.data.hanMucTheoLoai.map((h) => h.maLoai)).not.toContain('NGHI_NAM_TEST');
     } finally {
-      await pool.execute("UPDATE loainghiphep SET trangThai = 'DANG_AP_DUNG' WHERE id = ?", [LOAI_VIEC_TANG]);
+      await pool.execute("UPDATE loainghiphep SET trangThai = 'DANG_AP_DUNG' WHERE id = ?", [LOAI_NAM_3]);
     }
     expect((await goi('get', '/quyPhep/cuaToi?nam=abc', tk)).status).toBe(400);
   });
@@ -326,14 +342,14 @@ describe('GET /quyPhep/cuaToi: hanMucTheoLoai', () => {
 
 describe('5 vai trò: hạn mức là của riêng từng người', () => {
   test.each(['admin', 'giamdoc', 'quanly', 'hr', 'nhanvien'])(
-    '%s: dùng hết 3 ngày kết hôn thì bị 409; đơn của người khác không cộng vào',
+    '%s: dùng hết 3 ngày hạn mức năm thì bị 409; đơn của người khác không cộng vào',
     async (ten) => {
-      // Năm 2025: mọi tài khoản seed đã vào làm (nhanvien vào 06/2024). Người khác đã dùng hết mức kết hôn năm đó
+      // Năm 2025: mọi tài khoản seed đã vào làm (nhanvien vào 06/2024). Người khác đã dùng hết mức năm đó
       const khac = await taoNhanVien();
-      await taoDonOk(khac.tk, LOAI_KET_HON, '2025-06-09', '2025-06-11');
+      await taoDonOk(khac.tk, LOAI_NAM_3, '2025-06-09', '2025-06-11');
 
-      await taoDonOk(token[ten], LOAI_KET_HON, '2025-06-09', '2025-06-11');
-      const res = await taoDon(token[ten], LOAI_KET_HON, '2025-06-16', '2025-06-16');
+      await taoDonOk(token[ten], LOAI_NAM_3, '2025-06-09', '2025-06-11');
+      const res = await taoDon(token[ten], LOAI_NAM_3, '2025-06-16', '2025-06-16');
       expect(res.status).toBe(409);
       expect(res.body.message).toContain('năm 2025 bạn còn 0 ngày (đã duyệt 0, đang chờ duyệt 3)');
     },

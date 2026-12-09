@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lock } from 'lucide-react';
+import { Lock, Unlock } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
@@ -7,6 +7,7 @@ import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
+import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -40,37 +41,127 @@ const COT_BANG_CONG = [
   { khoa: 'trangThaiLamViec', tieuDe: 'Trạng thái', hienThi: (d) => <ChipTrangThai trangThai={d.trangThaiLamViec} /> },
 ];
 
-function HopThoaiCongNhanVien({ nhanVienId, thang, onDong }) {
+function HopThoaiCongNhanVien({ nhanVienId, thang, daChot, laHR, laNguoiDuyetOt, onDong, onDaCapNhat }) {
   const [cong, setCong] = useState(null);
   const [loi, setLoi] = useState('');
+  const [thongBao, setThongBao] = useState('');
+  const [banGhiXuLy, setBanGhiXuLy] = useState(null); // { loai: 'thieuCheckOut' | 'duyetOt', banGhi }
 
-  useEffect(() => {
+  const taiChiTiet = useCallback(() => {
     goiApi
       .get(`/chamCong/bangCong/${nhanVienId}`, { params: { thang } })
-      .then((kq) => setCong(kq.data))
+      .then((kq) => {
+        setCong(kq.data);
+        setLoi('');
+      })
       .catch((e) => setLoi(e.message));
   }, [nhanVienId, thang]);
 
+  useEffect(() => {
+    taiChiTiet();
+  }, [taiChiTiet]);
+
+  const chonBanGhi = (banGhi) => {
+    if (daChot) return;
+    if (laHR && !banGhi.gioRa) {
+      setBanGhiXuLy({ loai: 'thieuCheckOut', banGhi });
+    } else if (laNguoiDuyetOt && banGhi.trangThai === 'CHO_DUYET_OT') {
+      setBanGhiXuLy({ loai: 'duyetOt', banGhi });
+    }
+  };
+
   return (
-    <HopThoai
-      tieuDe={cong ? `Công tháng ${thang} · ${cong.nhanVien.hoVaTen} (${cong.nhanVien.maNhanVien})` : 'Công theo ngày'}
-      onDong={onDong}
-      rong={1000}
-    >
-      {loi && <div className="thongBao loi">{loi}</div>}
-      {cong && (
-        <>
-          <div className="chuPhu" style={{ marginBottom: 8 }}>
-            {cong.tongHop.soNgayChamCong}/{cong.soNgayCongChuan} ngày · {cong.tongHop.tongGioLamThucTe} giờ công · tăng ca{' '}
-            {cong.tongHop.tongGioLamThem} giờ
-          </div>
-          <div style={{ marginBottom: 8 }}>
-            <ChuThichThoiGian />
-          </div>
-          <BangCongNgay items={cong.items} />
-        </>
+    <>
+      <HopThoai
+        tieuDe={cong ? `Công tháng ${thang} · ${cong.nhanVien.hoVaTen} (${cong.nhanVien.maNhanVien})` : 'Công theo ngày'}
+        onDong={onDong}
+        rong={1000}
+      >
+        {loi && <div className="thongBao loi">{loi}</div>}
+        {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
+        {cong && (
+          <>
+            <div className="chuPhu" style={{ marginBottom: 8 }}>
+              {cong.tongHop.soNgayChamCong}/{cong.soNgayCongChuan} ngày · {cong.tongHop.tongGioLamThucTe} giờ công · tăng ca{' '}
+              {cong.tongHop.tongGioLamThem} giờ
+              {!daChot && (laHR || laNguoiDuyetOt) && ' · Bấm vào dòng thiếu check-out (HR) hoặc chờ duyệt OT (Quản lý/GĐ) để xử lý'}
+            </div>
+            <div style={{ marginBottom: 8 }}>
+              <ChuThichThoiGian />
+            </div>
+            <BangCongNgay items={cong.items} onHanhDong={!daChot && (laHR || laNguoiDuyetOt) ? chonBanGhi : undefined} />
+          </>
+        )}
+      </HopThoai>
+
+      {banGhiXuLy?.loai === 'thieuCheckOut' && (
+        <HopThoaiBieuMau
+          tieuDe={`Xử lý thiếu check-out ngày ${banGhiXuLy.banGhi.ngayChamCong}`}
+          moTa="HR chốt giờ ra giúp nhân viên (mặc định 17:00 nếu để trống) hoặc đánh dấu không hợp lệ (0 giờ công) để mở khóa chốt công tháng."
+          giaTriBanDau={{ cheDo: 'chotGio', gioRa: '17:00' }}
+          truong={[
+            {
+              ten: 'cheDo',
+              nhan: 'Hình thức xử lý',
+              kieu: 'select',
+              batBuoc: true,
+              luaChon: [
+                { giaTri: 'chotGio', nhan: 'Chốt giờ ra thay nhân viên' },
+                { giaTri: 'khongHopLe', nhan: 'Đánh dấu không hợp lệ (0 giờ công)' },
+              ],
+            },
+            { ten: 'gioRa', nhan: 'Giờ ra (HH:MM, dùng khi chốt giờ ra)', goiY: '17:00' },
+            { ten: 'lyDo', nhan: 'Lý do xử lý', kieu: 'textarea', batBuoc: true },
+          ]}
+          nhanNutGui="Xác nhận xử lý"
+          onGui={async (giaTri) => {
+            const khongHopLe = giaTri.cheDo === 'khongHopLe';
+            const payload = khongHopLe
+              ? { khongHopLe: true, lyDo: giaTri.lyDo }
+              : { gioRa: (giaTri.gioRa || '17:00').trim(), lyDo: giaTri.lyDo };
+            const kq = await goiApi.post(`/chamCong/${banGhiXuLy.banGhi.id}/xuLyThieuCheckOut`, payload);
+            setBanGhiXuLy(null);
+            setThongBao(kq.message);
+            taiChiTiet();
+            onDaCapNhat?.();
+          }}
+          onDong={() => setBanGhiXuLy(null)}
+        />
       )}
-    </HopThoai>
+
+      {banGhiXuLy?.loai === 'duyetOt' && (
+        <HopThoaiBieuMau
+          tieuDe={`Duyệt tăng ca ngày ${banGhiXuLy.banGhi.ngayChamCong} (${banGhiXuLy.banGhi.soGioLamThemOT} giờ)`}
+          moTa="Nếu từ chối, giờ OT của ngày này sẽ được đặt về 0 và không tính vào bảng lương."
+          giaTriBanDau={{ chapNhan: 'true' }}
+          truong={[
+            {
+              ten: 'chapNhan',
+              nhan: 'Quyết định',
+              kieu: 'select',
+              batBuoc: true,
+              luaChon: [
+                { giaTri: 'true', nhan: 'Duyệt tăng ca (tính lương OT)' },
+                { giaTri: 'false', nhan: 'Từ chối tăng ca (đặt OT = 0)' },
+              ],
+            },
+            { ten: 'lyDo', nhan: 'Ghi chú / Lý do', kieu: 'textarea' },
+          ]}
+          nhanNutGui="Lưu quyết định"
+          onGui={async (giaTri) => {
+            const kq = await goiApi.post(`/chamCong/${banGhiXuLy.banGhi.id}/duyetOt`, {
+              chapNhan: giaTri.chapNhan === 'true',
+              lyDo: giaTri.lyDo,
+            });
+            setBanGhiXuLy(null);
+            setThongBao(kq.message);
+            taiChiTiet();
+            onDaCapNhat?.();
+          }}
+          onDong={() => setBanGhiXuLy(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -119,6 +210,7 @@ function HopThoaiChotCong({ thang, onDong, onDaChot }) {
 function TrangBangCong() {
   const { nguoiDung } = useXacThuc();
   const laHR = nguoiDung.vaiTro.includes('HR');
+  const laNguoiDuyetOt = nguoiDung.vaiTro.includes('quanLy') || nguoiDung.vaiTro.includes('giamDoc');
   const [thang, setThang] = useState(thangHienTai());
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState({});
@@ -128,6 +220,7 @@ function TrangBangCong() {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangXem, setDangXem] = useState(null);
   const [dangChot, setDangChot] = useState(false);
+  const [dangMoChot, setDangMoChot] = useState(false);
 
   useEffect(() => {
     goiApi
@@ -201,6 +294,11 @@ function TrangBangCong() {
             </NutBam>
           )}
           {ketQua?.daChot && <ChipTrangThai trangThai="DA_DUYET" nhan="Đã chốt công" kieu="chip" />}
+          {laHR && ketQua?.daChot && (
+            <NutBam bienThe="phu" bieuTuong={Unlock} onClick={() => setDangMoChot(true)}>
+              Mở chốt công
+            </NutBam>
+          )}
         </div>
       </div>
 
@@ -251,7 +349,17 @@ function TrangBangCong() {
       />
       <PhanTrang phanTrang={ketQua?.phanTrang} onDoiTrang={setTrang} />
 
-      {dangXem && <HopThoaiCongNhanVien nhanVienId={dangXem} thang={thang} onDong={() => setDangXem(null)} />}
+      {dangXem && (
+        <HopThoaiCongNhanVien
+          nhanVienId={dangXem}
+          thang={thang}
+          daChot={Boolean(ketQua?.daChot)}
+          laHR={laHR}
+          laNguoiDuyetOt={laNguoiDuyetOt}
+          onDong={() => setDangXem(null)}
+          onDaCapNhat={tai}
+        />
+      )}
       {dangChot && (
         <HopThoaiChotCong
           thang={thang}
@@ -261,6 +369,22 @@ function TrangBangCong() {
             baoThanhCong(tb);
             tai();
           }}
+        />
+      )}
+      {dangMoChot && (
+        <HopThoaiBieuMau
+          tieuDe={`Mở chốt công tháng ${thang}`}
+          moTa="Chỉ mở chốt công được khi tháng này chưa có bảng lương. Thao tác được ghi nhật ký hệ thống."
+          truong={[{ ten: 'lyDo', nhan: 'Lý do mở chốt công', kieu: 'textarea', batBuoc: true }]}
+          nhanNutGui="Xác nhận mở chốt"
+          bienTheNut="vang"
+          onGui={async (giaTri) => {
+            const kq = await goiApi.delete(`/chamCong/chotCong/${thang}`, { data: giaTri });
+            setDangMoChot(false);
+            baoThanhCong(kq.message);
+            tai();
+          }}
+          onDong={() => setDangMoChot(false)}
         />
       )}
     </div>

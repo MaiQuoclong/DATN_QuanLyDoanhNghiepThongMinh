@@ -211,11 +211,70 @@ async function layNhatKy(nguoiDung, boLoc) {
   return { items: ketQuaItems, phanTrang: { trang, kichThuoc, tongSo } };
 }
 
+const EMAIL_HOP_LE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TEN_DANG_NHAP_HOP_LE = /^[a-zA-Z0-9._-]{3,50}$/;
+
+// H5: Admin tạo tài khoản độc lập (VD: Admin kỹ thuật, Ban giám đốc chưa cần hồ sơ nhân viên)
+async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
+  const tenDangNhap = typeof body?.tenDangNhap === 'string' ? body.tenDangNhap.trim() : '';
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!TEN_DANG_NHAP_HOP_LE.test(tenDangNhap)) {
+    throw new LoiUngDung(400, 'Tên đăng nhập gồm 3-50 ký tự chữ, số hoặc dấu . _ -');
+  }
+  if (!EMAIL_HOP_LE.test(email) || email.length > 100) {
+    throw new LoiUngDung(400, 'Email không hợp lệ');
+  }
+  const dsVaiTro = Array.isArray(body?.vaiTro) ? [...new Set(body.vaiTro)] : [];
+  if (!dsVaiTro.length || dsVaiTro.some((vt) => !MA_VAI_TRO.includes(vt))) {
+    throw new LoiUngDung(400, `Vai trò phải là mảng không rỗng gồm các giá trị: ${MA_VAI_TRO.join(', ')}`);
+  }
+
+  const matKhauTam = taoMatKhauTam();
+  const matKhauMaHoa = await bamMatKhau(matKhauTam);
+
+  const idMoi = await chayTransaction(async (ketNoi) => {
+    const trung = await nguoiDungRepository.timTheoTenHoacEmail(tenDangNhap, email, ketNoi);
+    if (trung) {
+      throw new LoiUngDung(409, trung.tenDangNhap === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
+    }
+    const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi);
+    if ((await nguoiDungRepository.thayVaiTro(nguoiDungMoiId, dsVaiTro, ketNoi)) !== dsVaiTro.length) {
+      throw new Error('Số vai trò gán được không khớp bảng vaitro');
+    }
+    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Mật khẩu tạm khi Admin tạo tài khoản ${tenDangNhap}`, ketNoi);
+    await themNhatKy(nguoiDung.nguoiDungId, 'TAO_TAI_KHOAN', diaChiIP, `${tenDangNhap} (${dsVaiTro.join(',')})`, ketNoi);
+    return nguoiDungMoiId;
+  });
+
+  return {
+    taiKhoan: await layTaiKhoan(idMoi),
+    matKhauTam,
+  };
+}
+
+// H5: Admin sửa email tài khoản
+async function suaTaiKhoan(nguoiDung, nguoiDungId, body, diaChiIP) {
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!EMAIL_HOP_LE.test(email) || email.length > 100) {
+    throw new LoiUngDung(400, 'Email không hợp lệ');
+  }
+  await chayTransaction(async (ketNoi) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+    const trung = await nguoiDungRepository.timEmailTrungKhacId(email, nguoiDungId, ketNoi);
+    if (trung) throw new LoiUngDung(409, 'Email đã được sử dụng bởi tài khoản khác');
+    await nguoiDungRepository.capNhatEmail(nguoiDungId, email, ketNoi);
+    await themNhatKy(nguoiDung.nguoiDungId, 'SUA_TAI_KHOAN', diaChiIP, `${tk.tenDangNhap}: cập nhật email -> ${email}`, ketNoi);
+  });
+  return layTaiKhoan(nguoiDungId);
+}
+
 module.exports = {
   MA_VAI_TRO,
   TRANG_THAI_TAI_KHOAN,
   layDanhSachTaiKhoan,
   layDanhSachVaiTro,
+  taoTaiKhoan,
+  suaTaiKhoan,
   datLaiMatKhau,
   khoaTaiKhoan,
   moKhoaTaiKhoan,

@@ -94,6 +94,14 @@ const THE_VIEC_CAN_XU_LY = [
     moTa: 'Mở trang Đề xuất khen thưởng - kỷ luật',
     bieuTuong: Award,
   },
+  {
+    loai: 'BANG_LUONG_CHO_DUYET',
+    vaiTro: ['giamDoc'],
+    duongDan: '/luong/bangLuong',
+    tieuDe: 'Bảng lương chờ duyệt',
+    moTa: 'Mở trang Bảng lương tháng',
+    bieuTuong: ClipboardCheck,
+  },
 ];
 
 function TheChiSo({ tieuDe, giaTri, moTa, bieuTuong: BieuTuong, mauIcon = 'xanh', trangThai, tienDo, duongDan }) {

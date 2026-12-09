@@ -3,6 +3,7 @@ const chamCongService = require('./chamCongService');
 const khenThuongKyLuatService = require('./khenThuongKyLuatService');
 const kpiService = require('./kpiService');
 const hopDongService = require('./hopDongService');
+const luongService = require('./luongService');
 
 // Chuông "Việc cần chú ý": chỉ đếm việc người dùng hiện tại thực sự xử lý được.
 // Tái dùng service sẵn có để quy tắc chuỗi duyệt / phạm vi phòng ban chỉ nằm một chỗ.
@@ -85,6 +86,16 @@ const NGUON = [
       // HR thuần không gia hạn hợp đồng của chính mình (docs/phan-quyen.md) -> không tính
       const boQuaCuaMinh = !coVaiTro(nd, 'giamDoc');
       return ds.filter((hd) => !boQuaCuaMinh || hd.nhanVienId !== nd.nhanVienId).length;
+    },
+  },
+  {
+    loai: 'BANG_LUONG_CHO_DUYET',
+    tieuDe: 'Bảng lương chờ duyệt',
+    duongDan: '/luong/bangLuong',
+    apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'giamDoc'),
+    dem: async (nd) => {
+      const ds = await luongService.layDanhSachBang({ trangThai: 'CHO_DUYET' });
+      return ds.filter((b) => b.nguoiLapId !== nd.nhanVienId).length;
     },
   },
 ];

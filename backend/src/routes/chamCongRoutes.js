@@ -29,6 +29,22 @@ chamCongRouter.post(
   }),
   batLoiBatDongBo(chamCongController.chotCong),
 );
+chamCongRouter.delete('/chotCong/:thang', phanQuyen(['HR']), batLoiBatDongBo(chamCongController.moChotCong));
+chamCongRouter.post(
+  '/:id/xuLyThieuCheckOut',
+  phanQuyen(['HR']),
+  kiemTraDuLieu({
+    gioRa: { nhan: 'Giờ ra', kieu: 'gio' },
+    lyDo: { nhan: 'Lý do', toiDa: 500 },
+  }),
+  batLoiBatDongBo(chamCongController.xuLyThieuCheckOut),
+);
+chamCongRouter.post(
+  '/:id/duyetOt',
+  phanQuyen(['giamDoc', 'quanLy']),
+  kiemTraDuLieu({ lyDo: { nhan: 'Lý do', toiDa: 500 } }),
+  batLoiBatDongBo(chamCongController.duyetOt),
+);
 
 // ===================== /api/v1/dieuChinhCong =====================
 const dieuChinhRouter = express.Router();

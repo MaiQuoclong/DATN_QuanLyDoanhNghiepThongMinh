@@ -26,6 +26,17 @@ async function layDanhSachVaiTro(req, res) {
   return thanhCong(res, dsVaiTro, 'Lấy danh sách vai trò thành công');
 }
 
+async function taoTaiKhoan(req, res) {
+  const ketQua = await nguoiDungService.taoTaiKhoan(req.nguoiDung, req.body, req.ip);
+  res.set('Cache-Control', 'no-store');
+  return thanhCong(res, ketQua, 'Tạo tài khoản thành công', 201);
+}
+
+async function suaTaiKhoan(req, res) {
+  const taiKhoan = await nguoiDungService.suaTaiKhoan(req.nguoiDung, layId(req), req.body, req.ip);
+  return thanhCong(res, taiKhoan, 'Cập nhật tài khoản thành công');
+}
+
 async function datLaiMatKhau(req, res) {
   const ketQua = await nguoiDungService.datLaiMatKhau(req.nguoiDung, layId(req), req.ip);
   res.set('Cache-Control', 'no-store'); // response chứa mật khẩu tạm
@@ -62,6 +73,8 @@ module.exports = {
   layDanhSachTaiKhoan,
   layChiTietTaiKhoan,
   layDanhSachVaiTro,
+  taoTaiKhoan,
+  suaTaiKhoan,
   datLaiMatKhau,
   khoaTaiKhoan,
   moKhoaTaiKhoan,

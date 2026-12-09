@@ -418,6 +418,13 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
         throw new LoiUngDung(400, `Loại "${loai.tenLoai}" chỉ được nghỉ tối đa ${mucMoiDon} ngày mỗi đơn`);
       }
       await chanThangDaChot(ngayBatDau, ngayKetThuc, ketNoi);
+      // C4: không cho tạo đơn nghỉ cả ngày trùng ngày đã có bản ghi chấm công (tránh hưởng lương công + phép cùng ngày)
+      if (!nuaNgay) {
+        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
+        if (ngayDaChamCong) {
+          throw new LoiUngDung(409, `Ngày ${ngayDaChamCong} đã có bản ghi chấm công, không thể tạo đơn nghỉ cả ngày`);
+        }
+      }
       const cacDonTrung = await nghiPhepRepository.timDonChongLan(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
       // Schema không có cột buổi: cho tối đa 2 đơn nửa ngày (sáng + chiều) cùng một ngày, tổng không quá 1 ngày
       const ghepNuaNgay = soNgayNghi === 0.5 && cacDonTrung.length === 1 && cacDonTrung[0].soNgayNghi === 0.5;
@@ -561,6 +568,19 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
       const { hoSo, donKhoa } = await khoaDonChoDuyet(nguoiDung, don, ketNoi);
       if (hoSo.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, chỉ có thể từ chối đơn');
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
+      // C4: đơn nghỉ cả ngày không được duyệt nếu nhân viên đã check-in trong khoảng ngày nghỉ đó
+      const laNuaNgay = donKhoa.ngayBatDau === donKhoa.ngayKetThuc && donKhoa.soNgayNghi === 0.5;
+      if (!laNuaNgay) {
+        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
+          hoSo.id,
+          donKhoa.ngayBatDau,
+          donKhoa.ngayKetThuc,
+          ketNoi,
+        );
+        if (ngayDaChamCong) {
+          throw new LoiUngDung(409, `Nhân viên đã chấm công ngày ${ngayDaChamCong}, không thể duyệt đơn nghỉ cả ngày trùng ngày này`);
+        }
+      }
       const loai = await nghiPhepRepository.layLoaiTheoId(donKhoa.loaiNghiPhepId, ketNoi);
       // Cố ý KHÔNG kiểm lại mức năm (ốm/kết hôn/tang) khi duyệt (thiết kế gioi-han-don-nghi, quyết định 5):
       // đơn CHO_DUYET đã được tính vào mức năm lúc tạo; HR hạ soNgayToiDa chỉ áp cho đơn tạo sau đó.
@@ -614,6 +634,67 @@ async function tuChoiDon(nguoiDungGoc, id, { lyDoTuChoi }, diaChiIP) {
   return traVeSauXuLy(nguoiDung, id);
 }
 
+// N2: HR / Giám đốc / Quản lý (trong phạm vi) hủy đơn đã duyệt khi công tháng chưa chốt -> hoàn quỹ phép năm nếu có
+async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
+  const lyDo = typeof body?.lyDo === 'string' ? body.lyDo.trim() : '';
+  if (lyDo.length < 5 || lyDo.length > 500) {
+    throw new LoiUngDung(400, 'Lý do hủy đơn phải từ 5 đến 500 ký tự');
+  }
+  const donBanDau = await nghiPhepRepository.layDonTheoId(id);
+  if (!donBanDau) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
+  const phamVi = await layPhamVi(nguoiDung);
+  if (phamVi && !phamVi.includes(donBanDau.phongBanId)) {
+    throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
+  }
+  if (nguoiDung.nhanVienId && donBanDau.nhanVienId === nguoiDung.nhanVienId) {
+    throw new LoiUngDung(403, 'Bạn không được tự hủy đơn đã duyệt của chính mình');
+  }
+  if (donBanDau.trangThai !== 'DA_DUYET') {
+    throw new LoiUngDung(409, 'Chỉ hủy được đơn ở trạng thái đã duyệt');
+  }
+
+  await chayVoiThuLai(() =>
+    chayTransaction(async (ketNoi) => {
+      const hoSo = await khoaNhanVienTonTai(donBanDau.nhanVienId, ketNoi);
+      const phamViTx = await layPhamVi(nguoiDung, ketNoi);
+      if (phamViTx && !phamViTx.includes(hoSo.phongBanId)) {
+        throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
+      }
+      const donKhoa = await nghiPhepRepository.khoaDon(id, ketNoi);
+      if (!donKhoa) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
+      if (donKhoa.trangThai !== 'DA_DUYET') {
+        throw new LoiUngDung(409, 'Chỉ hủy được đơn ở trạng thái đã duyệt');
+      }
+      await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
+      const loai = await nghiPhepRepository.layLoaiTheoId(donKhoa.loaiNghiPhepId, ketNoi);
+      if (loai && loai.truVaoQuyPhepNam) {
+        const nam = Number(donKhoa.ngayBatDau.slice(0, 4));
+        const quy = await nghiPhepRepository.layQuy(hoSo.id, nam, ketNoi, true);
+        if (quy) {
+          await nghiPhepRepository.congNgayDaNghi(quy.id, -donKhoa.soNgayNghi, ketNoi);
+        }
+      }
+      await nghiPhepRepository.capNhatTrangThaiDon(
+        id,
+        {
+          trangThai: 'DA_HUY',
+          nguoiDuyetId: nguoiDung.nhanVienId ?? null,
+          lyDoTuChoi: `Hủy đơn đã duyệt: ${lyDo}`,
+        },
+        ketNoi,
+      );
+      await nhatKyRepository.themNhatKy(
+        nguoiDung.nguoiDungId,
+        'HUY_DON_NGHI_PHEP_DA_DUYET',
+        diaChiIP ?? null,
+        `${donBanDau.maDon} của ${hoSo.maNhanVien}: ${lyDo}`,
+        ketNoi,
+      );
+    }),
+  );
+  return traVeSauXuLy(nguoiDung, id);
+}
+
 module.exports = {
   xacDinhNguoiDuyet,
   layDanhSachLoai,
@@ -630,4 +711,5 @@ module.exports = {
   layLichNghi,
   duyetDon,
   tuChoiDon,
+  huyDonDaDuyet,
 };

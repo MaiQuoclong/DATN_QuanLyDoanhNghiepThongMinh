@@ -204,12 +204,13 @@ describe('Unit tinhLuong', () => {
     expect(tinhNgayCong(thang, new Set(), [])).toBe(0);
     expect(tinhNgayCong(thang, new Set(ngay), [])).toBe(22);
   });
-  test('lapPhieu kẹp phạt để thực lĩnh không âm, ghi phatBiCat', () => {
+  test('lapPhieu kẹp phạt tối đa 30% lương thực trả sau BHXH & thuế TNCN (Điều 102 & 127 BLLĐ 2019), ghi phatBiCat', () => {
     const p = lapPhieu({ luongCoBan: 10000000, mucPhuCap: 0, soNgayCongThucTe: 22, tongGioLamThem: 0, thuongPhat: -20000000 }, 22);
     expect(p.khauTruBaoHiem).toBe(1050000);
-    expect(p.thuongKPI).toBe(-(10000000 - 1050000));
-    expect(p.phatBiCat).toBe(20000000 - 8950000);
-    expect(tinhChiTietPhieu(p, 22).thucLinh).toBe(0);
+    // Thực trả sau BHXH (thuế = 0) = 8.950.000 -> trần khấu trừ 30% = 2.685.000
+    expect(p.thuongKPI).toBe(-2685000);
+    expect(p.phatBiCat).toBe(20000000 - 2685000);
+    expect(tinhChiTietPhieu(p, 22).thucLinh).toBe(8950000 - 2685000);
     const k = lapPhieu({ luongCoBan: 10000000, mucPhuCap: 0, soNgayCongThucTe: 22, tongGioLamThem: 0, thuongPhat: -100000 }, 22);
     expect(k).toMatchObject({ thuongKPI: -100000, phatBiCat: 0 });
   });
@@ -306,8 +307,9 @@ describe('Lập bảng lương', () => {
     expect(Number(p.thuongKPI)).toBe(700000);
     expect(Number(p.tongPhuCap)).toBe(3818182); // 4tr * 21/22
     expect(Number(p.khauTruBaoHiem)).toBe(3990000);
-    // tổng thu nhập = 36.272.727 + 647.727 + 700.000 + 3.818.182 = 41.438.636; tính thuế 26.448.636
-    expect(Number(p.khauTruThueTNCN)).toBe(3639727);
+    // tổng thu nhập = 36.272.727 + 647.727 + 700.000 + 3.818.182 = 41.438.636;
+    // miễn thuế phần chênh OT > 100% (TT 111/2013/TT-BTC): 647.727 - round(38tr/22/8*2) = 215.909 -> tính thuế 26.232.727
+    expect(Number(p.khauTruThueTNCN)).toBe(3596545);
 
     const p0 = await layPhieuDb(bang.id, 4); // không chấm công -> 0
     expect([p0.soNgayCongThucTe, p0.tongPhuCap, p0.khauTruBaoHiem, p0.khauTruThueTNCN].map(Number)).toEqual([0, 0, 0, 0]);
@@ -320,7 +322,7 @@ describe('Lập bảng lương', () => {
     expect(Number((await layBangDb(bang.id)).tongChiPhiLuong)).toBe(tong);
     expect(ct.body.data.bangLuong.tongChiPhiLuong).toBe(tong);
     const nv8 = ct.body.data.items.find((x) => x.nhanVienId === 8);
-    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 3639727 });
+    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 3596545 });
 
     const nk = await layNhatKy('LAP_BANG_LUONG');
     expect(nk).toHaveLength(1);

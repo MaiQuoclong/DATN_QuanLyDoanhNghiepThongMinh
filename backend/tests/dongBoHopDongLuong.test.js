@@ -138,7 +138,8 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
     expect(canhBao).toContain(`Bảng lương nháp ${nhap.ma} bị ảnh hưởng`);
     expect(canhBao).toContain('Tính lại');
     expect(canhBao).toContain(`${cho.ma} đang chờ duyệt`);
-    expect(canhBao).toMatch(new RegExp(`Bảng lương [^.]*${da.ma}[^.]* đã duyệt`));
+    // H3: điều chỉnh lương không cảnh báo bảng lương đã duyệt của các tháng quá khứ (2019-05 < tháng hiện tại)
+    expect(canhBao).not.toContain(da.ma);
     expect(res.body.message).toBe(`Điều chỉnh hợp đồng thành công. ${canhBao}`);
   });
 

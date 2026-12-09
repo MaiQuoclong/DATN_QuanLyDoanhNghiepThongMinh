@@ -8,6 +8,7 @@ const { themNhatKy, layHanhDongGanNhat } = require('../repositories/nhatKyReposi
 const { taoMatKhauTam, bamMatKhau } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
+const { ngayHomNay } = require('../utils/ngayThang');
 
 const TUOI_LAO_DONG_TOI_THIEU = 15; // Bộ luật Lao động 2019: người lao động từ đủ 15 tuổi
 const TUOI_TOI_DA = 80; // chặn ngày sinh nhập nhầm (vd. 1800-01-01)
@@ -345,6 +346,29 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       if (lanGanNhat === 'KHOA_TAI_KHOAN_NGHI_VIEC') {
         await nguoiDungRepository.capNhatTrangThai(hoSo.nguoiDungId, 'DANG_HOAT_DONG', ketNoi);
         await themNhatKy(hoSo.nguoiDungId, 'MO_KHOA_TAI_KHOAN_NGHI_VIEC', diaChiIP, hoSo.maNhanVien, ketNoi);
+      }
+    }
+    // H1: khi cho nhân viên nghỉ việc (sau khi qua mọi kiểm tra) -> tự động chấm dứt mọi hợp đồng đang HIEU_LUC kèm lịch sử hợp đồng
+    if (nghiViec) {
+      const cacHopDongHieuLuc = await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi);
+      const homNay = ngayHomNay();
+      for (const hd of cacHopDongHieuLuc) {
+        let ngayChamDut = hd.ngayKetThuc && hd.ngayKetThuc < homNay ? hd.ngayKetThuc : homNay;
+        if (ngayChamDut < hd.ngayBatDau) ngayChamDut = hd.ngayBatDau;
+        await hopDongRepository.capNhat(hd.id, { trangThai: 'DA_CHAM_DUT', ngayKetThuc: ngayChamDut }, ketNoi);
+        if (nguoiDung.nhanVienId) {
+          await hopDongRepository.themLichSu(
+            {
+              hopDongLaoDongId: hd.id,
+              hanhDong: 'CHAM_DUT',
+              cu: hd,
+              moi: { ...hd, trangThai: 'DA_CHAM_DUT', ngayKetThuc: ngayChamDut },
+              lyDo: lyDo ? `Nhân viên nghỉ việc: ${lyDo}` : 'Nhân viên nghỉ việc',
+              nguoiThucHienId: nguoiDung.nhanVienId,
+            },
+            ketNoi,
+          );
+        }
       }
     }
     const chiTiet = `${hoSo.maNhanVien}: ${trangThaiCu} -> ${trangThaiLamViec}${lyDo ? `. Lý do: ${lyDo}` : ''}`;

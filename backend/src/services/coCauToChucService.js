@@ -220,8 +220,8 @@ async function thuHoiQuanLyNeuHetPhong(nguoiDung, nhanVienId, phongBanBoQuaId, d
   }
 }
 
-// Người được bổ nhiệm phải đang làm việc trong chính phòng ban đó; không tự bổ nhiệm mình
-async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP) {
+// Người được bổ nhiệm phải đang làm việc; mặc định thuộc chính phòng ban đó, hoặc bật kiemNhiem = true để kiêm nhiệm trưởng phòng khác
+async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, kiemNhiem = false) {
   const nvId = Number(nhanVienId);
   if (nguoiDung.nhanVienId === nvId) throw new LoiUngDung(403, 'Không được tự bổ nhiệm chính mình');
   await chayTransaction(async (ketNoi) => {
@@ -241,14 +241,19 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP) 
     if (nhanVien.trangThaiTaiKhoan === 'KHOA') {
       throw new LoiUngDung(409, 'Tài khoản của nhân viên đang bị khóa, cần Admin mở khóa trước khi bổ nhiệm');
     }
-    if (nhanVien.phongBanId !== phongBanId) {
-      throw new LoiUngDung(409, `Nhân viên thuộc ${nhanVien.tenPhongBan}, cần điều chuyển vào ${phongBan.tenPhongBan} trước khi bổ nhiệm`);
+    const laKiemNhiem = nhanVien.phongBanId !== phongBanId;
+    if (laKiemNhiem && !kiemNhiem) {
+      throw new LoiUngDung(
+        409,
+        `Nhân viên thuộc ${nhanVien.tenPhongBan}, cần điều chuyển vào ${phongBan.tenPhongBan} hoặc chọn bổ nhiệm kiêm nhiệm`,
+      );
     }
 
     if (phongBan.truongBoPhanId) await thuHoiQuanLyNeuHetPhong(nguoiDung, phongBan.truongBoPhanId, phongBanId, diaChiIP, ketNoi);
     await phongBanRepository.capNhatPhongBan(phongBanId, { truongBoPhanId: nvId }, ketNoi);
     await ganQuanLyNeuChuaCo(nguoiDung, nhanVien, diaChiIP, ketNoi);
-    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${phongBan.truongBoPhanId ? ` (thay nhanVienId=${phongBan.truongBoPhanId})` : ''}`;
+    const ghiChuKiemNhiem = laKiemNhiem ? ` [kiêm nhiệm từ ${nhanVien.tenPhongBan}]` : '';
+    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${ghiChuKiemNhiem}${phongBan.truongBoPhanId ? ` (thay nhanVienId=${phongBan.truongBoPhanId})` : ''}`;
     await themNhatKy(nguoiDung.nguoiDungId, 'BO_NHIEM_TRUONG_BO_PHAN', diaChiIP, chiTiet, ketNoi);
   });
   return layChiTietPhongBan(nguoiDung.vaiTro, phongBanId);
