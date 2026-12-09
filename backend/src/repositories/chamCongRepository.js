@@ -132,25 +132,32 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
 }
 
 // ===================== Chốt công tháng (suy ra từ nhatkyhethong) =====================
-// Schema không có bảng/cột chốt công: tháng đã chốt = có bản ghi CHOT_CONG_THANG với chiTiet = 'YYYY-MM'
+// Schema không có bảng/cột chốt công: tháng đang chốt khi hành động mới nhất (theo id) trong
+// ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') với chiTiet = 'YYYY-MM' là 'CHOT_CONG_THANG'.
 
 async function layThongTinChot(thang, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
-    `SELECT nk.thoiGianTao AS thoiGianChot, nd.tenDangNhap AS nguoiChot
+    `SELECT nk.hanhDong, nk.thoiGianTao AS thoiGianChot, nd.tenDangNhap AS nguoiChot
        FROM nhatkyhethong nk LEFT JOIN nguoidung nd ON nd.id = nk.nguoiDungId
-      WHERE nk.hanhDong = 'CHOT_CONG_THANG' AND nk.chiTiet = ?
-      ORDER BY nk.id LIMIT 1`,
+      WHERE nk.hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') AND nk.chiTiet = ?
+      ORDER BY nk.id DESC LIMIT 1`,
     [thang],
   );
-  return dong[0] ?? null;
+  if (!dong[0] || dong[0].hanhDong !== 'CHOT_CONG_THANG') return null;
+  return { thoiGianChot: dong[0].thoiGianChot, nguoiChot: dong[0].nguoiChot };
 }
 
 async function layDanhSachThangDaChot() {
   const [dong] = await pool.query(
-    `SELECT nk.chiTiet AS thang, MIN(nk.thoiGianTao) AS thoiGianChot
+    `SELECT nk.chiTiet AS thang, nk.thoiGianTao AS thoiGianChot
        FROM nhatkyhethong nk
+       JOIN (
+         SELECT chiTiet, MAX(id) AS idMoiNhat
+           FROM nhatkyhethong
+          WHERE hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG')
+          GROUP BY chiTiet
+       ) m ON m.idMoiNhat = nk.id
       WHERE nk.hanhDong = 'CHOT_CONG_THANG'
-      GROUP BY nk.chiTiet
       ORDER BY nk.chiTiet DESC`,
   );
   return dong;
@@ -162,6 +169,40 @@ async function demNgayThieuCheckOutTrongKhoang(tuNgay, denNgay, ketNoi) {
     [tuNgay, denNgay],
   );
   return Number(dong.soLuong);
+}
+
+async function demNgayChoDuyetOtTrongKhoang(tuNgay, denNgay, ketNoi) {
+  const [[dong]] = await ketNoi.execute(
+    "SELECT COUNT(*) AS soLuong FROM banghichamcong WHERE trangThai = 'CHO_DUYET_OT' AND ngayChamCong BETWEEN ? AND ?",
+    [tuNgay, denNgay],
+  );
+  return Number(dong.soLuong);
+}
+
+async function layDonNghiDaDuyetTheoNgay(nhanVienId, ngay, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
+    `SELECT id, maDon, soNgayNghi
+       FROM dondexuatnghiphep
+      WHERE nhanVienId = ? AND trangThai = 'DA_DUYET' AND ngayBatDau <= ? AND ngayKetThuc >= ?`,
+    [nhanVienId, ngay, ngay],
+  );
+  return dong.map((d) => ({ ...d, soNgayNghi: Number(d.soNgayNghi) }));
+}
+
+async function coBanGhiChamCongTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
+    'SELECT ngayChamCong FROM banghichamcong WHERE nhanVienId = ? AND gioVao IS NOT NULL AND ngayChamCong BETWEEN ? AND ? LIMIT 1',
+    [nhanVienId, tuNgay, denNgay],
+  );
+  return dong[0]?.ngayChamCong ?? null;
+}
+
+async function coBangLuongThang(thang, nam, ketNoi = pool) {
+  const [dong] = await ketNoi.execute('SELECT id, maBangLuong FROM bangtonghopluong WHERE thang = ? AND nam = ? LIMIT 1 FOR UPDATE', [
+    thang,
+    nam,
+  ]);
+  return dong[0] ?? null;
 }
 
 async function layNgayVaoLamSomNhat() {
@@ -300,6 +341,10 @@ module.exports = {
   layYeuCauTheoId,
   khoaYeuCau,
   demNgayThieuCheckOutTrongKhoang,
+  demNgayChoDuyetOtTrongKhoang,
+  layDonNghiDaDuyetTheoNgay,
+  coBanGhiChamCongTrongKhoang,
+  coBangLuongThang,
   layNgayVaoLamSomNhat,
   timYeuCauChoDuyetTheoNgay,
   demYeuCauChoDuyetTrongKhoang,

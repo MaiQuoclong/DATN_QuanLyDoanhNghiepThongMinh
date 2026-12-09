@@ -105,6 +105,11 @@ async function tuChoiDon(req, res) {
   return thanhCong(res, don, `Đã từ chối đơn ${don.maDon}`);
 }
 
+async function huyDonDaDuyet(req, res) {
+  const don = await nghiPhepService.huyDonDaDuyet(req.nguoiDung, layIdTuDuongDan(req, 'Mã đơn'), req.body, req.ip);
+  return thanhCong(res, don, `Đã hủy đơn đã duyệt ${don.maDon}`);
+}
+
 module.exports = {
   layDanhSachLoai,
   themLoai,
@@ -120,4 +125,5 @@ module.exports = {
   layLichNghi,
   duyetDon,
   tuChoiDon,
+  huyDonDaDuyet,
 };

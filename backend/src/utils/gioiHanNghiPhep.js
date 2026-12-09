@@ -16,9 +16,14 @@ function laLoaiOmDau(loai) {
   return THAM_SO_NGHI_PHEP.cacMaLoaiOmDau.includes(loai.maLoai);
 }
 
-// Loại có giới hạn theo năm: không trừ quỹ phép năm và có soNgayToiDa
+// Loại có giới hạn cộng dồn theo năm: không trừ quỹ phép năm, có soNgayToiDa và không thuộc nhóm nghỉ theo từng sự kiện (KET_HON, VIEC_TANG, THAI_SAN).
 function coGioiHanNam(loai) {
-  return !loai.truVaoQuyPhepNam && loai.soNgayToiDa !== null && loai.soNgayToiDa !== undefined;
+  return (
+    !loai.truVaoQuyPhepNam &&
+    loai.soNgayToiDa !== null &&
+    loai.soNgayToiDa !== undefined &&
+    !THAM_SO_NGHI_PHEP.cacMaLoaiTheoSuKien.includes(loai.maLoai)
+  );
 }
 
 // { mucNam, thamNienNam } hoặc null nếu loại không giới hạn theo năm.

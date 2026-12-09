@@ -52,6 +52,28 @@ async function chotCong(req, res) {
   return thanhCong(res, ketQua, `Chốt công tháng ${ketQua.thang} thành công`);
 }
 
+async function moChotCong(req, res) {
+  const thang = layThang(req.params.thang);
+  if (!thang) throw new (require('../utils/LoiUngDung'))(400, 'Tháng phải có dạng YYYY-MM');
+  const ketQua = await chamCongService.moChotCong(req.nguoiDung, thang, req.ip);
+  return thanhCong(res, ketQua, `Mở lại chốt công tháng ${ketQua.thang} thành công`);
+}
+
+async function xuLyThieuCheckOut(req, res) {
+  const banGhi = await chamCongService.xuLyThieuCheckOut(
+    req.nguoiDung,
+    layIdTuDuongDan(req, 'Mã bản ghi chấm công'),
+    req.body ?? {},
+    req.ip,
+  );
+  return thanhCong(res, banGhi, 'Xử lý ngày thiếu check-out thành công');
+}
+
+async function duyetOt(req, res) {
+  const banGhi = await chamCongService.duyetOt(req.nguoiDung, layIdTuDuongDan(req, 'Mã bản ghi chấm công'), req.body ?? {}, req.ip);
+  return thanhCong(res, banGhi, req.body?.chapNhan ? 'Duyệt làm thêm giờ thành công' : 'Đã từ chối làm thêm giờ');
+}
+
 // ===================== Điều chỉnh công =====================
 
 function layBoLocYeuCau(req) {
@@ -100,6 +122,9 @@ module.exports = {
   layCongNhanVien,
   layDanhSachThangDaChot,
   chotCong,
+  moChotCong,
+  xuLyThieuCheckOut,
+  duyetOt,
   taoYeuCau,
   layYeuCauCuaToi,
   layDanhSachYeuCau,

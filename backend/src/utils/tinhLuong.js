@@ -23,34 +23,45 @@ function demNgayCongChuan(thang) {
   return layNgayLamViec(tuNgay, denNgay).length;
 }
 
+// Quy đổi giờ làm thực tế của 1 ngày chấm công sang số công (0 / 0.5 / 1)
+function quyDoiGioSangCong(soGio) {
+  if (soGio === undefined || soGio === null) return 1;
+  const g = Number(soGio);
+  if (g >= THAM_SO_LUONG.nguongGioMotCong) return 1;
+  if (g >= THAM_SO_LUONG.nguongGioNuaCong) return 0.5;
+  return 0;
+}
+
 // Ngày công thực tế: duyệt từng ngày làm việc trong tháng
 //  - có đơn nghỉ cả ngày DA_DUYET: loại có lương tính 1 công, không lương 0
-//  - có đơn nghỉ nửa ngày: mỗi đơn 0.5 (có lương mới tính) + buổi còn lại 0.5 nếu có bản ghi chấm công
-//    (2 đơn nửa ngày sáng + chiều thì không còn buổi làm)
-//  - còn lại: có bản ghi chấm công tính 1 công
-// cacNgayChamCong: Set 'YYYY-MM-DD'; cacDonNghi: [{ ngayBatDau, ngayKetThuc, soNgayNghi, coLuong }]
+//  - có đơn nghỉ nửa ngày: mỗi đơn 0.5 (có lương mới tính) + buổi còn lại theo giờ làm thực tế (tối đa 1 công/ngày)
+//  - còn lại: có bản ghi chấm công tính theo số giờ làm thực tế (<2h: 0, 2h-<6h: 0.5, >=6h: 1)
+// cacNgayChamCong: Set 'YYYY-MM-DD' hoặc Map<'YYYY-MM-DD', soGioLamThucTe>
 function tinhNgayCong(thang, cacNgayChamCong, cacDonNghi) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   const ngayChuan = layNgayLamViec(tuNgay, denNgay);
+  const laMap = cacNgayChamCong instanceof Map;
   let cong = 0;
   for (const ngay of ngayChuan) {
     const cacDon = cacDonNghi.filter((d) => d.ngayBatDau <= ngay && ngay <= d.ngayKetThuc);
     const coChamCong = cacNgayChamCong.has(ngay);
+    const congChamCong = coChamCong ? quyDoiGioSangCong(laMap ? cacNgayChamCong.get(ngay) : undefined) : 0;
     const caNgay = cacDon.find((d) => Number(d.soNgayNghi) >= 1);
     if (caNgay) cong += caNgay.coLuong ? 1 : 0;
     else {
-      // 0, 1 hoặc 2 đơn nửa ngày: mỗi đơn có lương 0.5; buổi còn lại (nếu còn) có chấm công thì 0.5
+      // 0, 1 hoặc 2 đơn nửa ngày: mỗi đơn có lương 0.5; buổi còn lại (nếu còn) lấy tối đa buoiConLai
       const nuaNgayCoLuong = cacDon.filter((d) => d.coLuong).length * 0.5;
-      const buoiConLai = 1 - cacDon.length * 0.5;
-      cong += nuaNgayCoLuong + (coChamCong ? (cacDon.length === 0 ? 1 : buoiConLai) : 0);
+      const buoiConLai = Math.max(0, 1 - cacDon.length * 0.5);
+      cong += nuaNgayCoLuong + (cacDon.length === 0 ? congChamCong : Math.min(buoiConLai, congChamCong));
     }
   }
   return Math.min(cong, ngayChuan.length);
 }
 
 // Số ngày không có công (nghỉ không lương, chưa vào làm, nghỉ việc) >= 14 thì không đóng bảo hiểm tháng đó.
-// Khi có đóng, số công còn lại luôn >= công chuẩn - 13 nên lương theo công (>= ~30%) luôn lớn hơn 10.5% bảo hiểm.
-function tinhBaoHiem(luongCoBan, soNgayCong, ngayCongChuan) {
+// Luật BHXH: hợp đồng thử việc (THU_VIEC) không thuộc diện đóng BHXH bắt buộc.
+function tinhBaoHiem(luongCoBan, soNgayCong, ngayCongChuan, loaiHopDong = null) {
+  if (loaiHopDong === 'THU_VIEC') return 0;
   if (ngayCongChuan - soNgayCong >= THAM_SO_LUONG.soNgayNghiKhongDongBaoHiem) return 0;
   const { bhxh, bhyt, bhtn } = THAM_SO_LUONG.tyLeBaoHiem;
   const mucDong = Math.min(luongCoBan, THAM_SO_LUONG.mucTranDongBaoHiem);
@@ -91,10 +102,15 @@ function tinhChiTietPhieu(phieu, ngayCongChuan) {
   };
 }
 
-// Thuế tính trên tổng thu nhập hiện tại của phiếu (gọi lại sau mỗi lần HR sửa khoản thu nhập)
-function tinhThueChoPhieu(phieu, ngayCongChuan) {
+// Thuế tính trên tổng thu nhập hiện tại của phiếu (TT 111/2013/TT-BTC: miễn phần chênh lệch tiền làm thêm giờ > 100%).
+// Khi không truyền luongOtMienThue (vd. sửa phiếu / cộng thưởng phạt), ước lượng theo hệ số OT ngày thường (150% -> miễn 1/3 tiền OT).
+function tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue = null) {
   const { tongThuNhap } = tinhChiTietPhieu({ ...phieu, khauTruThueTNCN: 0 }, ngayCongChuan);
-  return tinhThueTNCN(tongThuNhap - Number(phieu.khauTruBaoHiem) - THAM_SO_LUONG.giamTruBanThan);
+  const mienThueOt =
+    luongOtMienThue !== null
+      ? Number(luongOtMienThue || 0)
+      : lamTronDong((Number(phieu.luongLamThemOT ?? 0) * (THAM_SO_LUONG.heSoLamThem - 1)) / THAM_SO_LUONG.heSoLamThem);
+  return tinhThueTNCN(tongThuNhap - mienThueOt - Number(phieu.khauTruBaoHiem) - THAM_SO_LUONG.giamTruBanThan);
 }
 
 // Phụ cấp theo hợp đồng chia theo ngày công thực tế
@@ -103,35 +119,54 @@ function tinhPhuCap(mucPhuCap, soNgayCong, ngayCongChuan) {
 }
 
 // Đặt khoản thưởng/phạt (cột thuongKPI) cho phiếu rồi tính lại thuế. Dùng khi lập phiếu và khi cộng dồn vào phiếu nháp.
-// Quy ước đồ án: phạt kỷ luật trừ thẳng vào thu nhập (kể cả thu nhập tính thuế) và không làm thực lĩnh âm;
-// phần phạt vượt (thu nhập − bảo hiểm) bị bỏ, ghi ở phatBiCat (số dương) để service ghi nhật ký/cảnh báo.
-function apThuongPhat(phieu, thuongPhat, ngayCongChuan) {
-  const truocThuong = tinhChiTietPhieu({ ...phieu, thuongKPI: 0, khauTruThueTNCN: 0 }, ngayCongChuan).thucLinh;
+// Điều 102 & 127 BLLĐ 2019: khấu trừ kỷ luật/bồi thường tối đa 30% tiền lương thực trả sau BHXH & thuế TNCN;
+// phần phạt vượt trần bị bỏ, ghi ở phatBiCat (số dương) để service ghi nhật ký/cảnh báo.
+function apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue = null) {
   const thuongPhatLamTron = lamTronDong(thuongPhat);
-  const thuongKPI = Math.max(thuongPhatLamTron, -Math.max(0, truocThuong));
+  let thuongKPI = thuongPhatLamTron;
+  if (thuongPhatLamTron < 0) {
+    const phieuKhongThuong = { ...phieu, thuongKPI: 0, khauTruThueTNCN: 0 };
+    const thueTruocThuong = tinhThueChoPhieu(phieuKhongThuong, ngayCongChuan, luongOtMienThue);
+    const thucTraTruocPhat = Math.max(
+      0,
+      tinhChiTietPhieu({ ...phieuKhongThuong, khauTruThueTNCN: thueTruocThuong }, ngayCongChuan).thucLinh,
+    );
+    const tranKhauTru = lamTronDong(thucTraTruocPhat * THAM_SO_LUONG.tyLeKhauTruKyLuatToiDa);
+    thuongKPI = Math.max(thuongPhatLamTron, -tranKhauTru);
+  }
   const ketQua = { ...phieu, thuongKPI, phatBiCat: thuongKPI - thuongPhatLamTron };
-  ketQua.khauTruThueTNCN = tinhThueChoPhieu(ketQua, ngayCongChuan);
+  ketQua.khauTruThueTNCN = tinhThueChoPhieu(ketQua, ngayCongChuan, luongOtMienThue);
   return ketQua;
 }
 
 // Sinh phiếu nháp từ hợp đồng + công + OT + thưởng/phạt.
 // gioLamThemQuyDoi (đã nhân hệ số theo loại ngày, xem tinhGioLamThemQuyDoi); không truyền thì tongGioLamThem × 150%
-function lapPhieu({ luongCoBan, mucPhuCap, soNgayCongThucTe, tongGioLamThem = 0, gioLamThemQuyDoi, thuongPhat }, ngayCongChuan) {
+function lapPhieu(
+  { luongCoBan, mucPhuCap, loaiHopDong = null, soNgayCongThucTe, tongGioLamThem = 0, gioLamThemQuyDoi, thuongPhat },
+  ngayCongChuan,
+) {
   const donGiaGio = ngayCongChuan ? luongCoBan / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay : 0;
+  const luongLamThemOT = lamTronDong((gioLamThemQuyDoi ?? tongGioLamThem * THAM_SO_LUONG.heSoLamThem) * donGiaGio);
+  // Phần miễn thuế TNCN của OT = tổng tiền OT − tiền OT tính theo hệ số 100% (TT 111/2013/TT-BTC)
+  const gioThucOt = tongGioLamThem > 0 ? tongGioLamThem : gioLamThemQuyDoi ? gioLamThemQuyDoi / THAM_SO_LUONG.heSoLamThem : 0;
+  const luongOtMienThue = Math.max(0, luongLamThemOT - lamTronDong(gioThucOt * donGiaGio));
   const phieu = {
     soNgayCongThucTe,
     luongCoBan,
-    luongLamThemOT: lamTronDong((gioLamThemQuyDoi ?? tongGioLamThem * THAM_SO_LUONG.heSoLamThem) * donGiaGio),
+    luongLamThemOT,
     thuongKPI: 0,
     tongPhuCap: tinhPhuCap(mucPhuCap, soNgayCongThucTe, ngayCongChuan),
-    khauTruBaoHiem: tinhBaoHiem(luongCoBan, soNgayCongThucTe, ngayCongChuan),
+    khauTruBaoHiem: tinhBaoHiem(luongCoBan, soNgayCongThucTe, ngayCongChuan, loaiHopDong),
   };
-  return apThuongPhat(phieu, thuongPhat, ngayCongChuan);
+  return apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue);
 }
 
-// Số tháng dương lịch kỳ KPI trải qua (quý 01/01-31/03 -> 3); tối thiểu 1
-function demSoThangKy(ngayBatDau, ngayKetThuc) {
-  const [n1, t1] = String(ngayBatDau).split('-').map(Number);
+// Số tháng dương lịch kỳ KPI trải qua (quý 01/01-31/03 -> 3).
+// Nếu nhân viên vào làm giữa kỳ (ngayBatDau < ngayVaoLam <= ngayKetThuc), tính theo tỷ lệ tháng làm việc thực tế trong kỳ.
+function demSoThangKy(ngayBatDau, ngayKetThuc, ngayVaoLam = null) {
+  const vao = ngayVaoLam ? String(ngayVaoLam).slice(0, 10) : null;
+  const batDau = vao && vao > String(ngayBatDau) && vao <= String(ngayKetThuc) ? vao : String(ngayBatDau);
+  const [n1, t1] = batDau.split('-').map(Number);
   const [n2, t2] = String(ngayKetThuc).split('-').map(Number);
   return Math.max(1, (n2 - n1) * 12 + (t2 - t1) + 1);
 }

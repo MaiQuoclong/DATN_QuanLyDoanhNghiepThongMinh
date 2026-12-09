@@ -15,7 +15,46 @@
 - [x] Tầng AI Agent: RAG quy chế, Function Calling tạo đơn, Text-to-SQL báo cáo (5.1–5.6 đã merge, phát hành `main` qua PR #34)
 
 ## Đang làm & việc tiếp theo (cập nhật 2026-12-09)
-- **CHỐT ma trận 666 kịch bản QA 5 vai trò & vá triệt để 28 lỗi sâu (`feature/qa-666-kich-ban-5-vai-tro` từ `develop`) — CHỜ NGƯỜI DÙNG COMMIT/PUSH/PR (2026-12-09).**
+- **HOÀN THÀNH (chờ commit/push/PR): Nhóm I — 16 hạng mục Ảnh hưởng Cao (`feature/sua-loi-nang` từ `develop`, 2026-12-09).**
+  - **Reviewer (Code & Security Audit):** phát hiện 5 điểm (2 Cao, 2 Trung bình, 1 Nhẹ) và **đã sửa toàn bộ**: (1) `TrangBangCong.jsx` đồng bộ payload `xuLyThieuCheckOut` mặc định `17:00` + tùy chọn đánh dấu không hợp lệ `0h`; (2) `chamCongService.js` (`xuLyThieuCheckOut`, `duyetOt`) đọc bản ghi ngoài transaction trước `khoaNhanVienTonTai` chống race REPEATABLE READ với `chotCong`; (3) `chamCongRepository.coBangLuongThang` thêm `FOR UPDATE` chống race `moChotCong` vs `lapBang`; (4) `tinhLuong.tinhThueChoPhieu` tự giữ phần miễn thuế OT >100% khi `suaPhieu`/`congThuongPhatVaoPhieuNhap`; (5) `nghiPhepService.duyetDon` kiểm lại trùng ngày đã chấm công cho đơn nghỉ cả ngày. Ngoài ra dời khối tự chấm dứt hợp đồng (`H1`) sau kiểm tra Admin cuối cùng trong `nhanVienService.doiTrangThai` và dùng danh sách loại theo sự kiện (`cacMaLoaiTheoSuKien: ['KET_HON', 'VIEC_TANG', 'THAI_SAN']`) để giữ hạn mức năm cho `OM_DAU` và loại HR tự tạo.
+  - **QA-Tester (DB dựng lại `khoiTaoCsdl` 25 bảng):** thêm `backend/tests/suaLoiNang.test.js` (+13 test phủ L1–L3, C1–C4, N1–N2, H1–H7) và cập nhật các suite bị ảnh hưởng trực tiếp bởi quy tắc mới (`luong.test.js`, `viecCanChuY.test.js`, `dongBoHopDongLuong.test.js`, `nghiPhepGioiHanNam.test.js`, `qaGioiHanDonNghi.test.js`, `nhanVien.test.js`). Kết quả: **Backend Jest 31/31 suite (1.453 test) pass** (22/22 suite không đổi pass ở lượt toàn bộ + 9/9 suite sửa/mới pass 100% sau dựng lại DB); **AI Service pytest 1.058 passed, 9 skipped, 0 failed** + `ruff check` sạch; **ESLint + Prettier backend & frontend sạch 0 cảnh báo**; **`vite build` pass**; `database/schema.sql` giữ nguyên 25 bảng (0 dòng sửa).
+  - **Nhóm I — Ảnh hưởng CAO (ĐÃ XONG trên `feature/sua-loi-nang`):**
+    1. **L1 (Lương — BHXH thử việc):** Hợp đồng `THU_VIEC` mặc định `khauTruBaoHiem = 0` (Luật BHXH) + cho HR sửa tay `khauTruBaoHiem` trên phiếu nháp.
+    2. **L2 (Lương — Thuế TNCN):** Miễn thuế phần chênh lệch OT (TT 111/2013/TT-BTC, chỉ tính thuế phần hệ số 1.0) + cho HR sửa tay `khauTruThueTNCN` trên phiếu nháp (xử lý người phụ thuộc).
+    3. **L3 (Lương — Trần phạt kỷ luật):** Giới hạn khấu trừ phạt kỷ luật tối đa **30%** lương thực trả sau BHXH/thuế (Điều 102 & 127 BLLĐ 2019), phần vượt ghi `phatBiCat` cảnh báo.
+    4. **C1 (Chấm công — Duyệt OT):** Khi check-out phát sinh OT > 0 đánh dấu `CHO_DUYET_OT`, `quanLy`/`giamDoc` duyệt (`HOP_LE`) hoặc từ chối (`soGioLamThemOT = 0`); bảng lương chỉ tính OT đã duyệt và chặn chốt công khi còn `CHO_DUYET_OT`.
+    5. **C2 (Chấm công — Ngày công theo giờ thực tế):** `tinhNgayCong` quy đổi công theo `soGioLamThucTe` (`< 2h = 0`, `2h–<6h = 0.5`, `>= 6h = 1.0`).
+    6. **C3 (Chấm công — Xử lý thiếu check-out & mở lại chốt công):** HR xử lý ngày thiếu check-out (bổ sung giờ ra hoặc đánh dấu 0 công `DA_DIEU_CHINH`, trừ của mình) + cho HR mở lại chốt công (`MO_CHOT_CONG_THANG`) khi chưa có bảng lương.
+    7. **C4 (Chấm công ↔ Nghỉ phép cùng ngày):** Chặn check-in khi có đơn nghỉ cả ngày `DA_DUYET`, chặn tạo đơn cả ngày cho ngày đã chấm công; miễn cờ `diMuon`/`veSom` cho ngày có đơn nghỉ nửa ngày `DA_DUYET` đạt >= 3.5h.
+    8. **N1 (Nghỉ phép — Nghỉ tang/kết hôn theo sự kiện):** Điều 115 BLLĐ 2019: chỉ `OM_DAU` cộng dồn giới hạn theo năm; `KET_HON`/`VIEC_TANG` kiểm tra `soNgayNghi <= soNgayToiDa` trên từng đơn.
+    9. **N2 (Nghỉ phép — Hủy đơn `DA_DUYET`):** Cho HR hoặc người duyệt hủy đơn đã duyệt (`DA_HUY`) khi tháng chưa chốt công, tự động hoàn `quyngayphep.soNgayDaNghi`.
+    10. **H1 (Nhân sự ↔ Hợp đồng khi nghỉ việc):** Khi đổi sang `DA_NGHI_VIEC`, tự động chấm dứt hợp đồng `HIEU_LUC` hiện có (ghi `lichsuhopdong` cùng transaction).
+    11. **H2 (Hợp đồng ↔ Trạng thái lao động):** Chặn lập HĐ `THU_VIEC` cho người `CHINH_THUC`; khi lập HĐ chính thức cho người `THU_VIEC` hỗ trợ tự chuyển sang `CHINH_THUC`.
+    12. **H3 (Hợp đồng — Cảnh báo phụ lục `DIEU_CHINH`):** Chỉ cảnh báo bảng lương đã duyệt từ tháng hiện tại trở đi (và mọi bảng nháp/chờ duyệt), không báo nhầm lịch sử 2023–2025.
+    13. **H4 (Cơ cấu tổ chức — Kiêm nhiệm trưởng phòng):** Cho phép `giamDoc` bổ nhiệm trưởng bộ phận kiêm nhiệm từ phòng khác (`kiemNhiem: true`).
+    14. **H5 (Hệ thống — Admin tạo tài khoản & sửa email):** Thêm `POST /api/v1/nguoiDung` (tạo tài khoản độc lập/gắn hồ sơ) và `PATCH /api/v1/nguoiDung/:id` (sửa email) + UI `TrangTaiKhoan`.
+    15. **H6 (Tổng quan & Chuông Giám đốc):** Thêm `BANG_LUONG_CHO_DUYET` vào `viecCanChuYService` và thẻ Dashboard Giám đốc.
+    16. **H7 (KPI — Thưởng theo thời gian thực tế & thử việc):** Tính số tháng thưởng KPI từ `MAX(ky.ngayBatDau, nv.ngayVaoLam)` và cấu hình hệ số thưởng `THU_VIEC` trong `THAM_SO_KPI`.
+  - **Nhóm II — Ảnh hưởng TRUNG BÌNH (để feature tiếp theo sau `feature/sua-loi-nang`):**
+    1. Trả `lyDoTraLaiGanNhat` của bảng lương bị Giám đốc trả lại để HR thấy ngay trên đầu bảng lương.
+    2. `TrangNhatKy.jsx`: dropdown hành động tiếng Việt + bộ lọc theo tài khoản (`nguoiDungId`).
+    3. Mật khẩu tạm khi HR tạo nhân viên mới: hạn 72h kể từ `MAX(thoiGianTao, ngayVaoLam)`.
+    4. Cho phép `THU_VIEC -> TAM_NGHI -> THU_VIEC` (tra trạng thái trước tạm nghỉ).
+    5. Thêm hộp thoại xác nhận trước khi "Miễn nhiệm" hoặc "Ngừng phòng ban" trên `TrangPhongBan.jsx`.
+    6. Render `duongDanFileHopDong` thành link `<a target="_blank">` bấm mở được (kèm cân nhắc upload PDF).
+    7. Cho nhân viên tự hủy yêu cầu điều chỉnh công `CHO_DUYET` (`POST /dieuChinhCong/:id/huy`).
+    8. Cho HR tự thu hồi đề xuất KTKL `CHO_KY` do mình lập; cho Giám đốc chọn `ngayBanHanh` khi ký đề xuất và hủy quyết định ký nhầm khi bảng lương chưa khóa.
+    9. Trưởng phòng ban cha được nghiệm thu KPI của Trưởng phòng ban con theo cây phòng ban.
+    10. AI Agent: mở rộng `MAU_CAU_HOI` (`quy trinh`, `chinh sach`, `huong dan`, `thu tuc`, `cho minh hoi`), gửi kèm `hanMucTheoLoai` vào `XEM_QUY_PHEP`; Báo cáo AI trả `tuChoi` rõ ràng khi hỏi ngoài phạm vi & hiện nhãn phạm vi trên UI.
+    11. Dashboard: tính tổng đi muộn/thiếu check-out bằng SQL (không cắt ở 100 dòng); chỉ hiện chi tiết chẩn đoán kỹ thuật (`SAI_KHOA_NOI_BO`) cho `Admin`.
+  - **Nhóm III — Ảnh hưởng NHẸ (để feature sau nữa):**
+    1. Tìm nhanh (`Ctrl+K`) tìm trực tiếp nhân viên; Menu `+` thêm "Lập hợp đồng" (HR) & "Tạo đề xuất KTKL".
+    2. Cho `quanLy` xem `dinhBien`/`conTrong` của chính phòng mình phụ trách; thêm link xem danh sách nhân viên trên thẻ phòng ban.
+    3. Ngừng phòng ban tự động ngừng các vị trí `chucdanhphongban` bên trong.
+    4. Nâng trần `SO_NGAY_TOI_DA_CUA_O` từ `99.5` lên `180` ngày cho loại nghỉ Thai sản.
+    5. Tài liệu quy chế RAG: thêm API `PUT/PATCH /taiLieuQuyChe/:id` thay thế phiên bản tệp mới trực tiếp.
+    6. Sửa màu cảnh báo thẻ "Sắp hết hạn trong 30 ngày" trên `TrangHopDong.jsx` khi chỉ có HĐ quá hạn (0 sắp hết hạn).
+- **XONG ma trận 666 kịch bản QA 5 vai trò & vá 28 lỗi sâu (`feature/qa-666-kich-ban-5-vai-tro` — đã merge vào `develop`, 2026-12-09).**
   - **Tài liệu ma trận 666 kịch bản:** `docs/thiet-ke/ma-tran-666-kich-ban-qa.md` (`KB-001` → `KB-666` trải đều 11 phân hệ `M1`..`M11` × 5 vai trò + chưa đăng nhập + tài khoản kiêm nhiệm + `nhanVienId=null`).
   - **AI Service (7 lỗi):** chặn thêm `WEIGHT_STRING`, `REPLACE`, mọi hàm `Regexp*`, `NATURAL JOIN`, `INNER JOIN`/`STRAIGHT_JOIN` không có `ON`/`USING`; kiểm tra `LIMIT`/`OFFSET` (trần 10.000) trên toàn cây AST kể cả trong `UNION` và subquery; sửa regression PR #55 (`SELECT * FROM hopdonglaodong` ở `TOAN_CONG_TY` viết lại theo cột được GRANT không lỗi 1143); `_docDocx` giải nén thực tế từng khối 64KB chống giả mạo header `file_size`, `_docPdf` dừng sớm ngay khi vượt 500.000 ký tự; `_lichSuChoLlm` khử thẻ `< >` lịch sử hội thoại chống prompt injection nhiều lượt; siết `MAU_HUY_DANG_DO` chặn lách `laYeuCauKhongDuocPhep` bằng tiền tố "thôi"/"hủy".
   - **Backend (11 lỗi):** vá lỗ hổng type-confusion ở `kiemTraDuLieu.js` (truyền `[]`/`[""]`/`[null]` không còn lọt qua kiểm tra và gây 500); bổ sung 5 hành động nhạy cảm còn thiếu vào danh sách ẩn `chiTiet` cho `Admin` (`TINH_LAI_BANG_LUONG`, `TRA_LAI_BANG_LUONG`, `TAO/XOA/TRA_LAI_DE_XUAT_KTKL`); `HR` thường tái tuyển tài khoản cấp cao không tự mở khóa tài khoản; chặn Admin gỡ `giamDoc` của trưởng bộ phận không có `quanLy` (409); chặn `ngayChamDut` quá xa (>180 ngày) cho hợp đồng không xác định thời hạn; chặn `PATCH /phongBan/:id` và `/chucDanh/:id` ép `null` thành chuỗi `"null"`; sửa `congNam` đệm đủ 4 chữ số năm (`padStart(4)`); vá lỗi số thực IEEE-754 ở `kpiService.laySoThapPhan` (chấp nhận `9.2`, `4.6`, `2.3`, `1.15`, `19.99`); gọi `khoaHopDongTheoThang` trước `chanNguoiLapDuyet` trong `luongService.duyetBang` (chống race REPEATABLE READ); trưởng bộ phận bị khóa tài khoản tự động chuyển duyệt đơn nghỉ lên phòng cha (`layCayPhongBan`); chặn hủy & từ chối đơn nghỉ thuộc tháng đã chốt công (409).

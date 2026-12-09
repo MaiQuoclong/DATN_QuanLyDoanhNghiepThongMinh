@@ -204,9 +204,20 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
               batBuoc: true,
             },
             { ten: 'tongPhuCap', nhan: 'Phụ cấp', kieu: 'number', batBuoc: true },
+            { ten: 'khauTruBaoHiem', nhan: 'Khấu trừ bảo hiểm', kieu: 'number', batBuoc: true },
+            {
+              ten: 'khauTruThueTNCN',
+              nhan: 'Thuế TNCN',
+              kieu: 'number',
+              batBuoc: true,
+              ghiChu: 'Để nguyên để tự tính lại khi đổi thu nhập, hoặc sửa tay khi có giảm trừ người phụ thuộc',
+            },
           ]}
           giaTriBanDau={Object.fromEntries(
-            ['soNgayCongThucTe', 'luongLamThemOT', 'thuongKPI', 'tongPhuCap'].map((k) => [k, String(dangSua[k])]),
+            ['soNgayCongThucTe', 'luongLamThemOT', 'thuongKPI', 'tongPhuCap', 'khauTruBaoHiem', 'khauTruThueTNCN'].map((k) => [
+              k,
+              String(dangSua[k]),
+            ]),
           )}
           onGui={async (giaTri) => {
             const body = Object.fromEntries(

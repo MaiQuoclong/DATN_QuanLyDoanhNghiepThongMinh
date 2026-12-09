@@ -6,8 +6,80 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import NutBam from '../../components/NutBam';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import BangDuLieu from '../../components/BangDuLieu';
+import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import OChonNhanVien from '../../components/OChonNhanVien';
 import './TrangPhongBan.css';
+
+function HopThoaiBoNhiem({ chiTiet, nguoiDung, onDong, onDaBoNhiem }) {
+  const [nhanVienId, setNhanVienId] = useState('');
+  const [kiemNhiem, setKiemNhiem] = useState(false);
+  const [loi, setLoi] = useState('');
+  const [dangGui, setDangGui] = useState(false);
+
+  const guiBoNhiem = async (e) => {
+    e.preventDefault();
+    if (!nhanVienId || dangGui) return;
+    setDangGui(true);
+    setLoi('');
+    try {
+      await goiApi.post(`/phongBan/${chiTiet.id}/boNhiem`, { nhanVienId: Number(nhanVienId), kiemNhiem });
+      onDaBoNhiem();
+    } catch (err) {
+      setLoi(err.message);
+      setDangGui(false);
+    }
+  };
+
+  return (
+    <HopThoai
+      tieuDe={`Bổ nhiệm trưởng ${chiTiet.tenPhongBan}`}
+      onDong={onDong}
+      chanTrang={
+        <>
+          <NutBam bienThe="phu" onClick={onDong}>
+            Hủy
+          </NutBam>
+          <NutBam type="submit" form="formBoNhiem" disabled={dangGui || !nhanVienId}>
+            {dangGui ? 'Đang xử lý...' : 'Bổ nhiệm'}
+          </NutBam>
+        </>
+      }
+    >
+      <div className="thongBao canhBao">
+        Chỉ bổ nhiệm nhân viên đang làm việc và có tài khoản đang hoạt động. Nếu cần bổ nhiệm nhân sự từ phòng ban khác, bật chế độ kiêm
+        nhiệm.
+      </div>
+      {loi && <div className="thongBao loi">{loi}</div>}
+      <form id="formBoNhiem" className="bieuMau" onSubmit={guiBoNhiem}>
+        <label className="truongForm rongHet" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={kiemNhiem}
+            onChange={(e) => {
+              setKiemNhiem(e.target.checked);
+              setNhanVienId('');
+            }}
+          />
+          Bổ nhiệm kiêm nhiệm (chọn nhân viên từ phòng ban khác)
+        </label>
+        <label className="truongForm rongHet">
+          Nhân viên *
+          <OChonNhanVien
+            value={nhanVienId}
+            onChange={(e) => setNhanVienId(e.target.value)}
+            batBuoc
+            loc={{
+              ...(kiemNhiem ? {} : { phongBanId: chiTiet.id }),
+              trangThai: ['THU_VIEC', 'CHINH_THUC'],
+              boQuaIds: [chiTiet.truongBoPhanId, nguoiDung.nhanVienId].filter(Boolean),
+            }}
+          />
+        </label>
+      </form>
+    </HopThoai>
+  );
+}
 
 // Dựng cây từ danh sách phẳng theo phongBanChaId
 function dungCay(danhSach) {
@@ -317,27 +389,7 @@ function TrangPhongBan() {
         />
       )}
       {thaoTac?.loai === 'boNhiem' && (
-        <HopThoaiBieuMau
-          tieuDe={`Bổ nhiệm trưởng ${chiTiet.tenPhongBan}`}
-          moTa="Người được bổ nhiệm tự động có vai trò Quản lý cho phòng ban này và các phòng con."
-          truong={[
-            {
-              ten: 'nhanVienId',
-              nhan: 'Nhân viên trong phòng',
-              kieu: 'nhanVien',
-              batBuoc: true,
-              // Chỉ người đang làm việc thuộc chính phòng này; bỏ trưởng hiện tại và chính giamDoc (không tự bổ nhiệm)
-              locNhanVien: {
-                phongBanId: chiTiet.id,
-                trangThai: ['THU_VIEC', 'CHINH_THUC'],
-                boQuaIds: [chiTiet.truongBoPhanId, nguoiDung.nhanVienId].filter(Boolean),
-              },
-            },
-          ]}
-          nhanNutGui="Bổ nhiệm"
-          onGui={gui('post', `/phongBan/${chiTiet.id}/boNhiem`)}
-          onDong={() => setThaoTac(null)}
-        />
+        <HopThoaiBoNhiem chiTiet={chiTiet} nguoiDung={nguoiDung} onDong={() => setThaoTac(null)} onDaBoNhiem={xong} />
       )}
       {thaoTac?.loai === 'themViTri' && (
         <HopThoaiBieuMau

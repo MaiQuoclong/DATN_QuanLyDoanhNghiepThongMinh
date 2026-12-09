@@ -78,5 +78,11 @@ donNghiPhepRouter.post(
   kiemTraDuLieu({ lyDoTuChoi: { nhan: 'Lý do từ chối', batBuoc: true, toiDa: 1000 } }),
   batLoiBatDongBo(nghiPhepController.tuChoiDon),
 );
+donNghiPhepRouter.post(
+  '/:id/huyDaDuyet',
+  phanQuyen(XEM_NGHI_PHEP),
+  kiemTraDuLieu({ lyDo: { nhan: 'Lý do hủy đơn', batBuoc: true, toiThieu: 5, toiDa: 500 } }),
+  batLoiBatDongBo(nghiPhepController.huyDonDaDuyet),
+);
 
 module.exports = { loaiNghiPhepRouter, quyPhepRouter, donNghiPhepRouter };
