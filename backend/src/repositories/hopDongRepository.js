@@ -185,11 +185,63 @@ async function laySapHetHan(soNgay) {
   return dong;
 }
 
+// Các hợp đồng đang hiệu lực của một nhân viên (khóa FOR UPDATE khi chấm dứt hàng loạt lúc nghỉ việc)
+async function layHopDongHieuLucCuaNhanVien(nhanVienId, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT id, maHopDong, nhanVienId, loaiHopDong,
+            DATE_FORMAT(ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            luongCoBan, mucPhuCap, trangThai
+       FROM hopdonglaodong
+      WHERE nhanVienId = ? AND trangThai = 'HIEU_LUC'
+      ORDER BY id FOR UPDATE`,
+    [nhanVienId],
+  );
+  return dong;
+}
+
+// Đếm số nhân viên đang làm việc (chưa nghỉ việc) nhưng không có hợp đồng HIEU_LUC nào còn hạn
+async function demNhanVienChuaCoHopDong() {
+  const [[dong]] = await pool.execute(
+    `SELECT COUNT(*) AS soLuong
+       FROM nhanvien nv
+      WHERE nv.trangThaiLamViec <> 'DA_NGHI_VIEC'
+        AND NOT EXISTS (
+          SELECT 1 FROM hopdonglaodong hd
+           WHERE hd.nhanVienId = nv.id AND hd.trangThai = 'HIEU_LUC'
+             AND (hd.ngayKetThuc IS NULL OR hd.ngayKetThuc >= CURDATE())
+        )`,
+  );
+  return Number(dong.soLuong);
+}
+
+// Lịch sử biến động lương & phụ cấp xuyên suốt các hợp đồng của một nhân viên (E8)
+async function layLichSuLuong(nhanVienId) {
+  const [dong] = await pool.execute(
+    `SELECT ls.id, ls.hopDongLaoDongId, hd.maHopDong, hd.loaiHopDong,
+            DATE_FORMAT(hd.ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            ls.hanhDong, ls.luongCoBanCu, ls.luongCoBanMoi, ls.mucPhuCapCu, ls.mucPhuCapMoi,
+            ls.lyDoThayDoi AS lyDo, nv.hoVaTen AS tenNguoiThucHien, ls.ngayGhiNhan
+       FROM lichsuhopdong ls
+       JOIN hopdonglaodong hd ON hd.id = ls.hopDongLaoDongId
+       JOIN nhanvien nv ON nv.id = ls.nguoiThucHienId
+      WHERE hd.nhanVienId = ?
+        AND (ls.hanhDong = 'TAO_MOI'
+          OR (ls.hanhDong = 'DIEU_CHINH' AND (ls.luongCoBanCu <> ls.luongCoBanMoi OR ls.mucPhuCapCu <> ls.mucPhuCapMoi)))
+      ORDER BY ls.ngayGhiNhan DESC, ls.id DESC`,
+    [nhanVienId],
+  );
+  return dong;
+}
+
 module.exports = {
   layDanhSach,
   layTheoNhanVien,
   layTheoId,
   layNhanVienCuaHopDong,
+  layHopDongHieuLucCuaNhanVien,
+  demNhanVienChuaCoHopDong,
+  layLichSuLuong,
   khoaHopDong,
   timHopDongChongLan,
   layNgayBatDauSomNhat,

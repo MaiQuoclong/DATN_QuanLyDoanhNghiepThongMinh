@@ -34,16 +34,22 @@ function TrangBaoCaoKpi() {
 
   useEffect(() => {
     if (!kyId) return;
+    let daHuy = false;
     goiApi
       .get('/phieuDanhGiaKPI/baoCao', { params: { kyDanhGiaId: kyId } })
       .then((kq) => {
+        if (daHuy) return;
         setBaoCao(kq.data);
         setLoi('');
       })
       .catch((e) => {
+        if (daHuy) return;
         setBaoCao(null);
         setLoi(e.message);
       });
+    return () => {
+      daHuy = true;
+    };
   }, [kyId]);
 
   const tong = baoCao?.tongHop;
@@ -54,7 +60,7 @@ function TrangBaoCaoKpi() {
   const cot = [
     { khoa: 'tenPhongBan', tieuDe: 'Phòng ban' },
     { khoa: 'soPhieu', tieuDe: 'Số phiếu', canPhai: true },
-    { khoa: 'daDuyet', tieuDe: 'Đã nghiệm thu', canPhai: true, hienThi: (d) => d.theoTrangThai.DA_DUYET },
+    { khoa: 'daDuyet', tieuDe: 'Đã nghiệm thu', canPhai: true, sapXep: false, hienThi: (d) => d.theoTrangThai.DA_DUYET },
     { khoa: 'diemTrungBinh', tieuDe: 'Điểm TB', canPhai: true, hienThi: (d) => d.diemTrungBinh ?? '—' },
     ...XEP_LOAI.map(([ma, nhan]) => ({ khoa: ma, tieuDe: nhan, canPhai: true, sapXep: false, hienThi: (d) => d.theoXepLoai[ma] ?? 0 })),
   ];

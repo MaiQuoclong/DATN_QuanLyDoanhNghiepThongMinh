@@ -97,9 +97,11 @@ def test_xuLy_chanCung_khongGoiLlm_khongTaoBanNhap(llm, rag, cau):  # noqa: F811
 
 def test_xuLy_huyKhiDangCoBanNhap_vanDiLuongSoanDon(llm, rag):  # noqa: F811
     taoBanNhap()
-    xuLy("hủy đơn")
-    # Có bản nháp dở của chính mình → không chặn cứng, LLM xử lý trong ngữ cảnh bản nháp
-    assert len(llm["loiGoi"]) == 1
+    kq = xuLy("hủy đơn")
+    # B2: Có bản nháp dở của chính mình → hủy trực tiếp không cần gọi LLM và không rơi sang RAG
+    assert kq["loaiPhanHoi"] == "TRA_LOI"
+    assert "Đã hủy" in kq["traLoi"]
+    assert llm["loiGoi"] == [] and rag == []
 
 
 def test_promptCoQuyTacSuyNam():

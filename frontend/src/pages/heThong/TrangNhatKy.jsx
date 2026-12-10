@@ -1,23 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import PhanTrang from '../../components/PhanTrang';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
+import { NHAN_HANH_DONG } from '../../utils/nhanHanhDong';
 
 const COT = [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
   { khoa: 'tenDangNhap', tieuDe: 'Tài khoản', hienThi: (d) => d.tenDangNhap ?? '—' },
-  { khoa: 'hanhDong', tieuDe: 'Hành động' },
+  {
+    khoa: 'hanhDong',
+    tieuDe: 'Hành động',
+    hienThi: (d) => (NHAN_HANH_DONG[d.hanhDong] ? `${NHAN_HANH_DONG[d.hanhDong]} (${d.hanhDong})` : d.hanhDong),
+  },
   { khoa: 'chiTiet', tieuDe: 'Chi tiết', sapXep: false, hienThi: (d) => d.chiTiet ?? '—' },
   { khoa: 'diaChiIP', tieuDe: 'IP' },
 ];
 
-// Nhật ký hệ thống (Admin, giamDoc): lọc theo hành động và khoảng ngày
+// Nhật ký hệ thống (Admin, giamDoc): lọc theo từ khóa, hành động, tài khoản và khoảng ngày
 function TrangNhatKy() {
-  const [loc, setLoc] = useState({ hanhDong: '', tuNgay: '', denNgay: '' });
+  const { nguoiDung } = useXacThuc();
+  const laAdmin = nguoiDung?.vaiTro?.includes('Admin');
+  const [loc, setLoc] = useState({ tuKhoa: '', hanhDong: '', nguoiDungId: '', tuNgay: '', denNgay: '' });
+  const [dsTaiKhoan, setDsTaiKhoan] = useState([]);
   const [trang, setTrang] = useState(1);
   const [ketQua, setKetQua] = useState(null);
   const [loi, setLoi] = useState('');
+
+  useEffect(() => {
+    if (!laAdmin) return;
+    goiApi
+      .get('/nguoiDung', { params: { trang: 1, kichThuoc: 200 } })
+      .then((kq) => setDsTaiKhoan(kq.data?.items ?? []))
+      .catch(() => {});
+  }, [laAdmin]);
 
   const tai = useCallback(() => {
     goiApi
@@ -48,14 +65,37 @@ function TrangNhatKy() {
         </div>
       </div>
       <div className="thanhLoc">
-        <label className="oTimKiem">
-          <input value={loc.hanhDong} onChange={doi('hanhDong')} placeholder="Mã hành động, VD: THEM_HOP_DONG" />
-        </label>
+        <input
+          className="oLoc"
+          style={{ minWidth: 200 }}
+          value={loc.tuKhoa}
+          onChange={doi('tuKhoa')}
+          placeholder={laAdmin ? 'Tìm theo tên tài khoản...' : 'Tìm theo tài khoản hoặc chi tiết...'}
+        />
+        <select className="oLoc" value={loc.hanhDong} onChange={doi('hanhDong')} title="Lọc theo hành động">
+          <option value="">Tất cả hành động</option>
+          {Object.entries(NHAN_HANH_DONG).map(([ma, nhan]) => (
+            <option key={ma} value={ma}>
+              {nhan} ({ma})
+            </option>
+          ))}
+        </select>
+        {laAdmin && dsTaiKhoan.length > 0 && (
+          <select className="oLoc" value={loc.nguoiDungId} onChange={doi('nguoiDungId')} title="Lọc theo tài khoản">
+            <option value="">Tất cả tài khoản</option>
+            {dsTaiKhoan.map((tk) => (
+              <option key={tk.nguoiDungId} value={String(tk.nguoiDungId)}>
+                {tk.tenDangNhap}
+                {tk.hoVaTen ? ` — ${tk.hoVaTen}` : ''}
+              </option>
+            ))}
+          </select>
+        )}
         <input type="date" className="oLoc" value={loc.tuNgay} onChange={doi('tuNgay')} title="Từ ngày" />
         <input type="date" className="oLoc" value={loc.denNgay} onChange={doi('denNgay')} title="Đến ngày" />
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
-      <BangDuLieu cot={COT} duLieu={ketQua?.items ?? []} thongBaoRong="Không có bản ghi" />
+      <BangDuLieu cot={COT} duLieu={ketQua?.items ?? []} dangTai={ketQua === null && !loi} thongBaoRong="Không có bản ghi" />
       <PhanTrang phanTrang={ketQua?.phanTrang} onDoiTrang={setTrang} />
     </div>
   );

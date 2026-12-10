@@ -34,8 +34,10 @@ Mã tài liệu: QC-LUONG. Quy định cách tính lương, làm thêm giờ, b�
 
 ### Điều 7. Thưởng KPI
 1. Kết quả đánh giá KPI được xếp loại: Xuất sắc (từ 9 điểm), Tốt (từ 8 điểm), Khá (từ 6,5 điểm), Trung bình (từ 5 điểm), Yếu (dưới 5 điểm).
-2. Thưởng KPI = hệ số xếp loại × 10% lương hợp đồng × số tháng của kỳ đánh giá. Hệ số: Xuất sắc 1,3; Tốt 1,1; Khá 1,0; Trung bình 0,5; Yếu 0.
-3. Thưởng KPI được trả một lần vào lương tháng phiếu đánh giá được nghiệm thu.
+2. Thưởng KPI = hệ số xếp loại × 10% lương hợp đồng × số tháng làm việc thực tế trong kỳ đánh giá (tính từ ngày bắt đầu kỳ hoặc ngày vào làm nếu vào giữa kỳ). Hệ số: Xuất sắc 1,3; Tốt 1,1; Khá 1,0; Trung bình 0,5; Yếu 0.
+3. Nhân viên đang trong thời gian thử việc không hưởng thưởng KPI (hệ số thử việc bằng 0).
+4. Thưởng KPI được trả một lần vào lương tháng phiếu đánh giá được nghiệm thu.
 
 ### Điều 8. Khen thưởng, kỷ luật bằng tiền
 1. Tiền khen thưởng hoặc khoản trừ kỷ luật theo quyết định do Giám đốc ký được cộng hoặc trừ vào phiếu lương của tháng ban hành quyết định.
+2. Mức khấu trừ phạt kỷ luật tối đa không vượt quá 30% lương thực trả hằng tháng sau khi trích nộp bảo hiểm bắt buộc và thuế thu nhập cá nhân (Điều 102 và Điều 127 Bộ luật Lao động 2019).

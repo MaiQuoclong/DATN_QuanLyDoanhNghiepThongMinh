@@ -16,7 +16,7 @@ async function layDanhSachPhongBan(req, res) {
 }
 
 async function layChiTietPhongBan(req, res) {
-  const phongBan = await coCauToChucService.layChiTietPhongBan(req.nguoiDung.vaiTro, layId(req, 'Mã phòng ban'));
+  const phongBan = await coCauToChucService.layChiTietPhongBan(req.nguoiDung, layId(req, 'Mã phòng ban'));
   return thanhCong(res, phongBan, 'Lấy thông tin phòng ban thành công');
 }
 
@@ -53,7 +53,13 @@ async function doiTrangThaiPhongBan(req, res) {
 }
 
 async function boNhiemTruongBoPhan(req, res) {
-  const phongBan = await coCauToChucService.boNhiemTruongBoPhan(req.nguoiDung, layId(req, 'Mã phòng ban'), req.body.nhanVienId, req.ip);
+  const phongBan = await coCauToChucService.boNhiemTruongBoPhan(
+    req.nguoiDung,
+    layId(req, 'Mã phòng ban'),
+    req.body.nhanVienId,
+    req.ip,
+    Boolean(req.body?.kiemNhiem),
+  );
   return thanhCong(res, phongBan, 'Bổ nhiệm trưởng bộ phận thành công');
 }
 

@@ -16,7 +16,7 @@ import { layLuaChonViTri } from './TrangDanhSachNhanVien';
 const CHUYEN_TRANG_THAI = {
   THU_VIEC: ['CHINH_THUC', 'TAM_NGHI', 'DA_NGHI_VIEC'],
   CHINH_THUC: ['TAM_NGHI', 'DA_NGHI_VIEC'],
-  TAM_NGHI: ['CHINH_THUC', 'DA_NGHI_VIEC'],
+  TAM_NGHI: ['THU_VIEC', 'CHINH_THUC', 'DA_NGHI_VIEC'],
   DA_NGHI_VIEC: ['THU_VIEC', 'CHINH_THUC'],
 };
 // Khớp VAI_TRO_CAP_CAO ở backend (nguoiDungService)
@@ -25,6 +25,7 @@ const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
 // chiCuaToi: người không phải HR/giamDoc xem hồ sơ của mình -> /hopDong/cuaToi (route /hopDong chỉ cho HR, giamDoc)
 function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
   const [danhSach, setDanhSach] = useState(null);
+  const [lichSuLuong, setLichSuLuong] = useState([]);
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
   const [canhBaoTao, setCanhBaoTao] = useState('');
@@ -35,8 +36,33 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
       ? goiApi.get('/hopDong/cuaToi').then((kq) => kq.data)
       : goiApi.get('/hopDong', { params: { nhanVienId: nhanVien.id, kichThuoc: 100 } }).then((kq) => kq.data.items);
     yeuCau.then(setDanhSach).catch((e) => setLoi(e.message));
+    goiApi
+      .get('/hopDong/lichSuLuong', { params: chiCuaToi ? undefined : { nhanVienId: nhanVien.id } })
+      .then((kq) => setLichSuLuong(kq.data ?? []))
+      .catch(() => setLichSuLuong([]));
   }, [nhanVien.id, chiCuaToi]);
   useEffect(tai, [tai]);
+
+  const cotLichSuLuong = [
+    { khoa: 'maHopDong', tieuDe: 'Hợp đồng' },
+    { khoa: 'hanhDong', tieuDe: 'Sự kiện', hienThi: (d) => (d.hanhDong === 'TAO_MOI' ? 'Ký mới' : 'Điều chỉnh lương') },
+    {
+      khoa: 'luongCoBanMoi',
+      tieuDe: 'Lương cơ bản',
+      canPhai: true,
+      hienThi: (d) =>
+        d.luongCoBanCu && Number(d.luongCoBanCu) !== Number(d.luongCoBanMoi)
+          ? `${Number(d.luongCoBanCu).toLocaleString('vi-VN')} → ${Number(d.luongCoBanMoi).toLocaleString('vi-VN')} đ`
+          : `${Number(d.luongCoBanMoi).toLocaleString('vi-VN')} đ`,
+    },
+    {
+      khoa: 'mucPhuCapMoi',
+      tieuDe: 'Phụ cấp',
+      canPhai: true,
+      hienThi: (d) => `${Number(d.mucPhuCapMoi ?? 0).toLocaleString('vi-VN')} đ`,
+    },
+    { khoa: 'lyDo', tieuDe: 'Ghi chú', hienThi: (d) => d.lyDo || '—' },
+  ];
 
   return (
     <div className="the theNoiDung">
@@ -49,7 +75,19 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
         )}
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
-      <BangDuLieu cot={COT_HOP_DONG} duLieu={danhSach ?? []} onHanhDong={(d) => setDangXem(d.id)} thongBaoRong="Chưa có hợp đồng" />
+      <BangDuLieu
+        cot={COT_HOP_DONG}
+        duLieu={danhSach ?? []}
+        dangTai={danhSach === null && !loi}
+        onHanhDong={(d) => setDangXem(d.id)}
+        thongBaoRong="Chưa có hợp đồng"
+      />
+      {lichSuLuong.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Lịch sử biến động lương &amp; phụ cấp</h4>
+          <BangDuLieu cot={cotLichSuLuong} duLieu={lichSuLuong} thongBaoRong="Chưa có biến động lương" />
+        </div>
+      )}
       {dangXem && (
         <HopThoaiChiTietHopDong
           hopDongId={dangXem}
@@ -126,13 +164,20 @@ function ChiTietNhanVien({ id }) {
     }
   };
 
+  const [dangCapMatKhau, setDangCapMatKhau] = useState(false);
+
   const capMatKhauTam = async () => {
+    if (dangCapMatKhau) return;
+    setDangCapMatKhau(true);
     try {
       const kq = await goiApi.post(`/nguoiDung/${hoSo.nguoiDungId}/datLaiMatKhau`);
       setMatKhauTam(kq.data.matKhauTam);
     } catch (e) {
       setMatKhauTam(null);
+      setThaoTac(null);
       setLoi(e.message);
+    } finally {
+      setDangCapMatKhau(false);
     }
   };
 
@@ -214,7 +259,7 @@ function ChiTietNhanVien({ id }) {
       {thaoTac === 'trangThai' && (
         <HopThoaiBieuMau
           tieuDe="Đổi trạng thái lao động"
-          moTa="Chuyển sang Đã nghỉ việc sẽ khóa tài khoản đăng nhập; quay lại làm việc sẽ mở khóa nếu tài khoản bị khóa do nghỉ việc."
+          moTa="Chuyển sang Đã nghỉ việc sẽ tự động khóa tài khoản, chấm dứt toàn bộ hợp đồng đang hiệu lực, hủy đơn nghỉ chờ duyệt và chuyển phiếu KPI chờ duyệt về bản nháp. Tái tuyển quay lại làm việc sẽ tự mở khóa tài khoản nếu bị khóa do nghỉ việc."
           truong={[
             {
               ten: 'trangThaiLamViec',
@@ -261,10 +306,12 @@ function ChiTietNhanVien({ id }) {
               </NutBam>
             ) : (
               <>
-                <NutBam bienThe="phu" onClick={() => setThaoTac(null)}>
+                <NutBam bienThe="phu" onClick={() => setThaoTac(null)} disabled={dangCapMatKhau}>
                   Hủy
                 </NutBam>
-                <NutBam onClick={capMatKhauTam}>Cấp mật khẩu</NutBam>
+                <NutBam onClick={capMatKhauTam} disabled={dangCapMatKhau}>
+                  {dangCapMatKhau ? 'Đang cấp...' : 'Cấp mật khẩu'}
+                </NutBam>
               </>
             )
           }

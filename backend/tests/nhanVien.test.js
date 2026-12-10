@@ -111,12 +111,20 @@ beforeAll(async () => {
   const [cdpb] = await pool.query('SELECT id, dinhBien FROM chucdanhphongban');
   const [ndvt] = await pool.query('SELECT nguoiDungId, vaiTroId FROM nguoidungvaitro');
   const [vt] = await pool.query('SELECT id, maVaiTro FROM vaitro');
+  const [hd] = await pool.query('SELECT id, trangThai, ngayKetThuc FROM hopdonglaodong');
+  const [dnp] = await pool.query('SELECT id, trangThai, lyDo FROM dondexuatnghiphep');
+  const [kpi] = await pool.query('SELECT id, trangThai FROM phieudanhgiakpi');
+  const [[maxLshd]] = await pool.query('SELECT COALESCE(MAX(id), 0) AS moc FROM lichsuhopdong');
   anhChup = {
     nv,
     nd,
     cdpb,
     ndvt,
     vt,
+    hd,
+    dnp,
+    kpi,
+    maxLichSuHopDong: maxLshd.moc,
     maxNhanVien: Math.max(...nv.map((d) => d.id)),
     maxNguoiDung: Math.max(...nd.map((d) => d.id)),
   };
@@ -135,6 +143,7 @@ beforeEach(async () => {
 // Dọn dữ liệu do test sinh ra và khôi phục các cột đã đổi -> test không phụ thuộc thứ tự chạy
 afterEach(async () => {
   await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [mocNhatKy]);
+  await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId > ?', [anhChup.maxNhanVien]);
   await pool.execute('DELETE FROM nhanvien WHERE id > ?', [anhChup.maxNhanVien]);
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId > ?', [anhChup.maxNguoiDung]);
   await pool.execute('DELETE FROM nguoidung WHERE id > ?', [anhChup.maxNguoiDung]);
@@ -149,6 +158,16 @@ afterEach(async () => {
   }
   for (const d of anhChup.nd) {
     await pool.execute('UPDATE nguoidung SET trangThai = ? WHERE id = ?', [d.trangThai, d.id]);
+  }
+  await pool.execute('DELETE FROM lichsuhopdong WHERE id > ?', [anhChup.maxLichSuHopDong]);
+  for (const h of anhChup.hd) {
+    await pool.execute('UPDATE hopdonglaodong SET trangThai = ?, ngayKetThuc = ? WHERE id = ?', [h.trangThai, h.ngayKetThuc, h.id]);
+  }
+  for (const d of anhChup.dnp) {
+    await pool.execute('UPDATE dondexuatnghiphep SET trangThai = ?, lyDo = ? WHERE id = ?', [d.trangThai, d.lyDo, d.id]);
+  }
+  for (const k of anhChup.kpi) {
+    await pool.execute('UPDATE phieudanhgiakpi SET trangThai = ? WHERE id = ?', [k.trangThai, k.id]);
   }
   for (const d of anhChup.cdpb) await datDinhBien(d.id, d.dinhBien);
   await pool.execute('DELETE FROM nguoidungvaitro');
@@ -778,9 +797,9 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
     expect(await demNhatKy('DOI_TRANG_THAI_LAM_VIEC')).toBe(1); // chỉ bước 1 được ghi
   });
 
-  test('nhân viên thử việc tạm nghỉ cũng không quay về THU_VIEC được (400)', async () => {
+  test('M4: nhân viên thử việc tạm nghỉ được quay về THU_VIEC (200)', async () => {
     expect((await doi(6, { trangThaiLamViec: 'TAM_NGHI' })).status).toBe(200);
-    expect((await doi(6, { trangThaiLamViec: 'THU_VIEC' })).status).toBe(400);
+    expect((await doi(6, { trangThaiLamViec: 'THU_VIEC' })).status).toBe(200);
   });
 
   test.each(['CHINH_THUC', 'DA_NGHI_VIEC'])('TAM_NGHI -> %s hợp lệ (200)', async (dich) => {

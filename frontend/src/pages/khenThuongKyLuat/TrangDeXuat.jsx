@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -67,8 +69,13 @@ function TrangDeXuat() {
   const [trang, setTrang] = useState(1);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangTao, setDangTao] = useState(false);
+  useMoKhiCoThamSo(
+    useCallback(() => setDangTao(true), []),
+    duocTao && Boolean(nguoiDung.nhanVienId),
+  );
   const [dangXem, setDangXem] = useState(null);
   const [cheDo, setCheDo] = useState(null); // 'sua' | 'tuChoi' | 'trinhKy' | 'ky' | 'traLai'
+  const [xacNhanThuHoi, setXacNhanThuHoi] = useState(null); // { loai: 'xoa' | 'choKy', deXuat }
   const thongTinThang = useBangLuongTheoThang(cheDo === 'ky');
   const [dsNguoiKy, setDsNguoiKy] = useState([]);
 
@@ -123,39 +130,54 @@ function TrangDeXuat() {
     },
   ];
 
-  const lienKet = (nhan, cheDoMoi) => (
-    <button type="button" className="lienKet" onClick={() => setCheDo(cheDoMoi)}>
-      {nhan}
-    </button>
-  );
-  const noi = (cacNut) => cacNut.filter(Boolean).flatMap((n, i) => (i ? [' · ', n] : [n]));
-
-  // Thông tin đề xuất + các thao tác được phép, hiển thị trong hộp thoại xem
+  // B9: Các nút thao tác dùng NutBam chuẩn thay vì link chữ nhỏ
   const moTaDeXuat = (d) => {
     const cacNut = [];
-    if (d.trangThai === 'CHO_DUYET' && laHR && !veToi(d))
-      cacNut.push(lienKet('Trình Giám đốc ký', 'trinhKy'), lienKet('Từ chối', 'tuChoi'));
-    if (d.trangThai === 'CHO_KY' && laHR && !veToi(d)) cacNut.push(lienKet('Đổi Giám đốc ký', 'trinhKy'));
-    if (toiDuocKy(d)) cacNut.push(lienKet('Ký quyết định', 'ky'), lienKet('Trả lại', 'traLai'), lienKet('Từ chối', 'tuChoi'));
+    if (d.trangThai === 'CHO_DUYET' && laHR && !veToi(d)) {
+      cacNut.push(
+        <NutBam key="trinhKy" onClick={() => setCheDo('trinhKy')}>
+          Trình Giám đốc ký
+        </NutBam>,
+        <NutBam key="tuChoi" bienThe="phu" onClick={() => setCheDo('tuChoi')}>
+          Từ chối
+        </NutBam>,
+      );
+    }
+    if (d.trangThai === 'CHO_KY' && laHR && !veToi(d)) {
+      cacNut.push(
+        <NutBam key="doiKy" bienThe="phu" onClick={() => setCheDo('trinhKy')}>
+          Đổi Giám đốc ký
+        </NutBam>,
+      );
+    }
+    if (toiDuocKy(d)) {
+      cacNut.push(
+        <NutBam key="ky" onClick={() => setCheDo('ky')}>
+          Ký quyết định
+        </NutBam>,
+        <NutBam key="traLai" bienThe="phu" onClick={() => setCheDo('traLai')}>
+          Trả lại
+        </NutBam>,
+        <NutBam key="tuChoiGd" bienThe="vang" onClick={() => setCheDo('tuChoi')}>
+          Từ chối
+        </NutBam>,
+      );
+    }
     if (d.trangThai === 'CHO_DUYET' && laCuaToi(d)) {
       cacNut.push(
-        lienKet('Sửa', 'sua'),
-        <button
-          key="thuHoi"
-          type="button"
-          className="lienKet"
-          onClick={async () => {
-            if (!window.confirm('Thu hồi đề xuất này?')) return;
-            try {
-              xong((await goiApi.delete(`/deXuatKhenThuongKyLuat/${d.id}`)).message);
-            } catch (e) {
-              setDangXem(null);
-              baoLoi(e.message);
-            }
-          }}
-        >
+        <NutBam key="sua" bienThe="phu" onClick={() => setCheDo('sua')}>
+          Sửa
+        </NutBam>,
+        <NutBam key="thuHoi" bienThe="vang" onClick={() => setXacNhanThuHoi({ loai: 'xoa', deXuat: d })}>
           Thu hồi
-        </button>,
+        </NutBam>,
+      );
+    }
+    if (laHR && d.trangThai === 'CHO_KY' && d.nhanVienId !== nguoiDung.nhanVienId) {
+      cacNut.push(
+        <NutBam key="thuHoiChoKy" bienThe="vang" onClick={() => setXacNhanThuHoi({ loai: 'choKy', deXuat: d })}>
+          Thu hồi về chờ xử lý
+        </NutBam>,
       );
     }
     return (
@@ -175,7 +197,11 @@ function TrangDeXuat() {
             {d.soQuyetDinh ? ` · Quyết định ${d.soQuyetDinh}` : ''}
           </div>
         )}
-        {cacNut.length > 0 && <div style={{ marginTop: 8 }}>{noi(cacNut)}</div>}
+        {cacNut.length > 0 && (
+          <div className="hangNutPhai" style={{ marginTop: 12, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+            {cacNut}
+          </div>
+        )}
       </>
     );
   };
@@ -241,7 +267,11 @@ function TrangDeXuat() {
             dsNguoiKy: laHR ? (g) => dsKyDuoc.filter((n) => String(n.id) !== String(g.nhanVienId)) : null,
           })}
           nhanNutGui={laHR ? 'Trình ký' : 'Gửi đề xuất'}
-          onGui={async (g) => xong((await goiApi.post('/deXuatKhenThuongKyLuat', locThamSo(g))).message)}
+          onGui={async (g) => {
+            const res = await goiApi.post('/deXuatKhenThuongKyLuat', locThamSo(g));
+            if (laHR) setLoc((cu) => ({ ...cu, trangThai: 'CHO_KY' }));
+            xong(res.message);
+          }}
           onDong={() => setDangTao(false)}
         />
       )}
@@ -306,9 +336,11 @@ function TrangDeXuat() {
       {dangXem && cheDo === 'ky' && (
         <HopThoaiBieuMau
           tieuDe={`Ký quyết định từ đề xuất #${dangXem.id}`}
-          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}. Ngày ban hành là hôm nay.`}
-          thongBaoTheoGiaTri={() => thongDiepThangLuong(new Date().toLocaleDateString('en-CA'), thongTinThang)}
+          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}.`}
+          giaTriBanDau={{ ngayBanHanh: new Date().toLocaleDateString('en-CA') }}
+          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || new Date().toLocaleDateString('en-CA'), thongTinThang)}
           truong={[
+            { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true },
             { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN', rongHet: true },
             { ten: 'ghiChuXuLy', nhan: 'Ghi chú', rongHet: true },
           ]}
@@ -329,6 +361,32 @@ function TrangDeXuat() {
           bienTheNut="vang"
           onGui={async (g) => xong((await goiApi.post(`/deXuatKhenThuongKyLuat/${dangXem.id}/traLai`, g)).message)}
           onDong={() => setCheDo(null)}
+        />
+      )}
+      {xacNhanThuHoi && (
+        <HopThoaiXacNhan
+          tieuDe="Thu hồi đề xuất"
+          noiDung={
+            xacNhanThuHoi.loai === 'xoa'
+              ? `Thu hồi và xóa đề xuất #${xacNhanThuHoi.deXuat.id}?`
+              : `Thu hồi đề xuất #${xacNhanThuHoi.deXuat.id} đang chờ ký về trạng thái chờ xử lý?`
+          }
+          nhanXacNhan="Thu hồi"
+          onXacNhan={async () => {
+            const { loai, deXuat } = xacNhanThuHoi;
+            setXacNhanThuHoi(null);
+            try {
+              const res =
+                loai === 'xoa'
+                  ? await goiApi.delete(`/deXuatKhenThuongKyLuat/${deXuat.id}`)
+                  : await goiApi.post(`/deXuatKhenThuongKyLuat/${deXuat.id}/thuHoi`);
+              xong(res.message);
+            } catch (e) {
+              setDangXem(null);
+              baoLoi(e.message);
+            }
+          }}
+          onDong={() => setXacNhanThuHoi(null)}
         />
       )}
     </div>

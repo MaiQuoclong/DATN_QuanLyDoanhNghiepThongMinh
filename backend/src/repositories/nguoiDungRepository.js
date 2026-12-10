@@ -183,6 +183,15 @@ async function demAdminHoatDong(ketNoi) {
   return dong.length;
 }
 
+async function timEmailTrungKhacId(email, nguoiDungId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute('SELECT id FROM nguoidung WHERE email = ? AND id <> ? LIMIT 1', [email, nguoiDungId]);
+  return dong[0] ?? null;
+}
+
+async function capNhatEmail(nguoiDungId, email, ketNoi = pool) {
+  await ketNoi.execute('UPDATE nguoidung SET email = ? WHERE id = ?', [email, nguoiDungId]);
+}
+
 module.exports = {
   layDanhSachTaiKhoan,
   khoaTaiKhoan,
@@ -192,6 +201,8 @@ module.exports = {
   demAdminHoatDong,
   khoaVaLayTrangThai,
   timTheoTenHoacEmail,
+  timEmailTrungKhacId,
+  capNhatEmail,
   themNguoiDung,
   ganVaiTro,
   goVaiTro,

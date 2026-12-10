@@ -7,7 +7,7 @@ export const VAI_TRO_BAO_CAO = ['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien'];
 // Câu gợi ý theo vai trò (lấy theo vai trò "rộng" nhất của người dùng)
 const GOI_Y_THEO_VAI_TRO = {
   giamDoc: [
-    'Tổng quỹ lương từng tháng năm nay',
+    'Tổng chi phí lương và thực lĩnh theo phòng ban kỳ gần nhất',
     'Số nhân viên đang làm việc theo từng phòng ban',
     'Điểm KPI trung bình theo phòng ban kỳ gần nhất',
     'Hợp đồng nào hết hạn trong 60 ngày tới?',
@@ -18,7 +18,7 @@ const GOI_Y_THEO_VAI_TRO = {
     'Nhân viên vào làm trong 3 tháng gần đây',
     'Top 10 nhân viên đi muộn nhiều nhất tháng này',
     'Tổng thuế TNCN và bảo hiểm khấu trừ tháng gần nhất',
-    'Ai đã nghỉ quá 5 ngày phép năm nay?',
+    'Số ngày phép đã nghỉ và còn lại của từng nhân viên năm nay',
   ],
   quanLy: [
     'Phòng tôi có bao nhiêu người, mấy người đang thử việc?',
@@ -31,7 +31,7 @@ const GOI_Y_THEO_VAI_TRO = {
     'Tháng này tôi thiếu check-out mấy ngày?',
     'Tôi còn bao nhiêu ngày phép năm nay?',
     'Tháng này tôi đi muộn mấy lần?',
-    'Lương thực lĩnh của tôi 3 tháng gần nhất',
+    'Lương thực lĩnh và các khoản khấu trừ của tôi kỳ gần nhất',
     'Điểm KPI của tôi các kỳ gần đây',
   ],
   Admin: [

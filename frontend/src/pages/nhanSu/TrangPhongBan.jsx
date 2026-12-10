@@ -1,13 +1,87 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, Pencil, Power, UserCheck, UserMinus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Plus, Pencil, Power, UserCheck, UserMinus, Users } from 'lucide-react';
 import goiApi from '../../services/goiApi';
-import { layIdNhanh } from '../../utils/phongBan';
+import { layIdNhanh, locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import NutBam from '../../components/NutBam';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import BangDuLieu from '../../components/BangDuLieu';
+import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
+import OChonNhanVien from '../../components/OChonNhanVien';
 import './TrangPhongBan.css';
+
+function HopThoaiBoNhiem({ chiTiet, nguoiDung, onDong, onDaBoNhiem }) {
+  const [nhanVienId, setNhanVienId] = useState('');
+  const [kiemNhiem, setKiemNhiem] = useState(false);
+  const [loi, setLoi] = useState('');
+  const [dangGui, setDangGui] = useState(false);
+
+  const guiBoNhiem = async (e) => {
+    e.preventDefault();
+    if (!nhanVienId || dangGui) return;
+    setDangGui(true);
+    setLoi('');
+    try {
+      await goiApi.post(`/phongBan/${chiTiet.id}/boNhiem`, { nhanVienId: Number(nhanVienId), kiemNhiem });
+      onDaBoNhiem();
+    } catch (err) {
+      setLoi(err.message);
+      setDangGui(false);
+    }
+  };
+
+  return (
+    <HopThoai
+      tieuDe={`Bổ nhiệm trưởng ${chiTiet.tenPhongBan}`}
+      onDong={onDong}
+      chanTrang={
+        <>
+          <NutBam bienThe="phu" onClick={onDong}>
+            Hủy
+          </NutBam>
+          <NutBam type="submit" form="formBoNhiem" disabled={dangGui || !nhanVienId}>
+            {dangGui ? 'Đang xử lý...' : 'Bổ nhiệm'}
+          </NutBam>
+        </>
+      }
+    >
+      <div className="thongBao canhBao">
+        Chỉ bổ nhiệm nhân viên đang làm việc và có tài khoản đang hoạt động. Nếu cần bổ nhiệm nhân sự từ phòng ban khác, bật chế độ kiêm
+        nhiệm.
+      </div>
+      {loi && <div className="thongBao loi">{loi}</div>}
+      <form id="formBoNhiem" className="bieuMau" onSubmit={guiBoNhiem}>
+        <label className="truongForm rongHet" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={kiemNhiem}
+            onChange={(e) => {
+              setKiemNhiem(e.target.checked);
+              setNhanVienId('');
+            }}
+          />
+          Bổ nhiệm kiêm nhiệm (chọn nhân viên từ phòng ban khác)
+        </label>
+        <label className="truongForm rongHet">
+          Nhân viên *
+          <OChonNhanVien
+            value={nhanVienId}
+            onChange={(e) => setNhanVienId(e.target.value)}
+            batBuoc
+            loc={{
+              ...(kiemNhiem ? {} : { phongBanId: chiTiet.id }),
+              trangThai: ['THU_VIEC', 'CHINH_THUC'],
+              boQuaIds: [chiTiet.truongBoPhanId, nguoiDung.nhanVienId].filter(Boolean),
+            }}
+          />
+        </label>
+      </form>
+    </HopThoai>
+  );
+}
 
 // Dựng cây từ danh sách phẳng theo phongBanChaId
 function dungCay(danhSach) {
@@ -44,7 +118,9 @@ function NutCay({ phongBan, theoCha, dangChon, onChon, capDo = 0 }) {
         </span>
         <span className="tenNut">{phongBan.tenPhongBan}</span>
         {phongBan.trangThai !== 'DANG_HOAT_DONG' && <ChipTrangThai trangThai={phongBan.trangThai} />}
-        <span className="chuPhu">{phongBan.tongQuanSo ?? phongBan.soNhanVien}</span>
+        <span className="chuPhu" title={`Tổng quân số: ${phongBan.tongQuanSo ?? phongBan.soNhanVien} nhân viên`}>
+          {phongBan.tongQuanSo ?? phongBan.soNhanVien} NV
+        </span>
       </button>
       {mo && con.map((c) => <NutCay key={c.id} phongBan={c} theoCha={theoCha} dangChon={dangChon} onChon={onChon} capDo={capDo + 1} />)}
     </>
@@ -53,8 +129,10 @@ function NutCay({ phongBan, theoCha, dangChon, onChon, capDo = 0 }) {
 
 function TrangPhongBan() {
   const { nguoiDung } = useXacThuc();
+  const dieuHuong = useNavigate();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const laQuanLy = nguoiDung.vaiTro.includes('quanLy');
   const [danhSach, setDanhSach] = useState([]);
   const [chucDanh, setChucDanh] = useState([]);
   const [dangChon, setDangChon] = useState(null);
@@ -119,7 +197,9 @@ function TrangPhongBan() {
 
   const moBoNhiem = () => setThaoTac({ loai: 'boNhiem' });
 
-  const xemDinhBien = laHR || laGiamDoc;
+  const phongBanTrongPhamVi = useMemo(() => new Set(locPhongBanTrongPhamVi(danhSach, nguoiDung).map((pb) => pb.id)), [danhSach, nguoiDung]);
+  const xemDinhBien = laHR || laGiamDoc || Boolean(chiTiet?.viTri?.some((v) => v.dinhBien !== undefined));
+  const duocXemNhanVien = laHR || laGiamDoc || (laQuanLy && Boolean(chiTiet) && phongBanTrongPhamVi.has(chiTiet.id));
   const cotViTri = [
     { khoa: 'tenChucDanh', tieuDe: 'Chức danh' },
     { khoa: 'capBac', tieuDe: 'Cấp bậc' },
@@ -161,7 +241,7 @@ function TrangPhongBan() {
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
 
-      {laHR && (
+      {(laHR || laGiamDoc) && (
         <div className="tabGachChan">
           <button type="button" className={tab === 'phongBan' ? 'dangChon' : ''} onClick={() => setTab('phongBan')}>
             Sơ đồ phòng ban
@@ -173,7 +253,11 @@ function TrangPhongBan() {
       )}
 
       {tab === 'chucDanh' && (
-        <BangDuLieu cot={cotChucDanh} duLieu={chucDanh} onHanhDong={(d) => setThaoTac({ loai: 'suaChucDanh', duLieu: d })} />
+        <BangDuLieu
+          cot={cotChucDanh}
+          duLieu={chucDanh}
+          onHanhDong={laHR ? (d) => setThaoTac({ loai: 'suaChucDanh', duLieu: d }) : undefined}
+        />
       )}
 
       {tab === 'phongBan' && (
@@ -195,6 +279,11 @@ function TrangPhongBan() {
                     <ChipTrangThai trangThai={chiTiet.trangThai} />
                   </div>
                   <div className="hangNutPhai">
+                    {duocXemNhanVien && (
+                      <NutBam bienThe="phu" bieuTuong={Users} onClick={() => dieuHuong(`/nhanSu/danhSach?phongBanId=${chiTiet.id}`)}>
+                        Xem nhân viên
+                      </NutBam>
+                    )}
                     {laHR && (
                       <>
                         <NutBam bienThe="phu" bieuTuong={Pencil} onClick={() => setThaoTac({ loai: 'suaPhongBan' })}>
@@ -203,12 +292,14 @@ function TrangPhongBan() {
                         <NutBam
                           bienThe="phu"
                           bieuTuong={Power}
-                          onClick={() =>
-                            doiTrangThai(
-                              `/phongBan/${chiTiet.id}/doiTrangThai`,
-                              chiTiet.trangThai === 'DANG_HOAT_DONG' ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG',
-                            )
-                          }
+                          onClick={() => {
+                            const seNgung = chiTiet.trangThai === 'DANG_HOAT_DONG';
+                            if (seNgung) {
+                              setThaoTac({ loai: 'xacNhanNgung' });
+                              return;
+                            }
+                            doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'DANG_HOAT_DONG');
+                          }}
                         >
                           {chiTiet.trangThai === 'DANG_HOAT_DONG' ? 'Ngừng hoạt động' : 'Kích hoạt'}
                         </NutBam>
@@ -220,18 +311,7 @@ function TrangPhongBan() {
                       </NutBam>
                     )}
                     {laGiamDoc && chiTiet.truongBoPhanId && chiTiet.truongBoPhanId !== nguoiDung.nhanVienId && (
-                      <NutBam
-                        bienThe="phu"
-                        bieuTuong={UserMinus}
-                        onClick={async () => {
-                          try {
-                            await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
-                            xong();
-                          } catch (e) {
-                            setLoi(e.message);
-                          }
-                        }}
-                      >
+                      <NutBam bienThe="phu" bieuTuong={UserMinus} onClick={() => setThaoTac({ loai: 'xacNhanMienNhiem' })}>
                         Miễn nhiệm
                       </NutBam>
                     )}
@@ -276,6 +356,35 @@ function TrangPhongBan() {
         </div>
       )}
 
+      {thaoTac?.loai === 'xacNhanNgung' && chiTiet && (
+        <HopThoaiXacNhan
+          tieuDe="Ngừng hoạt động phòng ban"
+          noiDung={`Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`}
+          nhanXacNhan="Ngừng hoạt động"
+          onXacNhan={async () => {
+            setThaoTac(null);
+            await doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'NGUNG_HOAT_DONG');
+          }}
+          onDong={() => setThaoTac(null)}
+        />
+      )}
+      {thaoTac?.loai === 'xacNhanMienNhiem' && chiTiet && (
+        <HopThoaiXacNhan
+          tieuDe="Miễn nhiệm trưởng bộ phận"
+          noiDung={`Miễn nhiệm trưởng bộ phận ${chiTiet.tenTruongBoPhan ?? ''} của ${chiTiet.tenPhongBan}?`}
+          nhanXacNhan="Miễn nhiệm"
+          onXacNhan={async () => {
+            setThaoTac(null);
+            try {
+              await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
+              xong();
+            } catch (e) {
+              setLoi(e.message);
+            }
+          }}
+          onDong={() => setThaoTac(null)}
+        />
+      )}
       {thaoTac?.loai === 'themPhongBan' && (
         <HopThoaiBieuMau
           tieuDe="Thêm phòng ban"
@@ -317,27 +426,7 @@ function TrangPhongBan() {
         />
       )}
       {thaoTac?.loai === 'boNhiem' && (
-        <HopThoaiBieuMau
-          tieuDe={`Bổ nhiệm trưởng ${chiTiet.tenPhongBan}`}
-          moTa="Người được bổ nhiệm tự động có vai trò Quản lý cho phòng ban này và các phòng con."
-          truong={[
-            {
-              ten: 'nhanVienId',
-              nhan: 'Nhân viên trong phòng',
-              kieu: 'nhanVien',
-              batBuoc: true,
-              // Chỉ người đang làm việc thuộc chính phòng này; bỏ trưởng hiện tại và chính giamDoc (không tự bổ nhiệm)
-              locNhanVien: {
-                phongBanId: chiTiet.id,
-                trangThai: ['THU_VIEC', 'CHINH_THUC'],
-                boQuaIds: [chiTiet.truongBoPhanId, nguoiDung.nhanVienId].filter(Boolean),
-              },
-            },
-          ]}
-          nhanNutGui="Bổ nhiệm"
-          onGui={gui('post', `/phongBan/${chiTiet.id}/boNhiem`)}
-          onDong={() => setThaoTac(null)}
-        />
+        <HopThoaiBoNhiem chiTiet={chiTiet} nguoiDung={nguoiDung} onDong={() => setThaoTac(null)} onDaBoNhiem={xong} />
       )}
       {thaoTac?.loai === 'themViTri' && (
         <HopThoaiBieuMau

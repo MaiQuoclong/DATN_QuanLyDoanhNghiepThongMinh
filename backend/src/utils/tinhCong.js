@@ -25,7 +25,7 @@ function tinhChiSoCong(ngay, gioVao, gioRa) {
   const ketQua = {
     soGioLamThucTe: 0,
     soGioLamThemOT: 0,
-    diMuon: !cuoiTuan && vao > doiPhut(ts.gioVaoCa) + ts.nguongDiMuonPhut,
+    diMuon: !cuoiTuan && vao > doiPhut(ts.gioVaoCa) + ts.nguongDiMuonPhut && vao < doiPhut(ts.gioRaCa),
     veSom: false,
   };
   if (!gioRa) return ketQua;
@@ -33,7 +33,8 @@ function tinhChiSoCong(ngay, gioVao, gioRa) {
   const ra = doiPhut(gioRa);
   const nghiTrua = chongLap(vao, ra, doiPhut(ts.batDauNghiTrua), doiPhut(ts.ketThucNghiTrua));
   if (cuoiTuan) {
-    ketQua.soGioLamThemOT = lamTronGio(ra - vao - nghiTrua);
+    const phutOtCuoiTuan = ra - vao - nghiTrua;
+    ketQua.soGioLamThemOT = phutOtCuoiTuan >= ts.nguongLamThemPhut ? lamTronGio(phutOtCuoiTuan) : 0;
     return ketQua;
   }
   ketQua.soGioLamThucTe = lamTronGio(chongLap(vao, ra, doiPhut(ts.gioVaoCa), doiPhut(ts.gioRaCa)) - nghiTrua);

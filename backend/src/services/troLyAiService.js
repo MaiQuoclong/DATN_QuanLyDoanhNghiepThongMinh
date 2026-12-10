@@ -172,13 +172,20 @@ async function hoiDap(nguoiDung, { phienId, cauHoi }) {
 // ai-service chỉ soạn bản nháp (SQLite); đơn trong MySQL do service nghiệp vụ sẵn có tạo khi người dùng xác nhận,
 // nên mọi kiểm tra (quỹ phép, chồng lấn, ngày lễ, tháng đã chốt...) giống hệt tạo qua form.
 
-// Quỹ phép năm hiện tại gửi ai-service để trả lời "còn mấy ngày phép"; không có hồ sơ/quỹ → null
+// Quỹ phép năm hiện tại (kèm hạn mức các loại nghỉ có giới hạn năm) gửi ai-service để trả lời "còn mấy ngày phép"
 async function layQuyPhepChoAi(nguoiDung) {
   if (!nguoiDung.nhanVienId) return null;
   try {
-    const { nam, quy, soNgayChoDuyet, soNgayConLai } = await nghiPhepService.layQuyCuaToi(nguoiDung);
-    if (!quy) return null;
-    return { nam, tongSoNgayPhep: quy.tongSoNgayPhep, soNgayDaNghi: quy.soNgayDaNghi, soNgayChoDuyet, soNgayConLai };
+    const { nam, quy, soNgayChoDuyet, soNgayConLai, hanMucTheoLoai } = await nghiPhepService.layQuyCuaToi(nguoiDung);
+    if (!quy && !(hanMucTheoLoai && hanMucTheoLoai.length)) return null;
+    return {
+      nam,
+      tongSoNgayPhep: quy?.tongSoNgayPhep ?? null,
+      soNgayDaNghi: quy?.soNgayDaNghi ?? null,
+      soNgayChoDuyet,
+      soNgayConLai,
+      hanMucTheoLoai: hanMucTheoLoai ?? [],
+    };
   } catch (loi) {
     console.error(`[troLyAi] Không đọc được quỹ phép: ${loi.message}`);
     return null;

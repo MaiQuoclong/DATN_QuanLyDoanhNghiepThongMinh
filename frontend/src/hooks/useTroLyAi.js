@@ -58,6 +58,12 @@ export default function useTroLyAi() {
     setDangTaiTin(false);
   }, []);
 
+  const boHuy = useRef(null);
+
+  const dungGui = useCallback(() => {
+    boHuy.current?.abort();
+  }, []);
+
   const gui = useCallback(
     async (cauHoi) => {
       const noiDung = cauHoi.trim();
@@ -65,6 +71,8 @@ export default function useTroLyAi() {
       const phienGui = phienDangChon;
       setLoi('');
       setDangGui(true);
+      const dieuKhien = new AbortController();
+      boHuy.current = dieuKhien;
       // Hiện ngay câu hỏi (id tạm) trong lúc chờ trả lời
       const idTam = `tam-${Date.now()}`;
       setTinNhan((ds) => [...ds, { id: idTam, vaiTro: 'nguoiDung', noiDung }]);
@@ -72,7 +80,7 @@ export default function useTroLyAi() {
         const kq = await goiApi.post(
           '/troLyAi/hoiDap',
           { cauHoi: noiDung, ...(phienGui ? { phienId: phienGui.id } : {}) },
-          { timeout: THOI_GIAN_CHO_HOI_DAP },
+          { timeout: THOI_GIAN_CHO_HOI_DAP, signal: dieuKhien.signal },
         );
         const { phien, traLoi, nguonTrichDan, cheDo, loaiPhanHoi, banNhap, thoiGian } = kq.data;
         taiDanhSachPhien();
@@ -105,9 +113,11 @@ export default function useTroLyAi() {
       } catch (e) {
         // Câu hỏi không được lưu ở server: gỡ khỏi khung chat, trả lại ô nhập để người dùng gửi lại
         setTinNhan((ds) => ds.filter((t) => t.id !== idTam));
-        if (phienYeuCau.current === (phienGui?.id ?? null)) setLoi(e.message);
+        const daHuy = e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || dieuKhien.signal.aborted;
+        if (!daHuy && phienYeuCau.current === (phienGui?.id ?? null)) setLoi(e.message);
         return false;
       } finally {
+        if (boHuy.current === dieuKhien) boHuy.current = null;
         setDangGui(false);
       }
     },
@@ -177,6 +187,7 @@ export default function useTroLyAi() {
     chonPhien,
     moPhienMoi,
     gui,
+    dungGui,
     doiTenPhien,
     xoaPhien,
   };

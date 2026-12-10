@@ -9,6 +9,7 @@ import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -24,6 +25,7 @@ const BO_LOC = [
       { giaTri: 'CHO_DUYET', nhan: 'Chờ duyệt' },
       { giaTri: 'DA_DUYET', nhan: 'Đã duyệt' },
       { giaTri: 'TU_CHOI', nhan: 'Từ chối' },
+      { giaTri: 'DA_HUY', nhan: 'Đã hủy' },
     ],
   },
 ];
@@ -60,11 +62,12 @@ const COT_CO_NHAN_VIEN = [
   ...COT_YEU_CAU,
 ];
 
-// Chi tiết một yêu cầu; người có quyền duyệt thấy nút Duyệt / Từ chối (backend vẫn kiểm tra phạm vi, không tự duyệt)
-function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
+// Chi tiết một yêu cầu; người có quyền duyệt thấy nút Duyệt / Từ chối; chính chủ thấy nút Hủy khi còn CHO_DUYET
+function HopThoaiChiTietYeuCau({ yeuCau, laDuyet = false, onDong, onDaXuLy }) {
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
+  const [dangXacNhanHuy, setDangXacNhanHuy] = useState(false);
 
   const duyet = async () => {
     setDangGui(true);
@@ -77,6 +80,34 @@ function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
       setDangGui(false);
     }
   };
+
+  const huyYeuCau = () => setDangXacNhanHuy(true);
+
+  const thucHienHuy = async () => {
+    setDangGui(true);
+    setLoi('');
+    try {
+      const kq = await goiApi.post(`/dieuChinhCong/${yeuCau.id}/huy`);
+      setDangXacNhanHuy(false);
+      onDaXuLy(kq.message);
+    } catch (e) {
+      setLoi(e.message);
+      setDangXacNhanHuy(false);
+      setDangGui(false);
+    }
+  };
+
+  if (dangXacNhanHuy) {
+    return (
+      <HopThoaiXacNhan
+        tieuDe="Hủy yêu cầu điều chỉnh công"
+        noiDung="Hủy yêu cầu điều chỉnh công này? Thao tác không thể hoàn tác."
+        nhanXacNhan="Hủy yêu cầu"
+        onXacNhan={thucHienHuy}
+        onDong={() => setDangXacNhanHuy(false)}
+      />
+    );
+  }
 
   if (dangTuChoi) {
     return (
@@ -106,6 +137,15 @@ function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
             </NutBam>
             <NutBam bieuTuong={Check} disabled={dangGui} onClick={duyet}>
               Duyệt
+            </NutBam>
+          </>
+        ) : !laDuyet && yeuCau.trangThai === 'CHO_DUYET' ? (
+          <>
+            <NutBam bienThe="phu" onClick={onDong}>
+              Đóng
+            </NutBam>
+            <NutBam bienThe="vang" bieuTuong={X} disabled={dangGui} onClick={huyYeuCau}>
+              Hủy yêu cầu
             </NutBam>
           </>
         ) : (
@@ -168,7 +208,7 @@ function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
 }
 
 // cheDo 'duyet': yêu cầu trong phạm vi được duyệt; 'cuaToi': yêu cầu của chính mình
-function DanhSachYeuCau({ cheDo }) {
+function DanhSachYeuCau({ cheDo, onMoTao }) {
   const laDuyet = cheDo === 'duyet';
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState(laDuyet ? { trangThai: 'CHO_DUYET' } : {});
@@ -181,10 +221,14 @@ function DanhSachYeuCau({ cheDo }) {
   const [mauDon, setMauDon] = useState(null);
   const { nguoiDung } = useXacThuc();
   useMoKhiCoThamSo(
-    useCallback((trangThaiDieuHuong) => {
-      setMauDon(trangThaiDieuHuong?.mauDon ?? null);
-      setDangTao(true);
-    }, []),
+    useCallback(
+      (trangThaiDieuHuong) => {
+        onMoTao?.();
+        setMauDon(trangThaiDieuHuong?.mauDon ?? null);
+        setDangTao(true);
+      },
+      [onMoTao],
+    ),
     Boolean(nguoiDung.nhanVienId),
   );
 
@@ -268,6 +312,7 @@ function DanhSachYeuCau({ cheDo }) {
       {dangXem && (
         <HopThoaiChiTietYeuCau
           yeuCau={dangXem}
+          laDuyet={laDuyet}
           onDong={() => setDangXem(null)}
           onDaXuLy={(tb) => {
             setDangXem(null);
@@ -295,22 +340,27 @@ function TrangDieuChinhCong() {
   const { nguoiDung } = useXacThuc();
   const [thamSo] = useSearchParams();
   const coQuyenDuyet = nguoiDung.vaiTro.some((vt) => NGUOI_DUYET.includes(vt));
-  const [tab, setTab] = useState(coQuyenDuyet && thamSo.get('tao') !== '1' ? 'duyet' : 'cuaToi');
-  const tabHienThi = thamSo.get('tao') === '1' ? 'cuaToi' : tab;
+  const coHoSo = Boolean(nguoiDung.nhanVienId);
+  const [tab, setTab] = useState(coQuyenDuyet && (!coHoSo || thamSo.get('tao') !== '1') ? 'duyet' : 'cuaToi');
+  const moTabCuaToi = useCallback(() => setTab('cuaToi'), []);
+
+  if (!coQuyenDuyet && !coHoSo) {
+    return <div className="thongBao canhBao">Tài khoản chưa liên kết hồ sơ nhân viên nên không có yêu cầu điều chỉnh công.</div>;
+  }
 
   return (
     <div>
-      {coQuyenDuyet && (
+      {coQuyenDuyet && coHoSo && (
         <div className="tabGachChan">
-          <button type="button" className={tabHienThi === 'duyet' ? 'dangChon' : ''} onClick={() => setTab('duyet')}>
+          <button type="button" className={tab === 'duyet' ? 'dangChon' : ''} onClick={() => setTab('duyet')}>
             Cần duyệt
           </button>
-          <button type="button" className={tabHienThi === 'cuaToi' ? 'dangChon' : ''} onClick={() => setTab('cuaToi')}>
+          <button type="button" className={tab === 'cuaToi' ? 'dangChon' : ''} onClick={() => setTab('cuaToi')}>
             Của tôi
           </button>
         </div>
       )}
-      <DanhSachYeuCau key={tabHienThi} cheDo={tabHienThi} />
+      <DanhSachYeuCau key={tab} cheDo={tab} onMoTao={coHoSo ? moTabCuaToi : undefined} />
     </div>
   );
 }

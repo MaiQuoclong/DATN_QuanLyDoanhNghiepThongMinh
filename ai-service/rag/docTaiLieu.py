@@ -39,7 +39,15 @@ def _docPdf(duongDan: Path) -> str:
     trang = PdfReader(str(duongDan)).pages
     if len(trang) > SO_TRANG_PDF_TOI_DA:
         raise LoiDocTaiLieu(400, f"Tệp PDF vượt quá giới hạn {SO_TRANG_PDF_TOI_DA} trang")
-    return "\n".join((t.extract_text() or "") for t in trang)
+    cacTrang = []
+    tongKyTu = 0
+    for t in trang:
+        chu = t.extract_text() or ""
+        tongKyTu += len(chu) + 1
+        if tongKyTu > DO_DAI_VAN_BAN_TOI_DA:
+            raise LoiDocTaiLieu(400, f"Nội dung tài liệu vượt quá giới hạn {DO_DAI_VAN_BAN_TOI_DA} ký tự")
+        cacTrang.append(chu)
+    return "\n".join(cacTrang)
 
 
 def _docDocx(duongDan: Path) -> str:
@@ -47,9 +55,24 @@ def _docDocx(duongDan: Path) -> str:
         thongTin = tepNen.infolist()
         if len(thongTin) > SO_MUC_DOCX_TOI_DA or sum(m.file_size for m in thongTin) > DUNG_LUONG_DOCX_GIAI_NEN_TOI_DA:
             raise LoiDocTaiLieu(400, "Tệp .docx có dung lượng giải nén vượt quá giới hạn cho phép")
+        # Đọc thực tế theo khối 64KB: không tin header file_size (kẻ tấn công có thể giả mạo header nhỏ hơn thực tế)
+        tongByte = 0
+        for muc in thongTin:
+            with tepNen.open(muc) as luong:
+                while khoi := luong.read(65536):
+                    tongByte += len(khoi)
+                    if tongByte > DUNG_LUONG_DOCX_GIAI_NEN_TOI_DA:
+                        raise LoiDocTaiLieu(400, "Tệp .docx có dung lượng giải nén vượt quá giới hạn cho phép")
     from docx import Document
 
-    return "\n".join(doan.text for doan in Document(str(duongDan)).paragraphs)
+    taiLieu = Document(str(duongDan))
+    cacDong = [doan.text for doan in taiLieu.paragraphs if doan.text.strip()]
+    for bang in taiLieu.tables:
+        for hang in bang.rows:
+            o = [cell.text.strip().replace("\n", " ") for cell in hang.cells]
+            if any(o):
+                cacDong.append(" | ".join(o))
+    return "\n".join(cacDong)
 
 
 def docVanBan(duongDan: Path) -> str:

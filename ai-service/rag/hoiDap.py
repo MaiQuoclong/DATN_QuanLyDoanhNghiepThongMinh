@@ -90,10 +90,11 @@ def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:
         vaiTro = "user" if t["vaiTro"] == "nguoiDung" else "assistant"
         if not tinNhan and vaiTro == "assistant":
             continue
+        noiDung = _khuThe(t["noiDung"])
         if tinNhan and tinNhan[-1]["role"] == vaiTro:
-            tinNhan[-1]["content"] += "\n\n" + t["noiDung"]
+            tinNhan[-1]["content"] += "\n\n" + noiDung
         else:
-            tinNhan.append({"role": vaiTro, "content": t["noiDung"]})
+            tinNhan.append({"role": vaiTro, "content": noiDung})
     # Câu hỏi mới là tin user: lịch sử phải kết thúc bằng assistant để xen kẽ đúng
     if tinNhan and tinNhan[-1]["role"] == "user":
         tinNhan.pop()
@@ -121,6 +122,9 @@ def _laTraLoiChuaQuyDinh(vanBan: str) -> bool:
     "Nghỉ phép 12 ngày/năm; quy chế không đề cập nghỉ bù" vẫn giữ nguồn."""
     vanBan = vanBan.strip()
     if len(vanBan) > DO_DAI_TOI_DA_TRA_LOI_TU_CHOI:
+        return False
+    # B3: Nếu câu trả lời trích dẫn cụ thể Điều/Khoản (vd "Theo Điều 2, quy chế không giới hạn...") thì vẫn là quy định thật
+    if re.search(r"\b(điều|khoản)\s+\d+", vanBan, re.IGNORECASE):
         return False
     cauDau = re.split(r"(?<=[.!?])\s+|\n", vanBan, maxsplit=1)[0]
     khop = _MAU_CHUA_QUY_DINH.search(cauDau)

@@ -6,6 +6,7 @@ const phongBanRepository = require('../repositories/phongBanRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const ktklRepository = require('../repositories/khenThuongKyLuatRepository');
+const luongRepository = require('../repositories/luongRepository');
 const luongService = require('./luongService');
 const { tinhThuongKpi, demSoThangKy } = require('../utils/tinhLuong');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
@@ -45,10 +46,12 @@ function layChuoi(giaTri, nhan, { batBuoc = false, toiDa = 255, toiThieu = 0 } =
   return kq;
 }
 
-// Số thập phân tối đa 2 chữ số trong [toiThieu, toiDa] (DECIMAL(4,2) điểm, DECIMAL(5,2) trọng số)
+// Số thập phân tối đa 2 chữ số trong [toiThieu, toiDa] (DECIMAL(4,2) điểm, DECIMAL(5,2) trọng số).
+// Kiểm tra theo chuỗi để tránh sai số IEEE-754 (vd 9.2 * 100 = 919.9999999999999)
 function laySoThapPhan(giaTri, nhan, toiThieu, toiDa) {
-  const so = typeof giaTri === 'string' && giaTri.trim() !== '' ? Number(giaTri) : giaTri;
-  if (typeof so !== 'number' || !Number.isFinite(so) || so < toiThieu || so > toiDa || Math.round(so * 100) !== so * 100) {
+  const chuoi = typeof giaTri === 'number' || typeof giaTri === 'string' ? String(giaTri).trim() : '';
+  const so = /^\d{1,3}(\.\d{1,2})?$/.test(chuoi) ? Number(chuoi) : NaN;
+  if (!Number.isFinite(so) || so < toiThieu || so > toiDa) {
     throw new LoiUngDung(400, `${nhan} phải là số từ ${toiThieu} đến ${toiDa}, tối đa 2 chữ số thập phân`);
   }
   return so;
@@ -271,18 +274,26 @@ async function xoaChiTieu(nguoiDung, id, diaChiIP) {
 
 // ===================== Phiếu đánh giá =====================
 
-// Người nghiệm thu (docs/phan-quyen.md mục 8, quy tắc 1):
+// Người nghiệm thu (docs/phan-quyen.md mục 8, quy tắc 1 + M9):
 // - Không ai nghiệm thu phiếu của chính mình.
-// - giamDoc: nghiệm thu trưởng bộ phận và mọi phiếu khác (cấp cao nhất, kể cả phòng không có quản lý).
-// - quanLy: nhân viên thuộc phòng mình phụ trách (kể cả phòng con), trừ người đang làm trưởng bộ phận.
-function duocNghiemThu(nguoiDung, phieu, phamViQuanLy) {
+// - giamDoc: nghiệm thu trưởng bộ phận và mọi phiếu khác (cấp cao nhất).
+// - quanLy: nhân viên thuộc phòng mình phụ trách (kể cả phòng con), VÀ Trưởng phòng ban cha được nghiệm thu
+//   Trưởng phòng ban con (phòng ban của phiếu nằm trong phạm vi quản lý nhưng không phải phòng do người duyệt trực tiếp làm trưởng).
+function duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiepIds = []) {
   if (!nguoiDung.nhanVienId || phieu.nhanVienId === nguoiDung.nhanVienId) return false;
   if (laGiamDoc(nguoiDung)) return true;
-  return laQuanLy(nguoiDung) && !phieu.laTruongBoPhan && Array.isArray(phamViQuanLy) && phamViQuanLy.includes(phieu.phongBanId);
+  if (!laQuanLy(nguoiDung) || !Array.isArray(phamViQuanLy) || !phamViQuanLy.includes(phieu.phongBanId)) return false;
+  if (!phieu.laTruongBoPhan) return true;
+  // M9: trưởng phòng ban cha nghiệm thu được trưởng phòng ban con (phòng con != phòng trực tiếp làm trưởng)
+  return Array.isArray(phongTrucTiepIds) && !phongTrucTiepIds.includes(phieu.phongBanId);
 }
 
 async function layPhamViQuanLy(nguoiDung, ketNoi) {
   return laQuanLy(nguoiDung) ? phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId ?? 0, ketNoi) : [];
+}
+
+async function layPhongTrucTiep(nguoiDung, ketNoi) {
+  return laQuanLy(nguoiDung) ? phongBanRepository.layIdPhongBanLamTruong(nguoiDung.nhanVienId ?? 0, ketNoi) : [];
 }
 
 // Quyền tạo/sửa/xóa phiếu nháp: HR toàn công ty, quanLy phòng mình; không thao tác phiếu của chính mình
@@ -292,13 +303,17 @@ function duocQuanTriPhieu(nguoiDung, phieu, phamViQuanTri) {
 }
 
 async function themQuyen(nguoiDung, phieu, ketNoi) {
-  const [phamViQuanLy, phamViQuanTri] = await Promise.all([layPhamViQuanLy(nguoiDung, ketNoi), layPhamViQuanTri(nguoiDung, ketNoi)]);
+  const [phamViQuanLy, phongTrucTiep, phamViQuanTri] = await Promise.all([
+    layPhamViQuanLy(nguoiDung, ketNoi),
+    layPhongTrucTiep(nguoiDung, ketNoi),
+    layPhamViQuanTri(nguoiDung, ketNoi),
+  ]);
   const kyMo = phieu.trangThaiKy === 'DANG_MO';
   return {
     ...phieu,
     quyen: {
       tuCham: kyMo && phieu.trangThai === 'BAN_NHAP' && phieu.nhanVienId === nguoiDung.nhanVienId,
-      nghiemThu: kyMo && phieu.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, phieu, phamViQuanLy),
+      nghiemThu: kyMo && phieu.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep),
       quanTri: kyMo && phieu.trangThai === 'BAN_NHAP' && duocQuanTriPhieu(nguoiDung, phieu, phamViQuanTri),
     },
   };
@@ -307,11 +322,11 @@ async function themQuyen(nguoiDung, phieu, ketNoi) {
 async function layDanhSachPhieu(nguoiDung, boLoc) {
   const phamViPhongBanIds = await layPhamViXem(nguoiDung);
   const { items, tongSo } = await kpiRepository.layDanhSachPhieu({ ...boLoc, phamViPhongBanIds });
-  const phamViQuanLy = await layPhamViQuanLy(nguoiDung);
+  const [phamViQuanLy, phongTrucTiep] = await Promise.all([layPhamViQuanLy(nguoiDung), layPhongTrucTiep(nguoiDung)]);
   return {
     items: items.map((p) => ({
       ...p,
-      duocNghiemThu: p.trangThaiKy === 'DANG_MO' && p.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, p, phamViQuanLy),
+      duocNghiemThu: p.trangThaiKy === 'DANG_MO' && p.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, p, phamViQuanLy, phongTrucTiep),
     })),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };
@@ -572,10 +587,13 @@ async function guiDuyet(nguoiDung, id, diaChiIP) {
 async function kiemTraNguoiNghiemThu(nguoiDung, phieu, ketNoi) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể nghiệm thu');
   if (phieu.nhanVienId === nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Bạn không được tự nghiệm thu phiếu KPI của chính mình');
-  if (!duocNghiemThu(nguoiDung, phieu, await layPhamViQuanLy(nguoiDung, ketNoi))) {
+  const [phamViQuanLy, phongTrucTiep] = await Promise.all([layPhamViQuanLy(nguoiDung, ketNoi), layPhongTrucTiep(nguoiDung, ketNoi)]);
+  if (!duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep)) {
     throw new LoiUngDung(
       403,
-      phieu.laTruongBoPhan ? 'Phiếu của trưởng bộ phận do Ban Giám đốc nghiệm thu' : 'Bạn không có quyền nghiệm thu phiếu này',
+      phieu.laTruongBoPhan
+        ? 'Phiếu của trưởng bộ phận do cấp quản lý trực tiếp hoặc Ban Giám đốc nghiệm thu'
+        : 'Bạn không có quyền nghiệm thu phiếu này',
     );
   }
 }
@@ -631,14 +649,15 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
       ketNoi,
     );
     const ketQua = await layChiTietPhieu(nguoiDung, id, ketNoi);
-    if (bangLuong) {
+    const heSoTrangThai = phieu.trangThaiLamViec === 'THU_VIEC' ? (THAM_SO_KPI.heSoThuongThuViec ?? 0) : 1;
+    const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc, phieu.ngayVaoLam);
+    if (bangLuong && heSoTrangThai > 0 && soThangKy > 0) {
       // Chỉ cộng thưởng KPI vào phiếu của người được nghiệm thu (giữ chỉnh sửa tay của HR trên các phiếu khác).
       // Lương HĐ lấy từ chính phiếu lương để khớp phần tách thưởng khi đọc (luongService.themTachThuong).
-      const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc);
       const kq = await luongService.congThuongPhatVaoPhieuNhap(
         bangLuong,
         phieu.nhanVienId,
-        (phieuLuong) => tinhThuongKpi(xepLoaiChung, phieuLuong.luongCoBan, soThangKy),
+        (phieuLuong) => Math.round(tinhThuongKpi(xepLoaiChung, phieuLuong.luongCoBan, soThangKy) * heSoTrangThai),
         ketNoi,
       );
       if (kq) {
@@ -650,6 +669,16 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã cộng thưởng KPI vào phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+      } else {
+        ketQua.canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangLuong.maBangLuong}, HR cần bấm "Tính lại" để áp dụng thưởng KPI`;
+      }
+    } else if (heSoTrangThai > 0 && soThangKy > 0 && tinhThuongKpi(xepLoaiChung, 1, soThangKy) > 0) {
+      const thang = bayGio.slice(0, 7);
+      const [nam, th] = thang.split('-').map(Number);
+      const cuoiThang = new Date(Date.UTC(nam, th, 0)).toISOString().slice(0, 10);
+      const dsHd = await luongRepository.layNhanVienTinhLuong(`${thang}-01`, cuoiThang, ketNoi, phieu.nhanVienId);
+      if (!dsHd.length) {
+        ketQua.canhBao = `Nhân viên chưa có hợp đồng hiệu lực trong tháng ${thang} nên thưởng KPI sẽ không được cộng tự động vào bảng lương tháng này`;
       }
     }
     return ketQua;

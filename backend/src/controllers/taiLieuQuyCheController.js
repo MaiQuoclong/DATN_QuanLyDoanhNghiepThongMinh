@@ -31,6 +31,11 @@ async function taiLen(req, res) {
   return thanhCong(res, taiLieu, 'Tải lên tài liệu quy chế thành công', 201);
 }
 
+async function capNhat(req, res) {
+  const taiLieu = await taiLieuQuyCheService.capNhat(req.nguoiDung, layId(req), req.body, req.file, req.ip);
+  return thanhCong(res, taiLieu, 'Cập nhật phiên bản tài liệu quy chế thành công');
+}
+
 async function xoa(req, res) {
   const ketQua = await taiLieuQuyCheService.xoa(req.nguoiDung, layId(req), req.ip);
   return thanhCong(res, ketQua, 'Xóa tài liệu quy chế thành công');
@@ -41,4 +46,4 @@ async function lapChiMuc(req, res) {
   return thanhCong(res, ketQua, `Lập chỉ mục tài liệu thành công (${ketQua.soDoan} đoạn)`);
 }
 
-module.exports = { layDanhSach, taiTep, taiLen, xoa, lapChiMuc };
+module.exports = { layDanhSach, taiTep, taiLen, capNhat, xoa, lapChiMuc };

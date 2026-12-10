@@ -7,6 +7,7 @@ import TrangDangNhap from './pages/TrangDangNhap';
 import TrangDoiMatKhau from './pages/TrangDoiMatKhau';
 import TrangTongQuan from './pages/TrangTongQuan';
 import TrangDangPhatTrien from './pages/TrangDangPhatTrien';
+import TrangKhongTimThay from './pages/TrangKhongTimThay';
 import TrangHoSoCuaToi from './pages/nhanSu/TrangHoSoCuaToi';
 import TrangDanhSachNhanVien from './pages/nhanSu/TrangDanhSachNhanVien';
 import TrangChiTietNhanVien from './pages/nhanSu/TrangChiTietNhanVien';
@@ -131,7 +132,7 @@ function App() {
               })}
             </Route>
           ))}
-          <Route path="*" element={<TrangDangPhatTrien tenModule="Không tìm thấy trang" />} />
+          <Route path="*" element={<TrangKhongTimThay />} />
         </Route>
       </Route>
     </Routes>

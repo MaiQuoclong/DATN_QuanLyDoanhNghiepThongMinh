@@ -4,6 +4,8 @@ Chạy: .venv/Scripts/python main.py
 """
 
 import sys
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import uvicorn
@@ -26,7 +28,34 @@ for _luong in (sys.stdout, sys.stderr):
     if hasattr(_luong, "reconfigure"):
         _luong.reconfigure(encoding="utf-8", errors="replace")
 
-app = FastAPI(title="Smart HRM AI Service", docs_url=None, redoc_url=None, openapi_url=None)
+_trangThaiNhung = "DANG_NAP"
+
+
+def _napTruocMoHinhNhung():
+    # Nạp model embedding nền ngay khi khởi động (lần đầu tải ~1.1GB) để request lập chỉ mục/hỏi đáp đầu tiên
+    # không phải chờ; lỗi chỉ ghi log, request sau sẽ thử nạp lại và trả 503 thân thiện
+    global _trangThaiNhung
+    from rag import nhung
+
+    if nhung.tenMoHinhHienTai() == nhung.MO_HINH_GIA:
+        _trangThaiNhung = "SAN_SANG"
+        return
+    try:
+        nhung.nhungCauHoi("khởi động")
+        _trangThaiNhung = "SAN_SANG"
+        print(f"[ai-service] Đã nạp model embedding {nhung.tenMoHinhHienTai()}")
+    except nhung.LoiNhung as loi:
+        _trangThaiNhung = "LOI"
+        print(f"[ai-service] Chưa nạp được model embedding: {loi}")
+
+
+@asynccontextmanager
+async def _vongDoi(_app: FastAPI):
+    threading.Thread(target=_napTruocMoHinhNhung, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Smart HRM AI Service", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_vongDoi)
 
 
 def _phanHoiLoi(code: int, message: str) -> JSONResponse:
@@ -57,10 +86,10 @@ def thanhCong(data=None, message: str = "Thành công") -> dict:
 
 @app.get("/sucKhoe")
 def kiemTraSucKhoe():
-    # Không cần khóa, không lộ cấu hình nhạy cảm: chỉ báo đã có khóa LLM hay chưa
+    # Không cần khóa, không lộ cấu hình nhạy cảm: chỉ báo trạng thái LLM và model embedding
     llm = "DA_CAU_HINH" if daCauHinhLlm() else "CHUA_CAU_HINH"
     return thanhCong(
-        {"mayChu": "HOAT_DONG", "llm": llm, "thoiGian": datetime.now(timezone.utc).isoformat()},
+        {"mayChu": "HOAT_DONG", "llm": llm, "nhung": _trangThaiNhung, "thoiGian": datetime.now(timezone.utc).isoformat()},
         "AI service đang hoạt động",
     )
 
@@ -82,22 +111,5 @@ routerNoiBo.include_router(routerBaoCao)
 app.include_router(routerNoiBo)
 
 
-def _napTruocMoHinhNhung():
-    # Nạp model embedding nền ngay khi khởi động (lần đầu tải ~1.1GB) để request lập chỉ mục/hỏi đáp đầu tiên
-    # không phải chờ; lỗi chỉ ghi log, request sau sẽ thử nạp lại và trả 503 thân thiện
-    from rag import nhung
-
-    if nhung.tenMoHinhHienTai() == nhung.MO_HINH_GIA:
-        return
-    try:
-        nhung.nhungCauHoi("khởi động")
-        print(f"[ai-service] Đã nạp model embedding {nhung.tenMoHinhHienTai()}")
-    except nhung.LoiNhung as loi:
-        print(f"[ai-service] Chưa nạp được model embedding: {loi}")
-
-
 if __name__ == "__main__":
-    import threading
-
-    threading.Thread(target=_napTruocMoHinhNhung, daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=layCauHinh().cong)

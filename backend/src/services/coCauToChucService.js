@@ -14,8 +14,8 @@ function xemDinhBien(vaiTro) {
   return vaiTro.includes('HR') || vaiTro.includes('giamDoc');
 }
 
-function locViTri(viTri, vaiTro) {
-  if (xemDinhBien(vaiTro)) return viTri;
+function locViTri(viTri, duocXemDinhBien) {
+  if (duocXemDinhBien) return viTri;
   return viTri.map((vt) => {
     const ketQua = { ...vt };
     COT_CHI_HR.forEach((cot) => delete ketQua[cot]);
@@ -51,12 +51,19 @@ async function layDanhSachPhongBan(boLoc) {
   return boLoc.trangThai ? tatCa.filter((pb) => pb.trangThai === boLoc.trangThai) : tatCa;
 }
 
-async function layChiTietPhongBan(vaiTro, id) {
+async function layChiTietPhongBan(vaiTroHoacNguoiDung, id) {
+  const vaiTro = Array.isArray(vaiTroHoacNguoiDung) ? vaiTroHoacNguoiDung : (vaiTroHoacNguoiDung?.vaiTro ?? []);
+  const nhanVienId = Array.isArray(vaiTroHoacNguoiDung) ? null : (vaiTroHoacNguoiDung?.nhanVienId ?? null);
   const phongBan = await phongBanRepository.layPhongBanTheoId(id);
   if (!phongBan) throw new LoiUngDung(404, 'Không tìm thấy phòng ban');
   const tongQuanSo = await phongBanRepository.layTongQuanSo(id);
   const viTri = await phongBanRepository.layDanhSachViTri({ phongBanId: id });
-  return { ...phongBan, tongQuanSo, viTri: locViTri(viTri, vaiTro) };
+  // S2: HR/giamDoc xem định biên mọi phòng; quanLy xem định biên phòng ban thuộc phạm vi mình phụ trách
+  let duocXem = xemDinhBien(vaiTro);
+  if (!duocXem && vaiTro.includes('quanLy') && nhanVienId) {
+    duocXem = (await phongBanRepository.layPhongBanQuanLy(nhanVienId)).includes(id);
+  }
+  return { ...phongBan, tongQuanSo, viTri: locViTri(viTri, duocXem) };
 }
 
 function layDanhSachChucDanh(boLoc) {
@@ -113,7 +120,10 @@ async function themPhongBan(nguoiDung, { maPhongBan, tenPhongBan, phongBanChaId 
 // Sửa tên / đổi phòng ban cha (phongBanChaId = null -> thành phòng ban gốc). Mã phòng ban cố định.
 async function suaPhongBan(nguoiDung, id, body, diaChiIP) {
   const truong = {};
-  if (body.tenPhongBan !== undefined) truong.tenPhongBan = String(body.tenPhongBan).trim();
+  if (body.tenPhongBan !== undefined) {
+    if (typeof body.tenPhongBan !== 'string') throw new LoiUngDung(400, 'Tên phòng ban phải là chuỗi ký tự');
+    truong.tenPhongBan = body.tenPhongBan.trim();
+  }
   if (body.phongBanChaId !== undefined)
     truong.phongBanChaId = body.phongBanChaId === null || body.phongBanChaId === '' ? null : Number(body.phongBanChaId);
   if (Object.keys(truong).length === 0) throw new LoiUngDung(400, 'Không có thông tin nào để cập nhật');
@@ -171,6 +181,10 @@ async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
       await kiemTraPhongBanCha(phongBan.phongBanChaId, ketNoi);
     }
     await phongBanRepository.capNhatPhongBan(id, truong, ketNoi);
+    // S3: ngừng phòng ban tự động ngừng mọi vị trí chucdanhphongban đang áp dụng bên trong
+    if (trangThai === 'NGUNG_HOAT_DONG') {
+      await phongBanRepository.ngungViTriTheoPhongBan(id, ketNoi);
+    }
     const hanhDong = trangThai === 'NGUNG_HOAT_DONG' ? 'NGUNG_PHONG_BAN' : 'KICH_HOAT_PHONG_BAN';
     await themNhatKy(nguoiDung.nguoiDungId, hanhDong, diaChiIP, phongBan.maPhongBan, ketNoi);
   });
@@ -217,8 +231,8 @@ async function thuHoiQuanLyNeuHetPhong(nguoiDung, nhanVienId, phongBanBoQuaId, d
   }
 }
 
-// Người được bổ nhiệm phải đang làm việc trong chính phòng ban đó; không tự bổ nhiệm mình
-async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP) {
+// Người được bổ nhiệm phải đang làm việc; mặc định thuộc chính phòng ban đó, hoặc bật kiemNhiem = true để kiêm nhiệm trưởng phòng khác
+async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, kiemNhiem = false) {
   const nvId = Number(nhanVienId);
   if (nguoiDung.nhanVienId === nvId) throw new LoiUngDung(403, 'Không được tự bổ nhiệm chính mình');
   await chayTransaction(async (ketNoi) => {
@@ -238,14 +252,19 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP) 
     if (nhanVien.trangThaiTaiKhoan === 'KHOA') {
       throw new LoiUngDung(409, 'Tài khoản của nhân viên đang bị khóa, cần Admin mở khóa trước khi bổ nhiệm');
     }
-    if (nhanVien.phongBanId !== phongBanId) {
-      throw new LoiUngDung(409, `Nhân viên thuộc ${nhanVien.tenPhongBan}, cần điều chuyển vào ${phongBan.tenPhongBan} trước khi bổ nhiệm`);
+    const laKiemNhiem = nhanVien.phongBanId !== phongBanId;
+    if (laKiemNhiem && !kiemNhiem) {
+      throw new LoiUngDung(
+        409,
+        `Nhân viên thuộc ${nhanVien.tenPhongBan}, cần điều chuyển vào ${phongBan.tenPhongBan} hoặc chọn bổ nhiệm kiêm nhiệm`,
+      );
     }
 
     if (phongBan.truongBoPhanId) await thuHoiQuanLyNeuHetPhong(nguoiDung, phongBan.truongBoPhanId, phongBanId, diaChiIP, ketNoi);
     await phongBanRepository.capNhatPhongBan(phongBanId, { truongBoPhanId: nvId }, ketNoi);
     await ganQuanLyNeuChuaCo(nguoiDung, nhanVien, diaChiIP, ketNoi);
-    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${phongBan.truongBoPhanId ? ` (thay nhanVienId=${phongBan.truongBoPhanId})` : ''}`;
+    const ghiChuKiemNhiem = laKiemNhiem ? ` [kiêm nhiệm từ ${nhanVien.tenPhongBan}]` : '';
+    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${ghiChuKiemNhiem}${phongBan.truongBoPhanId ? ` (thay nhanVienId=${phongBan.truongBoPhanId})` : ''}`;
     await themNhatKy(nguoiDung.nguoiDungId, 'BO_NHIEM_TRUONG_BO_PHAN', diaChiIP, chiTiet, ketNoi);
   });
   return layChiTietPhongBan(nguoiDung.vaiTro, phongBanId);
@@ -310,7 +329,8 @@ async function suaChucDanh(nguoiDung, id, body, diaChiIP) {
   const truong = {};
   ['tenChucDanh', 'capBac'].forEach((cot) => {
     if (body[cot] === undefined) return;
-    truong[cot] = String(body[cot]).trim();
+    if (typeof body[cot] !== 'string') throw new LoiUngDung(400, `Trường ${cot} phải là chuỗi ký tự`);
+    truong[cot] = body[cot].trim();
     if (!truong[cot]) throw new LoiUngDung(400, `Trường ${cot} không được để trống`);
   });
   const trangThaiMoi = layTrangThaiTuyChon(body.trangThai, TRANG_THAI_CHUC_DANH);

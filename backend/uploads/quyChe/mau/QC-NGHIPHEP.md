@@ -11,10 +11,11 @@ Mã tài liệu: QC-NGHIPHEP. Quy định về quỹ phép năm, các loại ngh
 ### Điều 2. Các loại nghỉ
 1. Nghỉ phép năm: có hưởng lương, trừ vào quỹ phép năm; mỗi đơn không vượt số ngày phép còn lại (đã trừ các đơn đang chờ duyệt), không giới hạn số ngày mỗi đơn. Việc nghỉ gộp nhiều năm do hai bên thỏa thuận, tối đa 03 năm một lần (khoản 4 Điều 113 Bộ luật Lao động 2019).
 2. Nghỉ ốm: hưởng chế độ bảo hiểm xã hội, cần giấy xác nhận của cơ sở y tế, không trừ quỹ phép năm. Tổng số ngày nghỉ ốm trong một năm tối đa 30 ngày nếu thâm niên dưới 15 năm, 40 ngày nếu thâm niên từ đủ 15 năm đến dưới 30 năm, 60 ngày nếu thâm niên từ đủ 30 năm trở lên (Điều 43 Luật Bảo hiểm xã hội 2024); thời gian đóng bảo hiểm xã hội trên hệ thống được tính xấp xỉ bằng thâm niên tại công ty, tính từ ngày vào làm đến ngày 01/01 của năm nghỉ.
-3. Nghỉ kết hôn: bản thân kết hôn được nghỉ 03 ngày, có hưởng lương (Điều 115 Bộ luật Lao động 2019). Trên hệ thống, tổng số ngày nghỉ kết hôn tối đa 03 ngày mỗi năm; trường hợp phát sinh thêm trong năm, người lao động liên hệ bộ phận Nhân sự.
-4. Nghỉ việc tang: bố đẻ, mẹ đẻ, bố vợ, mẹ vợ hoặc bố chồng, mẹ chồng chết; vợ hoặc chồng chết; con chết được nghỉ 03 ngày, có hưởng lương. Trên hệ thống, tổng số ngày nghỉ việc tang tối đa 03 ngày mỗi năm; trường hợp phát sinh thêm trong năm, người lao động liên hệ bộ phận Nhân sự.
+3. Nghỉ kết hôn: bản thân kết hôn được nghỉ 03 ngày, có hưởng lương (Điều 115 Bộ luật Lao động 2019). Trên hệ thống, giới hạn 03 ngày áp dụng theo từng đơn/sự kiện (không cộng dồn theo năm).
+4. Nghỉ việc tang: bố đẻ, mẹ đẻ, bố vợ, mẹ vợ hoặc bố chồng, mẹ chồng chết; vợ hoặc chồng chết; con chết được nghỉ 03 ngày, có hưởng lương. Trên hệ thống, giới hạn 03 ngày áp dụng theo từng đơn/sự kiện (không cộng dồn theo năm).
 5. Nghỉ không lương: cần thỏa thuận với quản lý trực tiếp, không giới hạn số ngày (khoản 3 Điều 115 Bộ luật Lao động 2019).
-6. Số ngày tối đa mỗi năm của các loại nghỉ không trừ quỹ phép năm tính cả đơn đã duyệt và đơn đang chờ duyệt; đơn bị từ chối hoặc đã hủy không được tính.
+6. Nghỉ thai sản: thực hiện theo Luật Bảo hiểm xã hội, giới hạn tối đa 180 ngày mỗi đơn/sự kiện, không trừ quỹ phép năm.
+7. Số ngày tối đa mỗi năm của loại nghỉ ốm đau tính cả đơn đã duyệt và đơn đang chờ duyệt; đơn bị từ chối hoặc đã hủy không được tính. Các loại nghỉ theo sự kiện (kết hôn, việc tang, thai sản) kiểm tra tối đa theo từng đơn.
 
 ### Điều 3. Cách tính số ngày nghỉ
 1. Số ngày nghỉ chỉ tính ngày làm việc; thứ Bảy, Chủ nhật và ngày lễ, Tết nằm trong khoảng nghỉ không bị tính.

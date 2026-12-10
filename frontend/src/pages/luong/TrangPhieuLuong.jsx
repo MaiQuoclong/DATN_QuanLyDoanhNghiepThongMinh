@@ -15,13 +15,20 @@ function TrangPhieuLuong() {
   const [dangXem, setDangXem] = useState(null);
 
   useEffect(() => {
+    let daHuy = false;
     goiApi
       .get('/phieuLuong/cuaToi', { params: { nam } })
       .then((kq) => {
+        if (daHuy) return;
         setDsPhieu(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        if (!daHuy) setLoi(e.message);
+      });
+    return () => {
+      daHuy = true;
+    };
   }, [nam]);
 
   const cot = [

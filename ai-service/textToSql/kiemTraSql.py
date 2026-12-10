@@ -85,6 +85,8 @@ HAM_CAM = {
     "REGEXP_REPLACE",
     "REGEXP_SUBSTR",
     "REGEXP_INSTR",
+    "WEIGHT_STRING",
+    "REPLACE",
 }
 
 # Hàm CURRENT_* chỉ cho phép ngày/giờ (chặn CURRENT_USER, CURRENT_SCHEMA = DATABASE(), CURRENT_VERSION = VERSION())
@@ -204,9 +206,11 @@ def _kiemTraCauTruc(goc: exp.Expression) -> None:
             if soJoin > SO_JOIN_TOI_DA:
                 raise LoiSqlKhongHopLe("Câu truy vấn ghép quá nhiều bảng")
             kieu = str(node.args.get("kind") or "").upper()
-            if kieu == "CROSS":
-                raise LoiSqlKhongHopLe("Không hỗ trợ phép ghép tích Đề-các (CROSS JOIN)")
-        if isinstance(node, exp.RegexpLike):
+            phuongThuc = str(node.args.get("method") or "").upper()
+            khongDieuKien = node.args.get("on") is None and node.args.get("using") is None
+            if kieu == "CROSS" or phuongThuc == "NATURAL" or (khongDieuKien and kieu in {"INNER", "STRAIGHT", "STRAIGHT_JOIN"}):
+                raise LoiSqlKhongHopLe("Không hỗ trợ phép ghép tích Đề-các hoặc NATURAL JOIN")
+        if isinstance(node, exp.RegexpLike) or type(node).__name__.startswith("Regexp"):
             raise LoiSqlKhongHopLe("Không được dùng biểu thức chính quy (REGEXP/RLIKE)")
         if isinstance(node, exp.Func):
             ten = _tenHam(node)
@@ -341,6 +345,9 @@ def _truyVanThayThe(tenBang: str, phamVi: _PhamVi) -> str:
             sql += f" WHERE id = {phamVi.nhanVienId}"
         return sql
     if cheDo == TOAN_CONG_TY:
+        # hopdonglaodong có GRANT theo cột (ẩn duongDanFileHopDong): viết lại giống nhanvien để SELECT * không lỗi 1143
+        if tenBang == "hopdonglaodong":
+            return f"SELECT {', '.join(cotCuaBang('hopdonglaodong'))} FROM hopdonglaodong"
         return ""
     if tenBang in BANG_BAN_THAN_PHONG_BAN:
         return _bangCuaBanThan(tenBang, phamVi)
@@ -390,25 +397,31 @@ def _giaTriSo(node: exp.Expression | None) -> int | None:
 
 
 def _epLimit(goc: exp.Expression, gioiHanDong: int) -> exp.Expression:
+    # Kiểm tra mọi LIMIT/OFFSET trong toàn cây (kể cả bên trong UNION/subquery) trước khi bọc gốc
+    for nodeLimit in goc.find_all(exp.Limit):
+        soDong = _giaTriSo(nodeLimit.expression)
+        if soDong is None or soDong < 0:
+            raise LoiSqlKhongHopLe("LIMIT phải là số nguyên không âm")
+        if nodeLimit.args.get("offset") is not None:
+            off = _giaTriSo(nodeLimit.args["offset"])
+            if off is None or not 0 <= off <= OFFSET_TOI_DA:
+                raise LoiSqlKhongHopLe(f"OFFSET tối đa {OFFSET_TOI_DA}")
+    for nodeOffset in goc.find_all(exp.Offset):
+        off = _giaTriSo(nodeOffset.expression)
+        if off is None or not 0 <= off <= OFFSET_TOI_DA:
+            raise LoiSqlKhongHopLe(f"OFFSET tối đa {OFFSET_TOI_DA}")
+
     if isinstance(goc, exp.SetOperation):
         # UNION: bọc ngoài để LIMIT áp cho toàn bộ kết quả
         goc = exp.select("*").from_(goc.subquery("ketQua"))
 
     limit = goc.args.get("limit")
-    offset = goc.args.get("offset")
-    offsetSo = _giaTriSo(offset.expression) if isinstance(offset, exp.Offset) else None
     if isinstance(limit, exp.Limit):
-        if limit.args.get("offset") is not None:
-            offsetSo = _giaTriSo(limit.args["offset"])
         soDong = _giaTriSo(limit.expression)
         if soDong is None or soDong > gioiHanDong:
             limit.set("expression", exp.Literal.number(gioiHanDong))
-        elif soDong < 0:
-            raise LoiSqlKhongHopLe("LIMIT phải là số nguyên không âm")
     else:
         goc = goc.limit(gioiHanDong)
-    if offsetSo is not None and not 0 <= offsetSo <= OFFSET_TOI_DA:
-        raise LoiSqlKhongHopLe(f"OFFSET tối đa {OFFSET_TOI_DA}")
     return goc
 
 

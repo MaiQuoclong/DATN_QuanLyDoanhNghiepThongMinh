@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, SendHorizontal } from 'lucide-react';
+import { Bot, SendHorizontal, Square } from 'lucide-react';
 import NutBam from '../NutBam';
 import TinNhan from './TinNhan';
 
@@ -8,26 +8,37 @@ const GOI_Y = [
   'Nghỉ kết hôn được mấy ngày?',
   'Đơn nghỉ phép dài hơn 5 ngày do ai duyệt?',
   'Đi làm muộn bị xử lý thế nào?',
-  // Quy chế mẫu không có ngày trả lương (AI trả "chưa quy định") → gợi ý demo tạo đơn qua chat
-  'Xin nghỉ phép ngày mai vì việc gia đình',
+  'Ngày trả lương hằng tháng và thưởng KPI tính thế nào?',
   'Tôi còn mấy ngày phép?',
-  'Xin nghỉ phép năm thứ 6 tuần sau vì việc gia đình',
-  'Hôm qua tôi quên check-out lúc 17:30',
+  'Xin nghỉ phép năm thứ 4 tuần sau vì việc gia đình',
+  'Thứ 2 tuần này tôi quên check-out lúc 17:30',
 ];
 
-// Khung chat: danh sách tin nhắn (tự cuộn xuống cuối) + ô nhập. Enter gửi, Shift+Enter xuống dòng.
-function KhungChat({ tieuDe, tinNhan, dangTaiTin, dangGui, onGui, onXacNhanBanNhap, onHuyBanNhap }) {
+// Khung chat: danh sách tin nhắn (tự cuộn mượt xuống cuối) + ô nhập. Enter gửi, Shift+Enter xuống dòng.
+function KhungChat({ tieuDe, tinNhan, dangTaiTin, dangGui, onGui, onDung, onXacNhanBanNhap, onHuyBanNhap }) {
   const [cauHoi, setCauHoi] = useState('');
+  const [giayCho, setGiayCho] = useState(0);
   const cuoiDanhSach = useRef(null);
 
   useEffect(() => {
-    cuoiDanhSach.current?.scrollIntoView({ block: 'end' });
+    cuoiDanhSach.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [tinNhan, dangGui]);
+
+  useEffect(() => {
+    if (!dangGui) return undefined;
+    const batDau = Date.now();
+    const hen = setInterval(() => setGiayCho(Math.floor((Date.now() - batDau) / 1000)), 1000);
+    return () => {
+      clearInterval(hen);
+      setGiayCho(0);
+    };
+  }, [dangGui]);
 
   const gui = async (noiDung = cauHoi) => {
     if (!noiDung.trim() || dangGui) return;
     const daGui = await onGui(noiDung);
     if (daGui) setCauHoi('');
+    else if (!cauHoi.trim()) setCauHoi(noiDung);
   };
 
   const xuLyPhim = (e) => {
@@ -59,7 +70,16 @@ function KhungChat({ tieuDe, tinNhan, dangTaiTin, dangGui, onGui, onXacNhanBanNh
         {tinNhan.map((t) => (
           <TinNhan key={t.id} tinNhan={t} onXacNhanBanNhap={onXacNhanBanNhap} onHuyBanNhap={onHuyBanNhap} />
         ))}
-        {dangGui && <div className="trangThaiChat dangTraLoi">Trợ lý AI đang xử lý...</div>}
+        {dangGui && (
+          <div className="dongTinNhan troLy">
+            <div className="anhDaiDienChat">
+              <Bot size={16} />
+            </div>
+            <div className="bongTinNhan" style={{ color: 'var(--mauChuPhu)', fontStyle: 'italic' }}>
+              {giayCho < 4 ? 'Trợ lý AI đang phân tích câu hỏi...' : `Đang tổng hợp câu trả lời từ AI (${giayCho}s)...`}
+            </div>
+          </div>
+        )}
         <div ref={cuoiDanhSach} />
       </div>
       <div className="oNhapChat">
@@ -77,9 +97,15 @@ function KhungChat({ tieuDe, tinNhan, dangTaiTin, dangGui, onGui, onXacNhanBanNh
           <span className="chuPhu">
             {cauHoi.length}/{DO_DAI_TOI_DA}
           </span>
-          <NutBam bieuTuong={SendHorizontal} onClick={() => gui()} disabled={dangGui || !cauHoi.trim()}>
-            Gửi
-          </NutBam>
+          {dangGui ? (
+            <NutBam bienThe="phu" bieuTuong={Square} onClick={onDung}>
+              Dừng
+            </NutBam>
+          ) : (
+            <NutBam bieuTuong={SendHorizontal} onClick={() => gui()} disabled={!cauHoi.trim()}>
+              Gửi
+            </NutBam>
+          )}
         </div>
       </div>
     </section>

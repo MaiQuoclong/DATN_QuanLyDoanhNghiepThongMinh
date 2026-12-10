@@ -4,7 +4,9 @@ const luongRepository = require('../repositories/luongRepository');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { khoangNgayCuaThang, thangHienTai } = require('../utils/ngayThang');
+const { daKhaiBaoNgayLe } = require('../utils/ngayLe');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
+const { THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const {
   demNgayCongChuan,
   tinhNgayCong,
@@ -32,13 +34,17 @@ function themChiTiet(phieu, ngayCongChuan) {
   return { ...phieu, ...tinhChiTietPhieu(phieu, ngayCongChuan) };
 }
 
-// Tổng thưởng KPI theo nhân viên từ các phiếu KPI nghiệm thu trong tháng (lương HĐ lấy từ phiếu lương / hợp đồng)
+// Tổng thưởng KPI theo nhân viên từ các phiếu KPI nghiệm thu trong tháng (lương HĐ lấy từ phiếu lương / hợp đồng).
+// Tính theo số tháng làm việc thực tế trong kỳ (từ MAX(ngayBatDau, ngayVaoLam)); thử việc nhân hệ số heSoThuongThuViec.
 function tongThuongKpiTheoNhanVien(cacPhieuKpi, luongCoBanTheoNhanVien) {
   const tong = new Map();
   for (const k of cacPhieuKpi) {
     const luongCoBan = luongCoBanTheoNhanVien.get(k.nhanVienId);
     if (luongCoBan === undefined) continue;
-    const tien = tinhThuongKpi(k.xepLoaiChung, luongCoBan, demSoThangKy(k.ngayBatDau, k.ngayKetThuc));
+    const heSoTrangThai = k.trangThaiLamViec === 'THU_VIEC' ? THAM_SO_KPI.heSoThuongThuViec : 1;
+    if (!heSoTrangThai) continue;
+    const soThang = demSoThangKy(k.ngayBatDau, k.ngayKetThuc, k.ngayVaoLam);
+    const tien = Math.round(tinhThuongKpi(k.xepLoaiChung, luongCoBan, soThang) * heSoTrangThai);
     tong.set(k.nhanVienId, (tong.get(k.nhanVienId) ?? 0) + tien);
   }
   return tong;
@@ -80,8 +86,9 @@ function themChiTietBang(bang) {
 async function sinhPhieu(bangId, thang, ketNoi) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   const ngayCongChuan = demNgayCongChuan(thang);
-  const [cacNhanVien, chamCong, donNghi, thuongPhat, phieuKpi] = await Promise.all([
+  const [cacNhanVien, tatCaHopDong, chamCong, donNghi, thuongPhat, phieuKpi] = await Promise.all([
     luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi),
+    luongRepository.layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layChamCongTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layDonNghiDaDuyetTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layThuongPhatTrongThang(tuNgay, denNgay, ketNoi),
@@ -89,22 +96,60 @@ async function sinhPhieu(bangId, thang, ketNoi) {
   ]);
   if (!cacNhanVien.length) throw new LoiUngDung(409, `Tháng ${thang} không có nhân viên nào có hợp đồng hiệu lực để tính lương`);
 
+  const hopDongTheoNv = new Map();
+  for (const hd of tatCaHopDong) {
+    if (!hopDongTheoNv.has(hd.nhanVienId)) hopDongTheoNv.set(hd.nhanVienId, []);
+    hopDongTheoNv.get(hd.nhanVienId).push(hd);
+  }
+
   // Thưởng KPI cộng chung với khen thưởng − kỷ luật vào cột thuongKPI
   const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map(cacNhanVien.map((nv) => [nv.nhanVienId, nv.luongCoBan])));
   let tong = 0;
   const biCat = [];
   for (const nv of cacNhanVien) {
     const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId);
-    const soNgayCongThucTe = tinhNgayCong(
-      thang,
-      new Set(banGhi.map((c) => c.ngayChamCong)),
-      donNghi.filter((d) => d.nhanVienId === nv.nhanVienId),
-    );
+    const donNghiNv = donNghi.filter((d) => d.nhanVienId === nv.nhanVienId);
+    const soNgayCongThucTe = tinhNgayCong(thang, new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), donNghiNv);
+    const tongGioLamThem = banGhi.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
+
+    // D5: Nếu NV đổi hợp đồng giữa tháng (>=2 HĐ nối tiếp), tính luongCoBan & mucPhuCap bình quân gia quyền theo từng khoảng hiệu lực
+    let luongCoBanAp = nv.luongCoBan;
+    let mucPhuCapAp = nv.mucPhuCap;
+    const dsHd = hopDongTheoNv.get(nv.nhanVienId) ?? [];
+    if (dsHd.length >= 2 && soNgayCongThucTe > 0) {
+      let tongLuongTheoCong = 0;
+      let tongPhuCapPhanBo = 0;
+      let tongCongDaPhanBo = 0;
+      for (const hd of dsHd) {
+        const dau = hd.ngayBatDau > tuNgay ? hd.ngayBatDau : tuNgay;
+        const cuoi = hd.ngayKetThuc && hd.ngayKetThuc < denNgay ? hd.ngayKetThuc : denNgay;
+        if (dau > cuoi) continue;
+        const bgDoan = banGhi.filter((c) => c.ngayChamCong >= dau && c.ngayChamCong <= cuoi);
+        const dnDoan = donNghiNv
+          .filter((d) => d.ngayBatDau <= cuoi && d.ngayKetThuc >= dau)
+          .map((d) => ({
+            ...d,
+            ngayBatDau: d.ngayBatDau < dau ? dau : d.ngayBatDau,
+            ngayKetThuc: d.ngayKetThuc > cuoi ? cuoi : d.ngayKetThuc,
+          }));
+        const congDoan = tinhNgayCong(thang, new Map(bgDoan.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), dnDoan);
+        tongLuongTheoCong += hd.luongCoBan * congDoan;
+        tongPhuCapPhanBo += hd.mucPhuCap * congDoan;
+        tongCongDaPhanBo += congDoan;
+      }
+      if (tongCongDaPhanBo > 0) {
+        luongCoBanAp = Math.round(tongLuongTheoCong / tongCongDaPhanBo);
+        mucPhuCapAp = Math.round(tongPhuCapPhanBo / tongCongDaPhanBo);
+      }
+    }
+
     const phieu = lapPhieu(
       {
-        luongCoBan: nv.luongCoBan,
-        mucPhuCap: nv.mucPhuCap,
+        luongCoBan: luongCoBanAp,
+        mucPhuCap: mucPhuCapAp,
+        loaiHopDong: nv.loaiHopDong,
         soNgayCongThucTe,
+        tongGioLamThem,
         gioLamThemQuyDoi: tinhGioLamThemQuyDoi(banGhi),
         thuongPhat: (thuongPhat.get(nv.nhanVienId) ?? 0) + (thuongKpi.get(nv.nhanVienId) ?? 0),
       },
@@ -167,9 +212,17 @@ async function layChiTietBang(id, boLoc) {
   const bang = await luongRepository.layBangTheoId(id);
   if (!bang) throw new LoiUngDung(404, 'Không tìm thấy bảng lương');
   const chiTiet = themChiTietBang(bang);
+  // M1: khi bảng lương đang ở BAN_NHAP, tra lý do trả lại gần nhất của Giám đốc để HR thấy ngay
+  let lyDoTraLaiGanNhat = null;
+  if (bang.trangThai === 'BAN_NHAP') {
+    const nkTraLai = await nhatKyRepository.layChiTietHanhDongGanNhat('TRA_LAI_BANG_LUONG', `${bang.maBangLuong}: `);
+    if (nkTraLai?.chiTiet) {
+      lyDoTraLaiGanNhat = nkTraLai.chiTiet.slice(`${bang.maBangLuong}: `.length).trim() || null;
+    }
+  }
   const { items, tongSo } = await luongRepository.layPhieuTheoBang(id, boLoc);
   return {
-    bangLuong: chiTiet,
+    bangLuong: { ...chiTiet, lyDoTraLaiGanNhat },
     items: (await themTachThuong(items)).map((p) => themChiTiet(p, chiTiet.ngayCongChuan)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };
@@ -180,6 +233,12 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   canHoSo(nguoiDung);
   if (thang >= thangHienTai()) throw new LoiUngDung(409, 'Chỉ lập bảng lương cho tháng đã kết thúc');
   const [nam, soThang] = thang.split('-').map(Number);
+  if (nam >= 2028 && !daKhaiBaoNgayLe(nam)) {
+    throw new LoiUngDung(
+      409,
+      `Năm ${nam} chưa khai báo lịch ngày lễ âm lịch (Tết/Giỗ Tổ) trong thamSoNghiepVu.js, cần cập nhật trước khi lập bảng lương`,
+    );
+  }
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
   const id = await chayTransaction(async (ketNoi) => {
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
@@ -288,11 +347,12 @@ async function chanBangCuHonHopDong(bang, ketNoi) {
 // Cảnh báo cho HR sau khi đổi hợp đồng: các bảng lương của tháng trong khoảng ảnh hưởng [tuNgay, denNgay] (denNgay null =
 // không giới hạn) mà nhân viên có phiếu hoặc nay đủ điều kiện tính lương. Gọi trong transaction hợp đồng (chỉ đọc,
 // không khóa bảng lương -> không tạo vòng khóa với lập/tính lại bảng). Không có bảng nào -> null.
-async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi) {
+async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi, { boQuaDaDuyetQuaKhu = false } = {}) {
   if (denNgay && denNgay < tuNgay) return null;
   const nhap = [];
   const choDuyet = [];
   const daDuyet = [];
+  const thangNay = thangHienTai();
   const cacBang = await luongRepository.layBangGiaoKhoang(tuNgay, denNgay, ketNoi);
   const coPhieu = await luongRepository.layBangCoPhieuCuaNhanVien(
     nhanVienId,
@@ -300,7 +360,9 @@ async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi) {
     ketNoi,
   );
   for (const bang of cacBang) {
-    const thang = khoangNgayCuaThang(maThang(bang.thang, bang.nam));
+    const thangChuoi = maThang(bang.thang, bang.nam);
+    if (boQuaDaDuyetQuaKhu && bang.trangThai === 'DA_DUYET' && thangChuoi < thangNay) continue;
+    const thang = khoangNgayCuaThang(thangChuoi);
     // Chưa có phiếu thì mới cần xét nay có đủ điều kiện tính lương không
     const lienQuan =
       coPhieu.has(bang.id) || (await luongRepository.layNhanVienTinhLuong(thang.tuNgay, thang.denNgay, ketNoi, nhanVienId)).length > 0;
@@ -335,6 +397,8 @@ async function duyetBang(nguoiDung, id, diaChiIP) {
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ duyệt được bảng lương đang chờ duyệt');
+    // Khóa chia sẻ hợp đồng TRƯỚC câu SELECT thường đầu tiên (chanNguoiLapDuyet) để REPEATABLE READ không đọc snapshot cũ
+    await khoaHopDongTheoThang(maThang(bang.thang, bang.nam), ketNoi);
     await chanNguoiLapDuyet(nguoiDung, bang, ketNoi, 'duyệt');
     await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'DA_DUYET', nguoiDung.nhanVienId, ketNoi);
@@ -387,6 +451,8 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
   if (body.luongLamThemOT !== undefined) moi.luongLamThemOT = laySoTien(body.luongLamThemOT, 'Lương làm thêm');
   if (body.thuongKPI !== undefined) moi.thuongKPI = laySoTien(body.thuongKPI, 'Thưởng/phạt', true);
   if (body.tongPhuCap !== undefined) moi.tongPhuCap = laySoTien(body.tongPhuCap, 'Phụ cấp');
+  if (body.khauTruBaoHiem !== undefined) moi.khauTruBaoHiem = laySoTien(body.khauTruBaoHiem, 'Khấu trừ bảo hiểm');
+  if (body.khauTruThueTNCN !== undefined) moi.khauTruThueTNCN = laySoTien(body.khauTruThueTNCN, 'Thuế TNCN');
   if (!Object.keys(moi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
 
   const banDau = await luongRepository.layPhieuTheoId(id);
@@ -414,13 +480,18 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
         if (moi.tongPhuCap !== phieu.tongPhuCap) thayDoi.push('tongPhuCap');
       }
     }
-    // Đổi ngày công -> tính lại bảo hiểm theo cùng quy tắc khi lập bảng
-    if (moi.soNgayCongThucTe !== undefined) {
-      moi.khauTruBaoHiem = tinhBaoHiem(phieu.luongCoBan, moi.soNgayCongThucTe, ngayCongChuan);
+    // Đổi ngày công -> tính lại bảo hiểm theo cùng quy tắc khi lập bảng (trừ khi HR tự nhập tay khauTruBaoHiem)
+    if (moi.soNgayCongThucTe !== undefined && moi.khauTruBaoHiem === undefined) {
+      const { tuNgay, denNgay } = khoangNgayCuaThang(maThang(bang.thang, bang.nam));
+      const [hopDong] = await luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, phieu.nhanVienId);
+      moi.khauTruBaoHiem = tinhBaoHiem(phieu.luongCoBan, moi.soNgayCongThucTe, ngayCongChuan, hopDong?.loaiHopDong);
       if (moi.khauTruBaoHiem !== phieu.khauTruBaoHiem) thayDoi.push('khauTruBaoHiem');
     }
     const sauSua = { ...phieu, ...moi };
-    sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan);
+    // Nếu HR không tự nhập thuế TNCN (vd giảm trừ người phụ thuộc) thì tự tính lại theo thu nhập mới
+    if (moi.khauTruThueTNCN === undefined) {
+      sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan);
+    }
     if (tinhChiTietPhieu(sauSua, ngayCongChuan).thucLinh < 0) {
       throw new LoiUngDung(400, 'Các khoản khấu trừ vượt quá thu nhập: thực lĩnh không được âm');
     }
@@ -445,7 +516,10 @@ async function layPhieu(nguoiDung, id) {
     throw new LoiUngDung(404, 'Không tìm thấy phiếu lương');
   }
   const [coTach] = await themTachThuong([phieu]);
-  return themChiTiet(coTach, demNgayCongChuan(maThang(phieu.thang, phieu.nam)));
+  const thangStr = maThang(phieu.thang, phieu.nam);
+  const { tuNgay, denNgay } = khoangNgayCuaThang(thangStr);
+  const chiTietCong = await luongRepository.layChiTietCongPhieu(phieu.nhanVienId, tuNgay, denNgay);
+  return { ...themChiTiet(coTach, demNgayCongChuan(thangStr)), chiTietCong };
 }
 
 async function layPhieuCuaToi(nguoiDung, nam) {

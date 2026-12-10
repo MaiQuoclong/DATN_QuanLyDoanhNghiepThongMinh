@@ -6,6 +6,7 @@ import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import ThanhLoc from '../../components/ThanhLoc';
 import { locThamSo } from '../../utils/dinhDang';
@@ -99,15 +100,25 @@ function TrangChiTieuKpi() {
     { khoa: 'soLanSuDung', tieuDe: 'Số phiếu dùng', canPhai: true },
   ];
 
-  const xoa = async (d) => {
-    if (!window.confirm(`Xóa chỉ tiêu ${d.maChiTieu}?`)) return;
+  const [dangXoa, setDangXoa] = useState(false);
+  const [canXacNhanXoa, setCanXacNhanXoa] = useState(null);
+
+  const xoa = (d) => setCanXacNhanXoa(d);
+
+  const thucHienXoa = async () => {
+    if (!canXacNhanXoa || dangXoa) return;
+    setDangXoa(true);
     try {
-      const kq = await goiApi.delete(`/chiTieuKPI/${d.id}`);
+      const kq = await goiApi.delete(`/chiTieuKPI/${canXacNhanXoa.id}`);
+      setCanXacNhanXoa(null);
       setDangSua(null);
       baoThanhCong(kq.message);
       tai();
     } catch (e) {
+      setCanXacNhanXoa(null);
       baoLoi(e.message);
+    } finally {
+      setDangXoa(false);
     }
   };
 
@@ -120,7 +131,7 @@ function TrangChiTieuKpi() {
             Phiếu đánh giá lấy chỉ tiêu của vị trí nhân viên + chỉ tiêu chung · sửa trọng số không ảnh hưởng phiếu đã tạo
           </div>
         </div>
-        {quanTri && (
+        {quanTri && (laHR || dsViTri.length > 0) && (
           <NutBam bieuTuong={Plus} onClick={() => setDangThem(true)}>
             Thêm chỉ tiêu
           </NutBam>
@@ -193,12 +204,22 @@ function TrangChiTieuKpi() {
               moTa: dangSua.moTa ?? '',
             };
             const body = Object.fromEntries(Object.entries(moi).filter(([k, v]) => v !== cu[k]));
+            if (!Object.keys(body).length) throw new Error('Không có thông tin nào thay đổi');
             await goiApi.patch(`/chiTieuKPI/${dangSua.id}`, body);
             setDangSua(null);
             baoThanhCong('Cập nhật chỉ tiêu KPI thành công');
             tai();
           }}
           onDong={() => setDangSua(null)}
+        />
+      )}
+      {canXacNhanXoa && (
+        <HopThoaiXacNhan
+          tieuDe="Xóa chỉ tiêu KPI"
+          noiDung={`Xác nhận xóa chỉ tiêu ${canXacNhanXoa.maChiTieu} — ${canXacNhanXoa.tenChiTieu}?`}
+          nhanXacNhan="Xóa chỉ tiêu"
+          onXacNhan={thucHienXoa}
+          onDong={() => setCanXacNhanXoa(null)}
         />
       )}
     </div>

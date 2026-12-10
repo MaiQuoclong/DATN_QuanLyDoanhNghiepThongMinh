@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import goiApi from '../../services/goiApi';
 import HopThoai from '../HopThoai';
+import HopThoaiXacNhan from '../HopThoaiXacNhan';
 import NutBam from '../NutBam';
 import ChipTrangThai from '../ChipTrangThai';
 import { dinhDangNgay, dinhDangThoiGian } from '../../utils/dinhDang';
@@ -19,6 +20,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
   const [loi, setLoi] = useState('');
   const [thongBao, setThongBao] = useState('');
   const [dangGui, setDangGui] = useState(false);
+  const [xacNhanXoa, setXacNhanXoa] = useState(false);
 
   const napPhieu = useCallback((p) => {
     setPhieu(p);
@@ -104,7 +106,12 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
           disabled={dangGui}
           onClick={() =>
             thucHien(async () => {
-              await luuTuCham();
+              // A1: Lưu nháp nếu có thay đổi, bỏ qua lỗi 400 "không có thay đổi" nếu đã bấm Lưu nháp trước đó
+              try {
+                await luuTuCham();
+              } catch (e) {
+                if (e?.code !== 400 || !String(e?.message || '').includes('Không có thông tin nào thay đổi')) throw e;
+              }
               return goiApi.post(`/phieuDanhGiaKPI/${phieu.id}/guiDuyet`);
             })
           }
@@ -151,13 +158,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
   } else if (quyen.quanTri) {
     nutChan = (
       <>
-        <NutBam
-          bienThe="phu"
-          disabled={dangGui}
-          onClick={() =>
-            window.confirm('Xóa phiếu đánh giá nháp này?') && thucHien(() => goiApi.delete(`/phieuDanhGiaKPI/${phieu.id}`), null, true)
-          }
-        >
+        <NutBam bienThe="phu" disabled={dangGui} onClick={() => setXacNhanXoa(true)}>
           Xóa phiếu
         </NutBam>
         <NutBam
@@ -223,6 +224,47 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
         )}
       </div>
       {phieu.trangThaiKy !== 'DANG_MO' && <div className="thongBao canhBao">Kỳ đánh giá đã đóng, phiếu chỉ xem.</div>}
+      {(() => {
+        // E5 & C2: Tính tổng trọng số, tỷ trọng % và điểm tổng / xếp loại dự kiến real-time
+        const tongTrongSo = phieu.chiTiet.reduce(
+          (s, c) => s + Number(quyen.quanTri ? (nhap[c.id]?.trongSo ?? c.trongSo) : c.trongSo || 0),
+          0,
+        );
+        const truongDiem = quyen.nghiemThu ? 'diemNghiemThu' : quyen.tuCham ? 'diemTuCham' : null;
+        let diemDuKien = null;
+        if (truongDiem && tongTrongSo > 0) {
+          const duDiem = phieu.chiTiet.every((c) => nhap[c.id]?.[truongDiem] !== '' && nhap[c.id]?.[truongDiem] !== null);
+          if (duDiem) {
+            const tongDiem = phieu.chiTiet.reduce((s, c) => s + Number(nhap[c.id][truongDiem]) * Number(c.trongSo || 0), 0);
+            diemDuKien = Math.round((tongDiem / tongTrongSo) * 100) / 100;
+          }
+        }
+        const xepLoaiDuKien =
+          diemDuKien === null
+            ? null
+            : diemDuKien >= 9
+              ? 'Xuất sắc'
+              : diemDuKien >= 8
+                ? 'Tốt'
+                : diemDuKien >= 6.5
+                  ? 'Khá'
+                  : diemDuKien >= 5
+                    ? 'Trung bình'
+                    : 'Yếu';
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
+            <span>
+              Tổng trọng số: <strong>{Math.round(tongTrongSo * 100) / 100}</strong>
+              {Math.abs(tongTrongSo - 100) > 0.01 && <span className="chuPhu"> (hệ thống tự quy đổi theo tỷ trọng % thực tế)</span>}
+            </span>
+            {diemDuKien !== null && (
+              <span>
+                · Điểm dự kiến: <strong>{diemDuKien}</strong> ({xepLoaiDuKien})
+              </span>
+            )}
+          </div>
+        );
+      })()}
 
       <div className="bangBoc the">
         <table className="bangDuLieu">
@@ -230,7 +272,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
             <tr>
               <th>Chỉ tiêu</th>
               <th>Mục tiêu</th>
-              <th className="canPhai">Trọng số</th>
+              <th className="canPhai">Trọng số (%)</th>
               <th>Kết quả thực tế</th>
               <th className="canPhai">Tự chấm</th>
               <th className="canPhai">Nghiệm thu</th>
@@ -238,67 +280,82 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
             </tr>
           </thead>
           <tbody>
-            {phieu.chiTiet.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  {c.tenChiTieu}{' '}
-                  <div className="chuPhu">
-                    {c.maChiTieu}
-                    {c.donViDo ? ` · ${c.donViDo}` : ''}
-                  </div>
-                </td>
-                <td>
-                  {quyen.quanTri ? <input style={oChu} value={nhap[c.id].mucTieu} onChange={doi(c.id, 'mucTieu')} /> : (c.mucTieu ?? '—')}
-                </td>
-                <td className="canPhai">
-                  {quyen.quanTri ? (
-                    <input style={oSo} type="number" step="0.01" min="0.01" value={nhap[c.id].trongSo} onChange={doi(c.id, 'trongSo')} />
-                  ) : (
-                    c.trongSo
-                  )}
-                </td>
-                <td>
-                  {quyen.tuCham ? (
-                    <input style={oChu} value={nhap[c.id].ketQuaThucTe} onChange={doi(c.id, 'ketQuaThucTe')} />
-                  ) : (
-                    (c.ketQuaThucTe ?? '—')
-                  )}
-                </td>
-                <td className="canPhai">
-                  {quyen.tuCham ? (
-                    <input
-                      style={oSo}
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="10"
-                      value={nhap[c.id].diemTuCham}
-                      onChange={doi(c.id, 'diemTuCham')}
-                    />
-                  ) : (
-                    (c.diemTuCham ?? '—')
-                  )}
-                </td>
-                <td className="canPhai">
-                  {quyen.nghiemThu ? (
-                    <input
-                      style={oSo}
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="10"
-                      value={nhap[c.id].diemNghiemThu}
-                      onChange={doi(c.id, 'diemNghiemThu')}
-                    />
-                  ) : (
-                    (c.diemNghiemThu ?? '—')
-                  )}
-                </td>
-                <td>
-                  {quyen.nghiemThu ? <input style={oChu} value={nhap[c.id].nhanXet} onChange={doi(c.id, 'nhanXet')} /> : (c.nhanXet ?? '—')}
-                </td>
-              </tr>
-            ))}
+            {phieu.chiTiet.map((c) => {
+              const tongTs = phieu.chiTiet.reduce(
+                (s, x) => s + Number(quyen.quanTri ? (nhap[x.id]?.trongSo ?? x.trongSo) : x.trongSo || 0),
+                0,
+              );
+              const ts = Number(quyen.quanTri ? (nhap[c.id]?.trongSo ?? c.trongSo) : c.trongSo || 0);
+              const tyTrong = tongTs > 0 ? Math.round((ts / tongTs) * 1000) / 10 : 0;
+              return (
+                <tr key={c.id}>
+                  <td>
+                    {c.tenChiTieu}{' '}
+                    <div className="chuPhu">
+                      {c.maChiTieu}
+                      {c.donViDo ? ` · ${c.donViDo}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    {quyen.quanTri ? <input style={oChu} value={nhap[c.id].mucTieu} onChange={doi(c.id, 'mucTieu')} /> : (c.mucTieu ?? '—')}
+                  </td>
+                  <td className="canPhai">
+                    {quyen.quanTri ? (
+                      <input style={oSo} type="number" step="0.01" min="0.01" value={nhap[c.id].trongSo} onChange={doi(c.id, 'trongSo')} />
+                    ) : (
+                      c.trongSo
+                    )}
+                    <div className="chuPhu" style={{ fontSize: 11 }}>
+                      {tyTrong}%
+                    </div>
+                  </td>
+                  <td>
+                    {quyen.tuCham ? (
+                      <input style={oChu} value={nhap[c.id].ketQuaThucTe} onChange={doi(c.id, 'ketQuaThucTe')} />
+                    ) : (
+                      (c.ketQuaThucTe ?? '—')
+                    )}
+                  </td>
+                  <td className="canPhai">
+                    {quyen.tuCham ? (
+                      <input
+                        style={oSo}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="10"
+                        value={nhap[c.id].diemTuCham}
+                        onChange={doi(c.id, 'diemTuCham')}
+                      />
+                    ) : (
+                      (c.diemTuCham ?? '—')
+                    )}
+                  </td>
+                  <td className="canPhai">
+                    {quyen.nghiemThu ? (
+                      <input
+                        style={oSo}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="10"
+                        value={nhap[c.id].diemNghiemThu}
+                        onChange={doi(c.id, 'diemNghiemThu')}
+                      />
+                    ) : (
+                      (c.diemNghiemThu ?? '—')
+                    )}
+                  </td>
+                  <td>
+                    {quyen.nghiemThu ? (
+                      <input style={oChu} value={nhap[c.id].nhanXet} onChange={doi(c.id, 'nhanXet')} />
+                    ) : (
+                      (c.nhanXet ?? '—')
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -333,6 +390,18 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
           <small className="chuPhu rongHet">Điểm thang 0–10, tối đa 2 chữ số thập phân. Cần chấm đủ mọi chỉ tiêu trước khi gửi.</small>
         )}
       </div>
+      {xacNhanXoa && (
+        <HopThoaiXacNhan
+          tieuDe="Xóa phiếu KPI nháp"
+          noiDung={`Xác nhận xóa phiếu đánh giá nháp của ${phieu.hoVaTen} (${phieu.maNhanVien})?`}
+          nhanXacNhan="Xóa phiếu"
+          onXacNhan={async () => {
+            setXacNhanXoa(false);
+            await thucHien(() => goiApi.delete(`/phieuDanhGiaKPI/${phieu.id}`), null, true);
+          }}
+          onDong={() => setXacNhanXoa(false)}
+        />
+      )}
     </HopThoai>
   );
 }

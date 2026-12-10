@@ -113,6 +113,7 @@ afterEach(async () => {
   await pool.execute('DELETE FROM hopdonglaodong WHERE id > ?', [anhChup.hopDong]); // lịch sử CASCADE
   await pool.execute('DELETE FROM lichsuhopdong WHERE id > ?', [anhChup.lichSu]);
   await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [anhChup.nhatKy]);
+  await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId > ?', [anhChup.nhanVien]);
   await pool.execute('DELETE FROM nhanvien WHERE id > ?', [anhChup.nhanVien]);
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId > ?', [anhChup.nguoiDung]);
   await pool.execute('DELETE FROM nguoidung WHERE id > ?', [anhChup.nguoiDung]);
@@ -138,7 +139,8 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
     expect(canhBao).toContain(`Bảng lương nháp ${nhap.ma} bị ảnh hưởng`);
     expect(canhBao).toContain('Tính lại');
     expect(canhBao).toContain(`${cho.ma} đang chờ duyệt`);
-    expect(canhBao).toMatch(new RegExp(`Bảng lương [^.]*${da.ma}[^.]* đã duyệt`));
+    // H3: điều chỉnh lương không cảnh báo bảng lương đã duyệt của các tháng quá khứ (2019-05 < tháng hiện tại)
+    expect(canhBao).not.toContain(da.ma);
     expect(res.body.message).toBe(`Điều chỉnh hợp đồng thành công. ${canhBao}`);
   });
 
@@ -185,13 +187,13 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
     expect(hd.canhBao).not.toContain(truocVaoLam.ma);
   });
 
-  test('bảng không có phiếu và nhân viên không đủ điều kiện (nghỉ trước tháng đó): không cảnh báo', async () => {
+  test('bảng không có phiếu và nhân viên không đủ điều kiện (nghỉ trước tháng đó): không cảnh báo bảng lương', async () => {
     const nv = await taoNhanVien();
     const hd = await taoHopDong(nv.id, { loaiHopDong: 'XAC_DINH_THOI_HAN', ngayKetThuc: '2019-12-31' });
-    await taoBang('2019-10'); // không có phiếu của nhân viên; sau chấm dứt không còn đủ điều kiện
+    const bang = await taoBang('2019-10'); // không có phiếu của nhân viên; sau chấm dứt không còn đủ điều kiện
     const res = await goi('post', `/hopDong/${hd.id}/chamDut`).send({ ngayChamDut: '2019-06-30', lyDo: 'Nghỉ' });
     expect(res.status).toBe(200);
-    expect(res.body.data.canhBao).toBeUndefined();
+    expect(res.body.data.canhBao ?? '').not.toContain(bang.ma);
   });
 
   test('gia hạn: cảnh báo tháng nằm trong phần kéo dài thêm', async () => {

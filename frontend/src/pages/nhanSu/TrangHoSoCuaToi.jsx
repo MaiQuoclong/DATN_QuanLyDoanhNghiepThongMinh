@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
+import useThongBao from '../../hooks/useThongBao';
 import NutBam from '../../components/NutBam';
 import HopThoai from '../../components/HopThoai';
 import { DauHoSo, LuoiThongTinHoSo } from '../../components/TheHoSo';
@@ -14,18 +16,24 @@ const TRUONG_LIEN_HE = [
 
 // Mọi người tự xem hồ sơ và sửa thông tin liên hệ / ngân hàng của mình
 function TrangHoSoCuaToi() {
+  const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const [hoSo, setHoSo] = useState(null);
-  const [loi, setLoi] = useState('');
+  const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [form, setForm] = useState(null);
   const [loiForm, setLoiForm] = useState('');
   const [dangGui, setDangGui] = useState(false);
 
   const taiHoSo = useCallback(() => {
+    if (!coHoSo) return;
     goiApi
       .get('/nhanVien/toi')
-      .then((kq) => setHoSo(kq.data))
-      .catch((e) => setLoi(e.message));
-  }, []);
+      .then((kq) => {
+        setHoSo(kq.data);
+        baoLoi('');
+      })
+      .catch((e) => baoLoi(e.message));
+  }, [coHoSo, baoLoi]);
   useEffect(taiHoSo, [taiHoSo]);
 
   const moSua = () => {
@@ -41,6 +49,7 @@ function TrangHoSoCuaToi() {
       const kq = await goiApi.patch('/nhanVien/toi', form);
       setHoSo(kq.data);
       setForm(null);
+      baoThanhCong(kq.message || 'Cập nhật thông tin liên hệ thành công');
     } catch (loiApi) {
       setLoiForm(loiApi.message);
     } finally {
@@ -48,6 +57,7 @@ function TrangHoSoCuaToi() {
     }
   };
 
+  if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
   if (loi) return <div className="thongBao loi">{loi}</div>;
   if (!hoSo) return <div className="chuPhu">Đang tải hồ sơ...</div>;
 
@@ -59,6 +69,7 @@ function TrangHoSoCuaToi() {
           Sửa thông tin liên hệ
         </NutBam>
       </div>
+      {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <div className="the theNoiDung">
         <div className="dauThe">
           <h3>Thông tin cá nhân</h3>

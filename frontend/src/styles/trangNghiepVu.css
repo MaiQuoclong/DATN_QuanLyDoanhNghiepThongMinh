@@ -212,3 +212,22 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* E4: Định dạng in / lưu PDF phiếu lương sạch gọn */
+@media print {
+  .thanhTren,
+  .thanhIcon,
+  .tabGachChan,
+  .thanhLoc,
+  .hangNutPhai,
+  button {
+    display: none !important;
+  }
+  .noiDung {
+    padding: 0 !important;
+  }
+  .the {
+    box-shadow: none !important;
+    border-color: #d1d5db !important;
+  }
+}

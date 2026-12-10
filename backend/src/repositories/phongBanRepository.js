@@ -22,8 +22,12 @@ async function layCayPhongBan(ketNoi = pool, khoaChiaSe = false) {
   const [dong] = await ketNoi.query(
     `SELECT pb.id, pb.phongBanChaId, pb.trangThai, pb.truongBoPhanId, t.maNhanVien AS maTruong, t.hoVaTen AS tenTruong,
             t.trangThaiLamViec AS trangThaiTruong,
-            EXISTS (SELECT 1 FROM nguoidungvaitro ndvt JOIN vaitro vt ON vt.id = ndvt.vaiTroId
-                     WHERE ndvt.nguoiDungId = t.nguoiDungId AND vt.maVaiTro = 'quanLy') AS truongCoQuanLy
+            EXISTS (SELECT 1 FROM nguoidungvaitro ndvt
+                      JOIN vaitro vt ON vt.id = ndvt.vaiTroId
+                      JOIN nguoidung nd ON nd.id = ndvt.nguoiDungId
+                     WHERE ndvt.nguoiDungId = t.nguoiDungId
+                       AND vt.maVaiTro = 'quanLy'
+                       AND nd.trangThai = 'DANG_HOAT_DONG') AS truongCoQuanLy
        FROM phongban pb
        LEFT JOIN nhanvien t ON t.id = pb.truongBoPhanId${khoaChiaSe ? ' LOCK IN SHARE MODE' : ''}`,
   );
@@ -46,8 +50,8 @@ async function khoaCacPhongBan(phongBanIds, ketNoi) {
 }
 
 // Đọc không khóa (dùng trước transaction) để biết cần khóa phòng nào trước khi khóa nhanvien
-async function layIdPhongBanLamTruong(nhanVienId) {
-  const [dong] = await pool.execute('SELECT id FROM phongban WHERE truongBoPhanId = ?', [nhanVienId]);
+async function layIdPhongBanLamTruong(nhanVienId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute('SELECT id FROM phongban WHERE truongBoPhanId = ?', [nhanVienId]);
   return dong.map((d) => d.id);
 }
 
@@ -261,6 +265,13 @@ function capNhatViTri(id, truong, ketNoi) {
   return capNhatTheoCot('chucdanhphongban', ['dinhBien', 'ghiChu', 'trangThai'], id, truong, ketNoi);
 }
 
+// S3: khi ngừng phòng ban, tự động ngừng toàn bộ vị trí đang áp dụng bên trong phòng đó
+async function ngungViTriTheoPhongBan(phongBanId, ketNoi) {
+  await ketNoi.execute("UPDATE chucdanhphongban SET trangThai = 'NGUNG_AP_DUNG' WHERE phongBanId = ? AND trangThai = 'DANG_AP_DUNG'", [
+    phongBanId,
+  ]);
+}
+
 module.exports = {
   layCayPhongBan,
   layPhongBanQuanLy,
@@ -286,4 +297,5 @@ module.exports = {
   capNhatChucDanh,
   themViTri,
   capNhatViTri,
+  ngungViTriTheoPhongBan,
 };

@@ -49,6 +49,16 @@ async function them({ maTaiLieu, tieuDe, duongDanTep, nguoiTaiLenId }) {
   return kq.insertId;
 }
 
+async function capNhat(id, { tieuDe, duongDanTep, nguoiTaiLenId }) {
+  const [kq] = await pool.execute('UPDATE tailieuquyche SET tieuDe = ?, duongDanTep = ?, nguoiTaiLenId = ? WHERE id = ?', [
+    tieuDe,
+    duongDanTep,
+    nguoiTaiLenId,
+    id,
+  ]);
+  return kq.affectedRows;
+}
+
 async function xoa(id) {
   const [kq] = await pool.execute('DELETE FROM tailieuquyche WHERE id = ?', [id]);
   return kq.affectedRows;
@@ -72,4 +82,4 @@ async function layTatCaDeLapChiMuc() {
   return dong;
 }
 
-module.exports = { layDanhSach, layTheoId, layTheoMa, them, xoa, layTatCaId, layTatCaIdVaMa, layTatCaDeLapChiMuc };
+module.exports = { layDanhSach, layTheoId, layTheoMa, them, capNhat, xoa, layTatCaId, layTatCaIdVaMa, layTatCaDeLapChiMuc };

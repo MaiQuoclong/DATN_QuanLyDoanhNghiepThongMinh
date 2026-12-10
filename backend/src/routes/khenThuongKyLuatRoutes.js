@@ -22,6 +22,7 @@ deXuatRouter.post('/:id/tuChoi', phanQuyen(['HR', 'giamDoc']), batLoiBatDongBo(c
 deXuatRouter.post('/:id/trinhKy', phanQuyen(['HR']), batLoiBatDongBo(c.trinhKy));
 deXuatRouter.post('/:id/ky', phanQuyen(['giamDoc']), batLoiBatDongBo(c.kyDeXuat));
 deXuatRouter.post('/:id/traLai', phanQuyen(['giamDoc']), batLoiBatDongBo(c.traLaiDeXuat));
+deXuatRouter.post('/:id/thuHoi', phanQuyen(['HR']), batLoiBatDongBo(c.thuHoiDeXuat));
 
 // ===================== /api/v1/quyetDinhKhenThuongKyLuat =====================
 const quyetDinhRouter = express.Router();
@@ -30,7 +31,8 @@ quyetDinhRouter.use(xacThucJwt);
 quyetDinhRouter.get('/', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(c.layDanhSachQuyetDinh));
 quyetDinhRouter.get('/nguoiKy', phanQuyen(['HR']), batLoiBatDongBo(c.layDanhSachNguoiKy));
 quyetDinhRouter.get('/:id', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(c.layChiTietQuyetDinh));
-// Chỉ Giám đốc lập trực tiếp (tự ký); HR lập trực tiếp qua POST /deXuatKhenThuongKyLuat (CHO_KY)
+// Chỉ Giám đốc lập trực tiếp (tự ký) hoặc hủy quyết định khi bảng lương tháng đó chưa khóa
 quyetDinhRouter.post('/', phanQuyen(['giamDoc']), batLoiBatDongBo(c.taoQuyetDinh));
+quyetDinhRouter.delete('/:id', phanQuyen(['giamDoc']), batLoiBatDongBo(c.huyQuyetDinh));
 
 module.exports = { deXuatRouter, quyetDinhRouter };

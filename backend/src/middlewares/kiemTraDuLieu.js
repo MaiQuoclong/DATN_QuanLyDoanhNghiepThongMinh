@@ -19,7 +19,7 @@ function kiemTraDoiTuong(luat, body) {
   for (const [truong, quyTac] of Object.entries(luat)) {
     const nhan = quyTac.nhan ?? truong;
     let giaTri = body[truong];
-    const rong = giaTri === undefined || giaTri === null || String(giaTri).trim() === '';
+    const rong = giaTri === undefined || giaTri === null || (typeof giaTri === 'string' && giaTri.trim() === '');
     if (rong) {
       if (quyTac.batBuoc) throw new LoiUngDung(400, `${nhan} không được để trống`);
       continue;
@@ -51,6 +51,9 @@ function kiemTraDoiTuong(luat, body) {
     }
     if (quyTac.kieu === 'gio' && !MAU_GIO.test(giaTri)) {
       throw new LoiUngDung(400, `${nhan} phải là giờ hợp lệ dạng HH:MM`);
+    }
+    if (quyTac.kieu === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(giaTri)) {
+      throw new LoiUngDung(400, `${nhan} không đúng định dạng email`);
     }
     if (quyTac.cacGiaTri && !quyTac.cacGiaTri.includes(giaTri)) {
       throw new LoiUngDung(400, `${nhan} chỉ nhận một trong các giá trị: ${quyTac.cacGiaTri.join(', ')}`);

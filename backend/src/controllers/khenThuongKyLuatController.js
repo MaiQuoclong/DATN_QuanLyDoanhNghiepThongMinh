@@ -60,6 +60,11 @@ async function traLaiDeXuat(req, res) {
   return thanhCong(res, dx, 'Đã trả lại đề xuất');
 }
 
+async function thuHoiDeXuat(req, res) {
+  const dx = await ktklService.thuHoiDeXuat(req.nguoiDung, layId(req, 'Mã đề xuất'), req.ip);
+  return thanhCong(res, dx, 'Đã thu hồi đề xuất về chờ xử lý');
+}
+
 // ===================== Quyết định =====================
 
 async function layDanhSachQuyetDinh(req, res) {
@@ -90,6 +95,11 @@ async function taoQuyetDinh(req, res) {
   return thanhCong(res, await ktklService.taoQuyetDinh(req.nguoiDung, req.body ?? {}, req.ip), 'Đã lập quyết định', 201);
 }
 
+async function huyQuyetDinh(req, res) {
+  const kq = await ktklService.huyQuyetDinh(req.nguoiDung, layId(req, 'Mã quyết định'), req.body ?? {}, req.ip);
+  return thanhCong(res, kq, 'Đã hủy quyết định');
+}
+
 module.exports = {
   layDanhSachDeXuat,
   layChiTietDeXuat,
@@ -100,8 +110,10 @@ module.exports = {
   trinhKy,
   kyDeXuat,
   traLaiDeXuat,
+  thuHoiDeXuat,
   layDanhSachQuyetDinh,
   layChiTietQuyetDinh,
   layDanhSachNguoiKy,
   taoQuyetDinh,
+  huyQuyetDinh,
 };

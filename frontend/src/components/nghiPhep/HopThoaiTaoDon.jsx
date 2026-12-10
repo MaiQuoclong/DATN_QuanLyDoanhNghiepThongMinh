@@ -55,6 +55,7 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
   const hanMuc = loai && !loai.truVaoQuyPhepNam ? quyCungNam?.hanMucTheoLoai?.find((h) => h.loaiNghiPhepId === loai.id) : null;
 
   const khongCoNgayLamViec = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && soNgay === 0 && !loiNgayLe);
+  const vatQuaHaiNam = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && giaTri.ngayBatDau.slice(0, 4) !== giaTri.ngayKetThuc.slice(0, 4));
 
   const gui = async (e) => {
     e.preventDefault();
@@ -62,6 +63,27 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
     setDangGui(true);
     setLoi('');
     try {
+      if (vatQuaHaiNam) {
+        // E3: Tự động tách đơn vắt qua 2 năm thành 2 đơn hợp lệ (năm đầu → 31/12, 01/01 → năm sau)
+        const namDau = giaTri.ngayBatDau.slice(0, 4);
+        const namSau = giaTri.ngayKetThuc.slice(0, 4);
+        await goiApi.post('/donNghiPhep', {
+          loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
+          ngayBatDau: giaTri.ngayBatDau,
+          ngayKetThuc: `${namDau}-12-31`,
+          nuaNgay: false,
+          lyDo: giaTri.lyDo,
+        });
+        const kq2 = await goiApi.post('/donNghiPhep', {
+          loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
+          ngayBatDau: `${namSau}-01-01`,
+          ngayKetThuc: giaTri.ngayKetThuc,
+          nuaNgay: false,
+          lyDo: giaTri.lyDo,
+        });
+        onDaGui({ ...kq2, message: `Đã tự động tách và gửi 2 đơn nghỉ phép cho năm ${namDau} và năm ${namSau}` });
+        return;
+      }
       const kq = await goiApi.post('/donNghiPhep', {
         loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
         ngayBatDau: giaTri.ngayBatDau,
@@ -86,12 +108,18 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
             Hủy
           </NutBam>
           <NutBam type="submit" form="formTaoDon" disabled={dangGui || khongCoNgayLamViec}>
-            {dangGui ? 'Đang gửi...' : 'Gửi đơn'}
+            {dangGui ? 'Đang gửi...' : vatQuaHaiNam ? 'Tách & gửi 2 đơn' : 'Gửi đơn'}
           </NutBam>
         </>
       }
     >
       {loi && <div className="thongBao loi">{loi}</div>}
+      {vatQuaHaiNam && (
+        <div className="thongBao canhBao">
+          Khoảng ngày nghỉ vắt qua 2 năm ({giaTri.ngayBatDau.slice(0, 4)} → {giaTri.ngayKetThuc.slice(0, 4)}). Hệ thống sẽ tự động tách
+          thành 2 đơn riêng theo từng năm khi bạn bấm gửi.
+        </div>
+      )}
       <form id="formTaoDon" className="bieuMau" onSubmit={gui}>
         <label className="truongForm rongHet">
           Loại nghỉ phép *
@@ -110,9 +138,9 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
               {hanMuc && ` · tối đa ${hanMuc.mucNam} ngày/năm · còn ${hanMuc.soNgayConLai} ngày`}
               {!hanMuc &&
                 loai.soNgayToiDa !== null &&
-                (loai.truVaoQuyPhepNam
+                (loai.truVaoQuyPhepNam || ['KET_HON', 'VIEC_TANG', 'THAI_SAN'].includes(loai.maLoai)
                   ? ` · tối đa ${loai.soNgayToiDa} ngày/đơn`
-                  : ` · có giới hạn ngày/năm (ốm đau theo thâm niên), hệ thống kiểm tra khi gửi`)}
+                  : ` · tối đa ${loai.soNgayToiDa} ngày/năm (ốm đau tăng theo thâm niên)`)}
               {loai.moTa && ` · ${loai.moTa}`}
             </small>
           )}

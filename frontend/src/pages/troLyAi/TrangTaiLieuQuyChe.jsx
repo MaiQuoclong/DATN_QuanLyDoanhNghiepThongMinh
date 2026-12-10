@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DatabaseZap, Download, Trash2, Upload } from 'lucide-react';
+import { DatabaseZap, Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
@@ -54,9 +54,10 @@ function TrangTaiLieuQuyChe() {
   const [ketQua, setKetQua] = useState(null);
   const [dangTai, setDangTai] = useState(true);
   const [dangThem, setDangThem] = useState(false);
+  const [dangCapNhat, setDangCapNhat] = useState(null);
   useMoKhiCoThamSo(
     useCallback(() => setDangThem(true), []),
-    laHR,
+    laHR && Boolean(nguoiDung.nhanVienId),
   );
   const [dangXoa, setDangXoa] = useState(null);
   const [dangGuiXoa, setDangGuiXoa] = useState(false);
@@ -147,6 +148,11 @@ function TrangTaiLieuQuyChe() {
           <NutBam bienThe="ma" bieuTuong={Download} onClick={() => taiVe(d)} disabled={d.kichThuocTep === null} title="Tải về">
             Tải về
           </NutBam>
+          {laHR && Boolean(nguoiDung.nhanVienId) && (
+            <NutBam bienThe="ma" bieuTuong={RefreshCw} onClick={() => setDangCapNhat(d)} title="Cập nhật phiên bản tệp mới">
+              Cập nhật tệp
+            </NutBam>
+          )}
           {laHR && (
             <NutBam
               bienThe="ma"
@@ -175,7 +181,7 @@ function TrangTaiLieuQuyChe() {
           <h1 className="tieuDeTrang">Tài liệu quy chế</h1>
           <div className="chuPhu">Nội quy, quy chế công ty dùng làm nguồn tra cứu cho Trợ lý AI</div>
         </div>
-        {laHR && (
+        {laHR && Boolean(nguoiDung.nhanVienId) && (
           <NutBam bieuTuong={Upload} onClick={() => setDangThem(true)}>
             Tải lên tài liệu
           </NutBam>
@@ -230,10 +236,42 @@ function TrangTaiLieuQuyChe() {
             setDangThem(false);
             baoThanhCong(kq.message);
             setCanhBao(kq.data?.canhBao ?? '');
-            setTrang(1);
-            tai();
+            if (trang === 1) tai();
+            else setTrang(1);
           }}
           onDong={() => setDangThem(false)}
+        />
+      )}
+      {dangCapNhat && (
+        <HopThoaiBieuMau
+          tieuDe={`Cập nhật tài liệu ${dangCapNhat.maTaiLieu}`}
+          moTa="Tải tệp phiên bản mới để thay thế tệp hiện tại mà vẫn giữ nguyên mã tài liệu. Trợ lý AI sẽ tự động lập lại chỉ mục."
+          giaTriBanDau={{ tieuDe: dangCapNhat.tieuDe }}
+          truong={[
+            { ten: 'tieuDe', nhan: 'Tiêu đề', batBuoc: true },
+            {
+              ten: 'tep',
+              nhan: 'Tệp phiên bản mới',
+              kieu: 'tep',
+              chapNhan: DINH_DANG_CHAP_NHAN,
+              batBuoc: true,
+              ghiChu: '.pdf, .docx hoặc .md, tối đa 10MB',
+            },
+          ]}
+          nhanNutGui="Cập nhật"
+          onGui={async (giaTri) => {
+            if (!giaTri.tep) throw new Error('Vui lòng chọn tệp tài liệu mới');
+            if (giaTri.tep.size > KICH_THUOC_TOI_DA) throw new Error('Tệp vượt quá dung lượng cho phép (tối đa 10MB)');
+            const duLieu = new FormData();
+            duLieu.append('tieuDe', giaTri.tieuDe.trim());
+            duLieu.append('tep', giaTri.tep);
+            const kq = await goiApi.put(`/taiLieuQuyChe/${dangCapNhat.id}`, duLieu, { timeout: THOI_GIAN_CHO_CHI_MUC });
+            setDangCapNhat(null);
+            baoThanhCong(kq.message);
+            setCanhBao(kq.data?.canhBao ?? '');
+            tai();
+          }}
+          onDong={() => setDangCapNhat(null)}
         />
       )}
       {dangXoa && (

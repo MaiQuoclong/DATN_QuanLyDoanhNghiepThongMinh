@@ -189,16 +189,26 @@ def _hienNgay(giaTri: str) -> str:
 
 
 def _traLoiQuyPhep(quyPhep: dict | None, namHoi) -> str:
-    if not quyPhep or quyPhep.get("soNgayConLai") is None:
+    if not quyPhep or (quyPhep.get("soNgayConLai") is None and not quyPhep.get("hanMucTheoLoai")):
         return "Bạn chưa được cấp quỹ phép năm nay hoặc tài khoản chưa gắn hồ sơ nhân viên. Vui lòng liên hệ phòng Nhân sự."
     loiNam = ""
     if isinstance(namHoi, int) and namHoi != quyPhep["nam"]:
         loiNam = f"Hiện mình chỉ xem được quỹ phép năm {quyPhep['nam']}. "
-    return (
-        f"{loiNam}Quỹ phép năm {quyPhep['nam']} của bạn: tổng {quyPhep['tongSoNgayPhep']} ngày, "
-        f"đã nghỉ {quyPhep['soNgayDaNghi']} ngày, đang chờ duyệt {quyPhep['soNgayChoDuyet']} ngày, "
-        f"còn lại {quyPhep['soNgayConLai']} ngày."
-    )
+    cacPhan = []
+    if quyPhep.get("soNgayConLai") is not None:
+        cacPhan.append(
+            f"{loiNam}Quỹ phép năm {quyPhep['nam']} của bạn: tổng {quyPhep['tongSoNgayPhep']} ngày, "
+            f"đã nghỉ {quyPhep['soNgayDaNghi']} ngày, đang chờ duyệt {quyPhep['soNgayChoDuyet']} ngày, "
+            f"còn lại {quyPhep['soNgayConLai']} ngày."
+        )
+    else:
+        cacPhan.append(f"{loiNam}Bạn chưa được cấp quỹ phép năm {quyPhep['nam']}.")
+    hanMuc = quyPhep.get("hanMucTheoLoai") or []
+    if hanMuc:
+        moTa = "; ".join(f"{h['tenLoai']}: còn {h['soNgayConLai']}/{h['mucNam']} ngày" for h in hanMuc if "tenLoai" in h)
+        if moTa:
+            cacPhan.append(f"Hạn mức các loại nghỉ theo năm khác: {moTa}.")
+    return " ".join(cacPhan)
 
 
 def _moTaBanNhap(loai: str, thamSo: dict, cacLoai: dict[str, str]) -> str:
@@ -250,8 +260,8 @@ def xuLy(
         ragHoiDap._kiemTraHanChot(hanChot)
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, TRA_LOI_KHONG_DUOC_PHEP, [], {"loaiPhanHoi": "TRA_LOI"})
         return _ketQua(phienId, TRA_LOI_KHONG_DUOC_PHEP, "TU_CHOI", "TRA_LOI", luot)
-    # Thoát ngữ cảnh hỏi lại khi người dùng nói hủy/thôi/bỏ qua
-    if dangDo and dangDo["nguon"] == "HOI_LAI" and laYeuCauHuyDangDo(cauHoi):
+    # Thoát ngữ cảnh soạn dở (cả HOI_LAI lẫn BAN_NHAP) khi người dùng nói hủy/thôi/bỏ qua (B2)
+    if dangDo and dangDo["nguon"] in ("HOI_LAI", "BAN_NHAP") and laYeuCauHuyDangDo(cauHoi):
         ragHoiDap._kiemTraHanChot(hanChot)
         traLoi = "Đã hủy soạn đơn. Bạn cần hỗ trợ thêm gì cứ nhắn mình nhé."
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], {"loaiPhanHoi": "TRA_LOI"})
@@ -329,9 +339,16 @@ def xuLy(
     loai = LOAI_THEO_CONG_CU.get(tenCongCu)
     if loai is None:
         return _rag(phienId, dauPhien, cauHoi, taiLieuIdsHienCo, hanChot, taiLieuHienCo)
-    # Gộp với tham số đã có ở lượt trước (cùng loại đơn); giá trị mới của LLM ghi đè
+    # Gộp với tham số đã có ở lượt trước (cùng loại đơn); giá trị mới của LLM ghi đè và tránh xung đột ngày cũ (B2)
     if dangDo and dangDo["loai"] == loai:
-        thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSo}
+        thamSoMoi = thamSo
+        thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSoMoi}
+        if loai == "NGHI_PHEP":
+            if "ngayBatDau" in thamSoMoi and "ngayKetThuc" not in thamSoMoi:
+                if thamSo.get("ngayKetThuc") and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]:
+                    thamSo["ngayKetThuc"] = thamSo["ngayBatDau"]
+            if thamSo.get("ngayBatDau") and thamSo.get("ngayKetThuc") and thamSo["ngayBatDau"] != thamSo["ngayKetThuc"]:
+                thamSo["nuaNgay"] = False
     thieu = _kiemTraNghiPhep(thamSo, homNay, set(cacLoai)) if loai == "NGHI_PHEP" else _kiemTraDieuChinhCong(thamSo, homNay)
     if thieu:
         traLoi = "Để soạn đơn, bạn vui lòng cho mình biết thêm: " + ", ".join(NHAN_TRUONG[t] for t in thieu) + "."

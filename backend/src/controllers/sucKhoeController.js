@@ -11,8 +11,9 @@ async function kiemTraSucKhoe(req, res) {
     aiClientService.kiemTraSucKhoeAi(),
   ]);
   let trangThaiAi = trangThaiAiGoc;
-  // Người chưa đăng nhập không được biết hệ thống đang cấu hình sai khóa nội bộ
-  if (!req.nguoiDung && trangThaiAi.ai === 'SAI_KHOA_NOI_BO') trangThaiAi = { ...trangThaiAi, ai: 'MAT_KET_NOI' };
+  // M11: chỉ Admin được thấy chi tiết lỗi cấu hình khóa nội bộ (SAI_KHOA_NOI_BO)
+  const laAdmin = Boolean(req.nguoiDung?.vaiTro?.includes('Admin'));
+  if (!laAdmin && trangThaiAi.ai === 'SAI_KHOA_NOI_BO') trangThaiAi = { ...trangThaiAi, ai: 'MAT_KET_NOI' };
   return thanhCong(
     res,
     { mayChu: 'HOAT_DONG', csdl: ketQuaCsdl, ...trangThaiAi, thoiGian: new Date().toISOString() },

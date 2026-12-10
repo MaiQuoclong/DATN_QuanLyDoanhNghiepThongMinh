@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Search, KeyRound, LogOut } from 'lucide-react';
+import { Search, KeyRound, LogOut, User } from 'lucide-react';
 import { useXacThuc } from '../context/NguCanhXacThuc';
 import danhSachMenu, { coQuyen, layTabDuocXem, NHAN_VAI_TRO } from '../config/danhSachMenu';
 import useBamNgoai from '../hooks/useBamNgoai';
 import useViecCanChuY from '../hooks/useViecCanChuY';
 import { NhaCungCapViecCanChuY } from '../context/NguCanhViecCanChuY';
+import RanhGioiLoi from '../components/RanhGioiLoi';
 import MenuTaoNhanh from '../components/thanhDieuHuong/MenuTaoNhanh';
 import HopTimNhanh from '../components/thanhDieuHuong/HopTimNhanh';
 import ChuongViecCanChuY from '../components/thanhDieuHuong/ChuongViecCanChuY';
@@ -70,7 +71,9 @@ function BoCucChinh() {
       <header className="thanhTren">
         <div className="thuongHieu">
           <span className="logo">S</span>
-          <span className="tenHeThong">Quản Lý Doanh Nghiệp Thông Minh Tích Hợp AI Agent</span>
+          <span className="tenHeThong" title="Quản Lý Doanh Nghiệp Thông Minh Tích Hợp AI Agent">
+            Smart HRM
+          </span>
           <span className="vachNgan" />
           <span className="tenModule">{moduleHienTai?.ten}</span>
         </div>
@@ -112,6 +115,17 @@ function BoCucChinh() {
                   <span>{nguoiDung.maNhanVien ?? nguoiDung.email}</span>
                   <span className="dsVaiTro">{nguoiDung.vaiTro.map((vt) => NHAN_VAI_TRO[vt] ?? vt).join(' · ')}</span>
                 </div>
+                {Boolean(nguoiDung.nhanVienId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      doiPopover.taiKhoan(false);
+                      dieuHuong('/nhanSu');
+                    }}
+                  >
+                    <User size={15} /> Hồ sơ của tôi
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -150,7 +164,9 @@ function BoCucChinh() {
 
       <main className="noiDung">
         <NhaCungCapViecCanChuY giaTri={viec}>
-          <Outlet />
+          <RanhGioiLoi>
+            <Outlet />
+          </RanhGioiLoi>
         </NhaCungCapViecCanChuY>
       </main>
     </div>

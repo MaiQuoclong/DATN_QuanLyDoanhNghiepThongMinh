@@ -1,4 +1,4 @@
-import { CalendarPlus, ClockAlert, Bot, UserPlus, FileUp } from 'lucide-react';
+import { Award, Bot, CalendarPlus, ClockAlert, FileSignature, FileUp, UserPlus } from 'lucide-react';
 import { coQuyen } from './danhSachMenu';
 
 // Menu nút "+" (Tạo nhanh). ?tao=1: trang đích tự mở hộp thoại tạo mới (hook useMoKhiCoThamSo).
@@ -8,7 +8,30 @@ const thaoTacNhanh = [
   { ma: 'dieuChinhCong', ten: 'Gửi điều chỉnh công', bieuTuong: ClockAlert, duongDan: '/chamCong/dieuChinh?tao=1', canHoSo: true },
   { ma: 'troLyAi', ten: 'Hỏi Trợ lý AI', bieuTuong: Bot, duongDan: '/troLyAi' },
   { ma: 'themNhanVien', ten: 'Thêm nhân viên', bieuTuong: UserPlus, duongDan: '/nhanSu/danhSach?tao=1', vaiTro: ['HR'] },
-  { ma: 'taiLieuQuyChe', ten: 'Tải tài liệu quy chế', bieuTuong: FileUp, duongDan: '/troLyAi/taiLieu?tao=1', vaiTro: ['HR'] },
+  {
+    ma: 'lapHopDong',
+    ten: 'Lập hợp đồng',
+    bieuTuong: FileSignature,
+    duongDan: '/nhanSu/hopDong?tao=1',
+    vaiTro: ['HR'],
+    canHoSo: true,
+  },
+  {
+    ma: 'deXuatKtkl',
+    ten: 'Tạo đề xuất KTKL',
+    bieuTuong: Award,
+    duongDan: '/khenThuongKyLuat/deXuat?tao=1',
+    vaiTro: ['quanLy', 'HR', 'giamDoc'],
+    canHoSo: true,
+  },
+  {
+    ma: 'taiLieuQuyChe',
+    ten: 'Tải tài liệu quy chế',
+    bieuTuong: FileUp,
+    duongDan: '/troLyAi/taiLieu?tao=1',
+    vaiTro: ['HR'],
+    canHoSo: true,
+  },
 ];
 
 export function layThaoTacDuocDung(nguoiDung) {

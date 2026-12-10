@@ -28,6 +28,7 @@ import ChipTrangThai from '../components/ChipTrangThai';
 import NutBam from '../components/NutBam';
 import BangDuLieu from '../components/BangDuLieu';
 import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, dinhDangTien, layThu, thangHienTai } from '../utils/dinhDang';
+import { tenHanhDong } from '../utils/nhanHanhDong';
 import './TrangTongQuan.css';
 
 const MAU_BIEU_DO = ['#1f5f57', '#f5c518', '#ea8a0c', '#16a34a', '#2563eb', '#6b7280'];
@@ -36,7 +37,7 @@ const trieuDong = (so) => `${Math.round(Number(so || 0) / 1e6).toLocaleString('v
 const COT_NHAT_KY = [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
   { khoa: 'tenDangNhap', tieuDe: 'Tài khoản', hienThi: (d) => d.tenDangNhap ?? '—' },
-  { khoa: 'hanhDong', tieuDe: 'Hành động' },
+  { khoa: 'hanhDong', tieuDe: 'Hành động', hienThi: (d) => tenHanhDong(d.hanhDong) },
   { khoa: 'chiTiet', tieuDe: 'Chi tiết', sapXep: false, hienThi: (d) => d.chiTiet ?? '—' },
   { khoa: 'diaChiIP', tieuDe: 'IP' },
 ];
@@ -93,6 +94,14 @@ const THE_VIEC_CAN_XU_LY = [
     tieuDe: 'Đề xuất KTKL chờ bạn ký',
     moTa: 'Mở trang Đề xuất khen thưởng - kỷ luật',
     bieuTuong: Award,
+  },
+  {
+    loai: 'BANG_LUONG_CHO_DUYET',
+    vaiTro: ['giamDoc'],
+    duongDan: '/luong/bangLuong',
+    tieuDe: 'Bảng lương chờ duyệt',
+    moTa: 'Mở trang Bảng lương tháng',
+    bieuTuong: ClipboardCheck,
   },
 ];
 
@@ -325,8 +334,10 @@ function TrangTongQuan() {
     .filter((pb) => Number(pb.soNhanVien) > 0)
     .map((pb) => ({ ten: pb.tenPhongBan, soNhanVien: Number(pb.soNhanVien) }));
   const tongQuanSo = duLieuNhanSuPhong.reduce((s, d) => s + d.soNhanVien, 0);
-  const tongDiMuon = (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soLanDiMuon ?? 0), 0);
-  const tongThieuCheckOut = (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soNgayThieuCheckOut ?? 0), 0);
+  // M11: dùng tổng SQL toàn phạm vi (tongToanBo) thay vì chỉ cộng tối đa 100 dòng trang đầu
+  const tongDiMuon = bangCongQuanLy?.tongToanBo?.tongDiMuon ?? (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soLanDiMuon ?? 0), 0);
+  const tongThieuCheckOut =
+    bangCongQuanLy?.tongToanBo?.tongThieuCheckOut ?? (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soNgayThieuCheckOut ?? 0), 0);
 
   // Biểu đồ quỹ lương theo phòng ban (nếu chỉ có 1 tháng đã duyệt thì theoPhongBan có nhiều cột đẹp và giàu thông tin hơn)
   const duLieuLuongPhongBan = (baoCaoLuong?.theoPhongBan ?? []).map((pb) => ({
@@ -360,12 +371,12 @@ function TrangTongQuan() {
               />
               Trợ lý AI:{' '}
               <strong>
-                {!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : sucKhoe.ai === 'SAI_KHOA_NOI_BO' ? 'Sai khóa kết nối' : 'Tạm ngắt'}
+                {!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : laAdmin && sucKhoe.ai === 'SAI_KHOA_NOI_BO' ? 'Sai khóa kết nối' : 'Tạm ngắt'}
               </strong>
             </span>
           </div>
           {coHoSo && (
-            <Link to="/nghiPhep">
+            <Link to="/nghiPhep?tao=1">
               <NutBam bienThe="phu" bieuTuong={CalendarDays}>
                 Xin nghỉ phép
               </NutBam>
@@ -705,8 +716,22 @@ function TrangTongQuan() {
                         </span>
                       </div>
                       <ChipTrangThai
-                        trangThai={!c.gioRa ? 'TU_CHOI' : c.diMuon || c.veSom ? 'CHO_DUYET' : 'HOP_LE'}
-                        nhan={!c.gioRa ? 'Thiếu check-out' : c.diMuon ? 'Đi muộn' : c.veSom ? 'Về sớm' : 'Đúng giờ'}
+                        trangThai={
+                          !c.gioRa ? (c.ngayChamCong === homNay?.ngay ? 'HOP_LE' : 'TU_CHOI') : c.diMuon || c.veSom ? 'CHO_DUYET' : 'HOP_LE'
+                        }
+                        nhan={
+                          !c.gioRa
+                            ? c.ngayChamCong === homNay?.ngay
+                              ? 'Đang làm việc'
+                              : 'Thiếu check-out'
+                            : c.diMuon && c.veSom
+                              ? 'Đi muộn & Về sớm'
+                              : c.diMuon
+                                ? 'Đi muộn'
+                                : c.veSom
+                                  ? 'Về sớm'
+                                  : 'Đúng giờ'
+                        }
                       />
                     </div>
                   ))}

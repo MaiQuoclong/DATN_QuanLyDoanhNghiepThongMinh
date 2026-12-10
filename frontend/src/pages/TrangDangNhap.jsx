@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { LogIn } from 'lucide-react';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { useXacThuc } from '../context/NguCanhXacThuc';
 import NutBam from '../components/NutBam';
 import './TrangXacThuc.css';
@@ -10,6 +10,7 @@ function TrangDangNhap() {
   const dieuHuong = useNavigate();
   const { state } = useLocation();
   const [form, setForm] = useState({ tenDangNhap: '', matKhau: '' });
+  const [hienMk, setHienMk] = useState(false);
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
 
@@ -39,8 +40,8 @@ function TrangDangNhap() {
         <div className="dauTheXacThuc">
           <span className="logo">S</span>
           <div>
-            <h1>Đăng nhập</h1>
-            <p>Hệ thống quản lý doanh nghiệp thông minh</p>
+            <h1>Smart HRM</h1>
+            <p>Quản lý doanh nghiệp thông minh tích hợp AI Agent</p>
           </div>
         </div>
 
@@ -53,7 +54,34 @@ function TrangDangNhap() {
         </label>
         <label className="truongNhap">
           <span>Mật khẩu</span>
-          <input name="matKhau" type="password" value={form.matKhau} onChange={capNhat} autoComplete="current-password" required />
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              name="matKhau"
+              type={hienMk ? 'text' : 'password'}
+              value={form.matKhau}
+              onChange={capNhat}
+              autoComplete="current-password"
+              required
+              style={{ width: '100%', paddingRight: 36 }}
+            />
+            <button
+              type="button"
+              onClick={() => setHienMk((v) => !v)}
+              aria-label={hienMk ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              style={{
+                position: 'absolute',
+                right: 8,
+                border: 0,
+                background: 'transparent',
+                color: 'var(--mauChuPhu)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: 4,
+              }}
+            >
+              {hienMk ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
         </label>
 
         <NutBam type="submit" bieuTuong={LogIn} disabled={dangGui} className="nutRong">

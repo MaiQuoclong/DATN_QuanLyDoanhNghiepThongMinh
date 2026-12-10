@@ -31,6 +31,16 @@ router.post(
   }),
   batLoiBatDongBo(taiLieuQuyCheController.taiLen),
 );
+router.put(
+  '/:id',
+  xacThucJwt,
+  phanQuyen(['HR']),
+  taiTepTaiLieu,
+  kiemTraDuLieu({
+    tieuDe: { nhan: 'Tiêu đề', toiDa: 255 },
+  }),
+  batLoiBatDongBo(taiLieuQuyCheController.capNhat),
+);
 router.post('/:id/lapChiMuc', xacThucJwt, phanQuyen(['HR']), batLoiBatDongBo(taiLieuQuyCheController.lapChiMuc));
 router.delete('/:id', xacThucJwt, phanQuyen(['HR']), batLoiBatDongBo(taiLieuQuyCheController.xoa));
 

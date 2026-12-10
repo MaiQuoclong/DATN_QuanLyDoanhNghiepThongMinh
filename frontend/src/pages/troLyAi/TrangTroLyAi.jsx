@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageSquarePlus, Pencil, Trash2 } from 'lucide-react';
+import goiApi from '../../services/goiApi';
 import useTroLyAi from '../../hooks/useTroLyAi';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
@@ -15,6 +16,14 @@ function TrangTroLyAi() {
   const [dangDoiTen, setDangDoiTen] = useState(null);
   const [dangXoa, setDangXoa] = useState(null);
   const [dangGuiXoa, setDangGuiXoa] = useState(false);
+  const [aiKhaDung, setAiKhaDung] = useState(true);
+
+  useEffect(() => {
+    goiApi
+      .get('/sucKhoe')
+      .then((kq) => setAiKhaDung(kq.data?.aiService !== false))
+      .catch(() => {});
+  }, []);
 
   const xacNhanXoa = async () => {
     setDangGuiXoa(true);
@@ -35,10 +44,15 @@ function TrangTroLyAi() {
           <h1 className="tieuDeTrang">Trợ lý AI</h1>
           <div className="chuPhu">Tra cứu nội quy, quy chế công ty; câu trả lời kèm trích dẫn Điều/khoản</div>
         </div>
-        <NutBam bieuTuong={MessageSquarePlus} onClick={troLy.moPhienMoi} disabled={troLy.dangGui}>
+        <NutBam bieuTuong={MessageSquarePlus} onClick={troLy.moPhienMoi}>
           Cuộc trò chuyện mới
         </NutBam>
       </div>
+      {!aiKhaDung && (
+        <div className="thongBao canhBao">
+          Dịch vụ Trợ lý AI (ai-service) hiện chưa bật hoặc đang khởi động. Bạn vẫn xem được lịch sử trò chuyện.
+        </div>
+      )}
       {loi && <div className="thongBao loi">{loi}</div>}
 
       <div className="boCucTroLyAi">
@@ -48,7 +62,7 @@ function TrangTroLyAi() {
           {!dangTaiPhien && dsPhien.length === 0 && <div className="trangThaiChat">Chưa có cuộc trò chuyện nào</div>}
           {dsPhien.map((p) => (
             <div key={p.id} className={`mucPhien ${phienDangChon?.id === p.id ? 'dangChon' : ''}`}>
-              <button type="button" className="chonPhien" onClick={() => troLy.chonPhien(p)} disabled={troLy.dangGui} title={p.tieuDePhien}>
+              <button type="button" className="chonPhien" onClick={() => troLy.chonPhien(p)} title={p.tieuDePhien}>
                 <span className="tenPhien">{p.tieuDePhien}</span>
                 <span className="thoiGianPhien">{dinhDangThoiGian(p.thoiGianTao)}</span>
               </button>
@@ -83,6 +97,7 @@ function TrangTroLyAi() {
           dangTaiTin={troLy.dangTaiTin}
           dangGui={troLy.dangGui}
           onGui={troLy.gui}
+          onDung={troLy.dungGui}
           onXacNhanBanNhap={troLy.xacNhanBanNhap}
           onHuyBanNhap={troLy.huyBanNhap}
         />

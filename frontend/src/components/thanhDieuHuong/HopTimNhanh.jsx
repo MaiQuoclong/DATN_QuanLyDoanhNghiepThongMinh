@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, CornerDownLeft } from 'lucide-react';
+import { Search, CornerDownLeft, User } from 'lucide-react';
+import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import { layMucTimKiem } from '../../config/danhSachMenu';
 import { layThaoTacDuocDung } from '../../config/thaoTacNhanh';
@@ -10,14 +11,46 @@ import './ThanhDieuHuong.css';
 
 const SO_KET_QUA_TOI_DA = 8;
 
-// Hộp Tìm nhanh chức năng (nút kính lúp, phím / hoặc Ctrl+K): chỉ gồm trang/tab và thao tác người dùng có quyền
+// Hộp Tìm nhanh chức năng & nhân viên (nút kính lúp, phím / hoặc Ctrl+K): chỉ gồm trang/tab, thao tác và nhân viên trong phạm vi quyền
 function HopTimNhanh({ onDong }) {
   const { nguoiDung } = useXacThuc();
   const dieuHuong = useNavigate();
   const vung = useRef(null);
   const [tuKhoa, setTuKhoa] = useState('');
+  const [nhanVienGoiY, setNhanVienGoiY] = useState([]);
   const [chon, setChon] = useState(0);
   useBamNgoai(vung, true, onDong);
+
+  const duocTimNhanVien = (nguoiDung.vaiTro ?? []).some((vt) => ['HR', 'giamDoc', 'quanLy'].includes(vt));
+  useEffect(() => {
+    const tu = tuKhoa.trim();
+    if (!duocTimNhanVien || tu.length < 2) {
+      return undefined;
+    }
+    let daHuy = false;
+    const hen = setTimeout(() => {
+      goiApi
+        .get('/nhanVien', { params: { tuKhoa: tu, trang: 1, kichThuoc: 5 } })
+        .then((kq) => {
+          if (daHuy) return;
+          setNhanVienGoiY(
+            (kq.data?.items ?? []).map((nv) => ({
+              ten: [`${nv.hoVaTen} (${nv.maNhanVien})`, nv.tenPhongBan].filter(Boolean).join(' · '),
+              nhom: 'Nhân viên',
+              duongDan: `/nhanSu/danhSach/${nv.id}`,
+              bieuTuong: User,
+            })),
+          );
+        })
+        .catch(() => {
+          if (!daHuy) setNhanVienGoiY([]);
+        });
+    }, 250);
+    return () => {
+      daHuy = true;
+      clearTimeout(hen);
+    };
+  }, [tuKhoa, duocTimNhanVien]);
 
   const tatCa = useMemo(
     () => [
@@ -26,7 +59,8 @@ function HopTimNhanh({ onDong }) {
     ],
     [nguoiDung],
   );
-  const ketQua = tatCa.filter((m) => khopTuKhoa(`${m.nhom} ${m.ten}`, tuKhoa)).slice(0, SO_KET_QUA_TOI_DA);
+  const ketQuaChucNang = tatCa.filter((m) => khopTuKhoa(`${m.nhom} ${m.ten}`, tuKhoa)).slice(0, SO_KET_QUA_TOI_DA);
+  const ketQua = [...ketQuaChucNang, ...(duocTimNhanVien && tuKhoa.trim().length >= 2 ? nhanVienGoiY : [])];
   const viTriChon = Math.min(chon, Math.max(ketQua.length - 1, 0));
 
   const mo = (m) => {
@@ -59,7 +93,9 @@ function HopTimNhanh({ onDong }) {
           <input
             autoFocus
             value={tuKhoa}
-            placeholder="Tìm chức năng, ví dụ: duyet don, bang luong..."
+            placeholder={
+              duocTimNhanVien ? 'Tìm chức năng hoặc nhân viên (tên, mã NV)...' : 'Tìm chức năng, ví dụ: duyet don, bang luong...'
+            }
             onChange={(e) => {
               setTuKhoa(e.target.value);
               setChon(0);
