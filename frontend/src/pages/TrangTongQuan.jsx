@@ -28,6 +28,7 @@ import ChipTrangThai from '../components/ChipTrangThai';
 import NutBam from '../components/NutBam';
 import BangDuLieu from '../components/BangDuLieu';
 import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, dinhDangTien, layThu, thangHienTai } from '../utils/dinhDang';
+import { tenHanhDong } from '../utils/nhanHanhDong';
 import './TrangTongQuan.css';
 
 const MAU_BIEU_DO = ['#1f5f57', '#f5c518', '#ea8a0c', '#16a34a', '#2563eb', '#6b7280'];
@@ -36,7 +37,7 @@ const trieuDong = (so) => `${Math.round(Number(so || 0) / 1e6).toLocaleString('v
 const COT_NHAT_KY = [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
   { khoa: 'tenDangNhap', tieuDe: 'Tài khoản', hienThi: (d) => d.tenDangNhap ?? '—' },
-  { khoa: 'hanhDong', tieuDe: 'Hành động' },
+  { khoa: 'hanhDong', tieuDe: 'Hành động', hienThi: (d) => tenHanhDong(d.hanhDong) },
   { khoa: 'chiTiet', tieuDe: 'Chi tiết', sapXep: false, hienThi: (d) => d.chiTiet ?? '—' },
   { khoa: 'diaChiIP', tieuDe: 'IP' },
 ];
@@ -375,7 +376,7 @@ function TrangTongQuan() {
             </span>
           </div>
           {coHoSo && (
-            <Link to="/nghiPhep">
+            <Link to="/nghiPhep?tao=1">
               <NutBam bienThe="phu" bieuTuong={CalendarDays}>
                 Xin nghỉ phép
               </NutBam>
@@ -715,8 +716,22 @@ function TrangTongQuan() {
                         </span>
                       </div>
                       <ChipTrangThai
-                        trangThai={!c.gioRa ? 'TU_CHOI' : c.diMuon || c.veSom ? 'CHO_DUYET' : 'HOP_LE'}
-                        nhan={!c.gioRa ? 'Thiếu check-out' : c.diMuon ? 'Đi muộn' : c.veSom ? 'Về sớm' : 'Đúng giờ'}
+                        trangThai={
+                          !c.gioRa ? (c.ngayChamCong === homNay?.ngay ? 'HOP_LE' : 'TU_CHOI') : c.diMuon || c.veSom ? 'CHO_DUYET' : 'HOP_LE'
+                        }
+                        nhan={
+                          !c.gioRa
+                            ? c.ngayChamCong === homNay?.ngay
+                              ? 'Đang làm việc'
+                              : 'Thiếu check-out'
+                            : c.diMuon && c.veSom
+                              ? 'Đi muộn & Về sớm'
+                              : c.diMuon
+                                ? 'Đi muộn'
+                                : c.veSom
+                                  ? 'Về sớm'
+                                  : 'Đúng giờ'
+                        }
                       />
                     </div>
                   ))}

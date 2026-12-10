@@ -14,7 +14,7 @@ const NV_NHANVIEN = 5;
 const NV_NHANVIEN2 = 6;
 const NV_GIAMDOC2 = 8;
 const NV_NHANVIEN3 = 10;
-const NGAY_QUA_KHU = '2021-03-15';
+const NGAY_QUA_KHU = '2024-06-15';
 
 const token = {};
 let anhChup;
@@ -487,7 +487,7 @@ describe('Giám đốc ký / trả lại / từ chối', () => {
     const truoc = await demQuyetDinh();
     const res = await kyDaXem(dx.id, token.giamdoc);
     expect(res.status).toBe(409);
-    expect(res.body.message).toContain('ký từ ngày 01 tháng sau');
+    expect(res.body.message).toContain('chọn ngày ban hành ở tháng chưa khóa');
     expect(await demQuyetDinh()).toBe(truoc);
     expect((await layDeXuatDb(dx.id)).trangThai).toBe('CHO_KY');
   });
@@ -607,12 +607,10 @@ describe('Quyết định - lập trực tiếp', () => {
     const r1 = await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(bodyQuyetDinh());
     expect(r1.status).toBe(201);
     expect(r1.body.data.quyetDinh).toMatchObject({ nhanVienId: NV_NHANVIEN, nguoiKyDuyetId: NV_GIAMDOC });
-    // NV 5 chỉ có hợp đồng từ 2024 -> tháng 03/2021 không có HĐ hiệu lực, phải cảnh báo tiền không vào lương
-    expect(r1.body.data.canhBao).toEqual(expect.stringContaining('không có hợp đồng hiệu lực'));
     const r2 = await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(bodyQuyetDinh({ loaiQuyetDinh: 'KY_LUAT' }));
     expect(r2.status).toBe(201);
     const so = (r) => Number(r.body.data.quyetDinh.soQuyetDinh.split('-')[1]);
-    expect(r1.body.data.quyetDinh.soQuyetDinh).toMatch(/^QD2021-\d{4}$/);
+    expect(r1.body.data.quyetDinh.soQuyetDinh).toMatch(/^QD2024-\d{4}$/);
     expect(so(r2)).toBe(so(r1) + 1);
     expect(await layNhatKy('LAP_QUYET_DINH_KTKL')).toHaveLength(2);
   });
@@ -684,7 +682,10 @@ describe('Quyết định và bảng lương tháng ban hành', () => {
     }
     const truoc = await demQuyetDinh();
     for (const ngay of ['2020-07-10', '2020-08-10']) {
-      expect((await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(bodyQuyetDinh({ ngayBanHanh: ngay }))).status).toBe(409);
+      expect(
+        (await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(bodyQuyetDinh({ nhanVienId: NV_QUANLY, ngayBanHanh: ngay })))
+          .status,
+      ).toBe(409);
     }
     expect(await demQuyetDinh()).toBe(truoc);
   });
@@ -754,7 +755,7 @@ describe('Quyết định và bảng lương tháng ban hành', () => {
     expect(phat.body.data.canhBao).toEqual(expect.stringContaining('NV0003'));
     // Quyết định sau cho người khác chỉ chạm phiếu của người đó (không sinh lại cả bảng) nên không cảnh báo lại NV0003
     const khen = await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(
-      bodyQuyetDinh({ nhanVienId: NV_NHANVIEN, soTien: 100000, ngayBanHanh: '2020-05-21' }),
+      bodyQuyetDinh({ nhanVienId: NV_HR, soTien: 100000, ngayBanHanh: '2020-05-21' }),
     );
     expect(khen.status).toBe(201);
     expect(String(khen.body.data.canhBao ?? '')).not.toContain('NV0003');
@@ -862,11 +863,13 @@ describe('Quyết định KTKL vào bảng nháp giữ chỉnh sửa tay', () =>
   });
 
   test('quyết định cho nhân viên không có phiếu trong bảng nháp: 201, không ghi TINH_LAI_BANG_LUONG_KTKL', async () => {
-    const bangId = await lapBangNhap('2020-02');
+    const bangId = await lapBangNhap('2024-07');
+    await pool.execute('DELETE FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?', [bangId, NV_NHANVIEN]);
     expect(await layPhieuDb(bangId, NV_NHANVIEN)).toBeUndefined();
-    const res = await banHanh({ nhanVienId: NV_NHANVIEN, soTien: 300000, ngayBanHanh: '2020-02-14' });
+    const res = await banHanh({ nhanVienId: NV_NHANVIEN, soTien: 300000, ngayBanHanh: '2024-07-14' });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ success: true, code: 201 });
+    expect(res.body.data.canhBao).toEqual(expect.stringContaining('chưa có phiếu'));
     expect(await layNhatKy('TINH_LAI_BANG_LUONG_KTKL')).toHaveLength(0);
   });
 

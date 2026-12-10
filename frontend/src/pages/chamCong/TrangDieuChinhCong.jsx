@@ -9,6 +9,7 @@ import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -66,6 +67,7 @@ function HopThoaiChiTietYeuCau({ yeuCau, laDuyet = false, onDong, onDaXuLy }) {
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
+  const [dangXacNhanHuy, setDangXacNhanHuy] = useState(false);
 
   const duyet = async () => {
     setDangGui(true);
@@ -79,18 +81,33 @@ function HopThoaiChiTietYeuCau({ yeuCau, laDuyet = false, onDong, onDaXuLy }) {
     }
   };
 
-  const huyYeuCau = async () => {
-    if (!window.confirm('Hủy yêu cầu điều chỉnh công này? Thao tác không thể hoàn tác.')) return;
+  const huyYeuCau = () => setDangXacNhanHuy(true);
+
+  const thucHienHuy = async () => {
     setDangGui(true);
     setLoi('');
     try {
       const kq = await goiApi.post(`/dieuChinhCong/${yeuCau.id}/huy`);
+      setDangXacNhanHuy(false);
       onDaXuLy(kq.message);
     } catch (e) {
       setLoi(e.message);
+      setDangXacNhanHuy(false);
       setDangGui(false);
     }
   };
+
+  if (dangXacNhanHuy) {
+    return (
+      <HopThoaiXacNhan
+        tieuDe="Hủy yêu cầu điều chỉnh công"
+        noiDung="Hủy yêu cầu điều chỉnh công này? Thao tác không thể hoàn tác."
+        nhanXacNhan="Hủy yêu cầu"
+        onXacNhan={thucHienHuy}
+        onDong={() => setDangXacNhanHuy(false)}
+      />
+    );
+  }
 
   if (dangTuChoi) {
     return (

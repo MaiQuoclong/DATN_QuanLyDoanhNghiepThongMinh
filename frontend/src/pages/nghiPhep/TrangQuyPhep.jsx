@@ -270,6 +270,7 @@ function BangLoaiNghiPhep({ laHR }) {
       hienThi: (d) => {
         if (d.soNgayToiDa === null) return d.truVaoQuyPhepNam ? 'Theo quỹ phép năm' : 'Không giới hạn';
         if (d.truVaoQuyPhepNam) return `${d.soNgayToiDa} ngày/đơn (theo quỹ)`;
+        if (['KET_HON', 'VIEC_TANG', 'THAI_SAN'].includes(d.maLoai)) return `${d.soNgayToiDa} ngày/đơn (theo sự kiện)`;
         return `${d.soNgayToiDa} ngày/năm${d.maLoai === 'OM_DAU' ? ' (tăng theo thâm niên)' : ''}`;
       },
     },

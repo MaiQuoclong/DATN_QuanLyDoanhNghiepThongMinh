@@ -6,6 +6,7 @@ import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import ThanhLoc from '../../components/ThanhLoc';
 import { locThamSo } from '../../utils/dinhDang';
@@ -100,16 +101,21 @@ function TrangChiTieuKpi() {
   ];
 
   const [dangXoa, setDangXoa] = useState(false);
+  const [canXacNhanXoa, setCanXacNhanXoa] = useState(null);
 
-  const xoa = async (d) => {
-    if (dangXoa || !window.confirm(`Xóa chỉ tiêu ${d.maChiTieu}?`)) return;
+  const xoa = (d) => setCanXacNhanXoa(d);
+
+  const thucHienXoa = async () => {
+    if (!canXacNhanXoa || dangXoa) return;
     setDangXoa(true);
     try {
-      const kq = await goiApi.delete(`/chiTieuKPI/${d.id}`);
+      const kq = await goiApi.delete(`/chiTieuKPI/${canXacNhanXoa.id}`);
+      setCanXacNhanXoa(null);
       setDangSua(null);
       baoThanhCong(kq.message);
       tai();
     } catch (e) {
+      setCanXacNhanXoa(null);
       baoLoi(e.message);
     } finally {
       setDangXoa(false);
@@ -205,6 +211,15 @@ function TrangChiTieuKpi() {
             tai();
           }}
           onDong={() => setDangSua(null)}
+        />
+      )}
+      {canXacNhanXoa && (
+        <HopThoaiXacNhan
+          tieuDe="Xóa chỉ tiêu KPI"
+          noiDung={`Xác nhận xóa chỉ tiêu ${canXacNhanXoa.maChiTieu} — ${canXacNhanXoa.tenChiTieu}?`}
+          nhanXacNhan="Xóa chỉ tiêu"
+          onXacNhan={thucHienXoa}
+          onDong={() => setCanXacNhanXoa(null)}
         />
       )}
     </div>

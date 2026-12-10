@@ -9,6 +9,7 @@ import ChipTrangThai from '../../components/ChipTrangThai';
 import BangDuLieu from '../../components/BangDuLieu';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import OChonNhanVien from '../../components/OChonNhanVien';
 import './TrangPhongBan.css';
 
@@ -117,7 +118,9 @@ function NutCay({ phongBan, theoCha, dangChon, onChon, capDo = 0 }) {
         </span>
         <span className="tenNut">{phongBan.tenPhongBan}</span>
         {phongBan.trangThai !== 'DANG_HOAT_DONG' && <ChipTrangThai trangThai={phongBan.trangThai} />}
-        <span className="chuPhu">{phongBan.tongQuanSo ?? phongBan.soNhanVien}</span>
+        <span className="chuPhu" title={`Tổng quân số: ${phongBan.tongQuanSo ?? phongBan.soNhanVien} nhân viên`}>
+          {phongBan.tongQuanSo ?? phongBan.soNhanVien} NV
+        </span>
       </button>
       {mo && con.map((c) => <NutCay key={c.id} phongBan={c} theoCha={theoCha} dangChon={dangChon} onChon={onChon} capDo={capDo + 1} />)}
     </>
@@ -238,7 +241,7 @@ function TrangPhongBan() {
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
 
-      {laHR && (
+      {(laHR || laGiamDoc) && (
         <div className="tabGachChan">
           <button type="button" className={tab === 'phongBan' ? 'dangChon' : ''} onClick={() => setTab('phongBan')}>
             Sơ đồ phòng ban
@@ -250,7 +253,11 @@ function TrangPhongBan() {
       )}
 
       {tab === 'chucDanh' && (
-        <BangDuLieu cot={cotChucDanh} duLieu={chucDanh} onHanhDong={(d) => setThaoTac({ loai: 'suaChucDanh', duLieu: d })} />
+        <BangDuLieu
+          cot={cotChucDanh}
+          duLieu={chucDanh}
+          onHanhDong={laHR ? (d) => setThaoTac({ loai: 'suaChucDanh', duLieu: d }) : undefined}
+        />
       )}
 
       {tab === 'phongBan' && (
@@ -287,15 +294,11 @@ function TrangPhongBan() {
                           bieuTuong={Power}
                           onClick={() => {
                             const seNgung = chiTiet.trangThai === 'DANG_HOAT_DONG';
-                            if (
-                              seNgung &&
-                              !window.confirm(
-                                `Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`,
-                              )
-                            ) {
+                            if (seNgung) {
+                              setThaoTac({ loai: 'xacNhanNgung' });
                               return;
                             }
-                            doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, seNgung ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG');
+                            doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'DANG_HOAT_DONG');
                           }}
                         >
                           {chiTiet.trangThai === 'DANG_HOAT_DONG' ? 'Ngừng hoạt động' : 'Kích hoạt'}
@@ -308,20 +311,7 @@ function TrangPhongBan() {
                       </NutBam>
                     )}
                     {laGiamDoc && chiTiet.truongBoPhanId && chiTiet.truongBoPhanId !== nguoiDung.nhanVienId && (
-                      <NutBam
-                        bienThe="phu"
-                        bieuTuong={UserMinus}
-                        onClick={async () => {
-                          if (!window.confirm(`Miễn nhiệm trưởng bộ phận ${chiTiet.tenTruongBoPhan ?? ''} của ${chiTiet.tenPhongBan}?`))
-                            return;
-                          try {
-                            await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
-                            xong();
-                          } catch (e) {
-                            setLoi(e.message);
-                          }
-                        }}
-                      >
+                      <NutBam bienThe="phu" bieuTuong={UserMinus} onClick={() => setThaoTac({ loai: 'xacNhanMienNhiem' })}>
                         Miễn nhiệm
                       </NutBam>
                     )}
@@ -366,6 +356,35 @@ function TrangPhongBan() {
         </div>
       )}
 
+      {thaoTac?.loai === 'xacNhanNgung' && chiTiet && (
+        <HopThoaiXacNhan
+          tieuDe="Ngừng hoạt động phòng ban"
+          noiDung={`Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`}
+          nhanXacNhan="Ngừng hoạt động"
+          onXacNhan={async () => {
+            setThaoTac(null);
+            await doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'NGUNG_HOAT_DONG');
+          }}
+          onDong={() => setThaoTac(null)}
+        />
+      )}
+      {thaoTac?.loai === 'xacNhanMienNhiem' && chiTiet && (
+        <HopThoaiXacNhan
+          tieuDe="Miễn nhiệm trưởng bộ phận"
+          noiDung={`Miễn nhiệm trưởng bộ phận ${chiTiet.tenTruongBoPhan ?? ''} của ${chiTiet.tenPhongBan}?`}
+          nhanXacNhan="Miễn nhiệm"
+          onXacNhan={async () => {
+            setThaoTac(null);
+            try {
+              await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
+              xong();
+            } catch (e) {
+              setLoi(e.message);
+            }
+          }}
+          onDong={() => setThaoTac(null)}
+        />
+      )}
       {thaoTac?.loai === 'themPhongBan' && (
         <HopThoaiBieuMau
           tieuDe="Thêm phòng ban"

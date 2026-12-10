@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound } from 'lucide-react';
+import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useXacThuc } from '../context/NguCanhXacThuc';
 import NutBam from '../components/NutBam';
 import './TrangXacThuc.css';
@@ -10,6 +10,7 @@ function TrangDoiMatKhau() {
   const { nguoiDung, doiMatKhau, dangXuat } = useXacThuc();
   const dieuHuong = useNavigate();
   const [form, setForm] = useState({ matKhauCu: '', matKhauMoi: '', xacNhan: '' });
+  const [hienMk, setHienMk] = useState(false);
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const batBuoc = nguoiDung.batBuocDoiMatKhau;
@@ -47,20 +48,28 @@ function TrangDoiMatKhau() {
 
         {batBuoc && (
           <div className="hopCanhBao">
-            Bạn đang dùng mật khẩu tạm do HR/Admin cấp. Vui lòng đặt mật khẩu mới để tiếp tục (mật khẩu tạm hết hạn sau 24 giờ).
+            Bạn đang dùng mật khẩu tạm do HR/Admin cấp. Vui lòng đặt mật khẩu mới để tiếp tục (hết hạn sau 24 giờ khi cấp lại hoặc 72 giờ kể
+            từ ngày vào làm khi tạo mới).
           </div>
         )}
         {loi && <div className="hopLoi">{loi}</div>}
 
         <label className="truongNhap">
           <span>{batBuoc ? 'Mật khẩu tạm' : 'Mật khẩu hiện tại'}</span>
-          <input name="matKhauCu" type="password" value={form.matKhauCu} onChange={capNhat} autoComplete="current-password" required />
+          <input
+            name="matKhauCu"
+            type={hienMk ? 'text' : 'password'}
+            value={form.matKhauCu}
+            onChange={capNhat}
+            autoComplete="current-password"
+            required
+          />
         </label>
         <label className="truongNhap">
           <span>Mật khẩu mới</span>
           <input
             name="matKhauMoi"
-            type="password"
+            type={hienMk ? 'text' : 'password'}
             value={form.matKhauMoi}
             onChange={capNhat}
             autoComplete="new-password"
@@ -71,8 +80,34 @@ function TrangDoiMatKhau() {
         </label>
         <label className="truongNhap">
           <span>Nhập lại mật khẩu mới</span>
-          <input name="xacNhan" type="password" value={form.xacNhan} onChange={capNhat} autoComplete="new-password" required />
+          <input
+            name="xacNhan"
+            type={hienMk ? 'text' : 'password'}
+            value={form.xacNhan}
+            onChange={capNhat}
+            autoComplete="new-password"
+            required
+          />
         </label>
+        <button
+          type="button"
+          onClick={() => setHienMk((v) => !v)}
+          style={{
+            border: 0,
+            background: 'transparent',
+            color: 'var(--mauChuPhu)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            padding: 0,
+            alignSelf: 'flex-start',
+          }}
+        >
+          {hienMk ? <EyeOff size={14} /> : <Eye size={14} />}
+          {hienMk ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        </button>
 
         <div className="hangNut">
           {batBuoc ? (

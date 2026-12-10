@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpDown, MoreHorizontal } from 'lucide-react';
+import { ArrowUpDown, Inbox, MoreHorizontal } from 'lucide-react';
 import './BangDuLieu.css';
 
 const LA_SO = /^-?\d+(\.\d+)?$/;
@@ -59,8 +59,15 @@ function BangDuLieu({ cot, duLieu, khoaDong = 'id', onHanhDong, thongBaoRong = '
         <tbody>
           {duLieuDaXep.length === 0 && (
             <tr>
-              <td colSpan={cot.length + 1} className="oRong">
-                {dangTai ? 'Đang tải...' : thongBaoRong}
+              <td colSpan={cot.length + (onHanhDong ? 1 : 0)} className="oRong">
+                {dangTai ? (
+                  'Đang tải...'
+                ) : (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Inbox size={15} />
+                    {thongBaoRong}
+                  </span>
+                )}
               </td>
             </tr>
           )}

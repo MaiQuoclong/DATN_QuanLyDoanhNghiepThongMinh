@@ -210,9 +210,18 @@ def xuLyBaoCao(
         return _phanHoi(TU_CHOI, lyDo=str(loi))
 
     # Cho LLM sửa đúng một lần khi CSDL báo lỗi câu lệnh (sai tên cột, cú pháp)
+    lyDoPhamVi = {
+        "PHONG_BAN": "Câu hỏi vượt ngoài phạm vi dữ liệu phòng ban bạn phụ trách.",
+        "CA_NHAN": "Bạn chỉ được truy vấn dữ liệu cá nhân của chính mình.",
+        "HE_THONG": "Tài khoản quản trị hệ thống chỉ được truy vấn dữ liệu tài khoản và nhật ký hệ thống, không truy vấn dữ liệu nhân sự/lương.",
+    }
+    tuKhoaPhamVi = ("phạm vi", "phòng ban", "cá nhân", "chính mình", "hệ thống", "quyền", "toàn công ty", "không được xem")
     for lanThu in range(2):
         if duLieu.get("tuChoi"):
-            # Không hiện nguyên văn lý do do LLM viết (prompt injection có thể chèn nội dung giả mạo)
+            # Không hiện nguyên văn lý do do LLM viết (chống prompt injection), nhưng phân loại đúng ngữ cảnh phạm vi (A7)
+            lyDoGoc = str(duLieu.get("tuChoi") or duLieu.get("lyDo") or "").lower()
+            if cheDoPhamVi in lyDoPhamVi and any(tk in lyDoGoc for tk in tuKhoaPhamVi):
+                return _phanHoi(TU_CHOI, lyDo=lyDoPhamVi[cheDoPhamVi])
             return _phanHoi(TU_CHOI, lyDo=LY_DO_TU_CHOI_LLM)
         sqlGoc = str(duLieu.get("sql") or "")
         try:

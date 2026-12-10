@@ -72,13 +72,18 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
           <DongThongTin nhan="Lý do">{thamSo.lyDoGiaiTrinh}</DongThongTin>
         </>
       )}
+      {laNghiPhep && banNhap.soNgayNghi === 0 && trangThai === 'CHO_XAC_NHAN' && (
+        <div className="loiXemTruoc">
+          Khoảng ngày chọn rơi vào cuối tuần hoặc ngày lễ (0 ngày làm việc). Hãy sửa lại ngày bằng chat hoặc mở form.
+        </div>
+      )}
       {trangThai === 'DA_TAO' && ketQua?.maDon && <DongThongTin nhan="Mã đơn">{ketQua.maDon}</DongThongTin>}
       {trangThai === 'LOI' && ketQua?.loi && <div className="loiXemTruoc">{ketQua.loi}</div>}
       {loi && <div className="loiXemTruoc">{loi}</div>}
       <div className="thaoTacXemTruoc">
         {trangThai === 'CHO_XAC_NHAN' && (
           <>
-            <NutBam bieuTuong={Check} onClick={() => thucHien(onXacNhan)} disabled={dangXuLy}>
+            <NutBam bieuTuong={Check} onClick={() => thucHien(onXacNhan)} disabled={dangXuLy || (laNghiPhep && banNhap.soNgayNghi === 0)}>
               Xác nhận gửi
             </NutBam>
             <NutBam bieuTuong={X} bienThe="phu" onClick={() => thucHien(onHuy)} disabled={dangXuLy}>

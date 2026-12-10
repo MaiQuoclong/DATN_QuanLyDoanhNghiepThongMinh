@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Search } from 'lucide-react';
 import './ThanhLoc.css';
 
 // Thanh lọc trên bảng: ô tìm kiếm + các dropdown lọc
@@ -20,13 +20,7 @@ function ThanhLoc({ tuKhoa, onDoiTuKhoa, goiYTim = 'Tìm kiếm...', boLoc = [],
           ))}
         </select>
       ))}
-      <div className="thanhLocPhai">
-        {phanPhai ?? (
-          <span className="locNangCao">
-            <SlidersHorizontal size={14} /> Bộ lọc nâng cao
-          </span>
-        )}
-      </div>
+      {phanPhai && <div className="thanhLocPhai">{phanPhai}</div>}
     </div>
   );
 }

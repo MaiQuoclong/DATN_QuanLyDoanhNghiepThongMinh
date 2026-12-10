@@ -93,6 +93,7 @@ afterEach(async () => {
     await pool.execute('UPDATE loainghiphep SET soNgayToiDa = ? WHERE id = ?', [l.soNgayToiDa, l.id]);
   }
   await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [anhChup.maxNk]);
+  await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId > ?', [anhChup.maxNv]);
   await pool.execute('DELETE FROM nhanvien WHERE id > ?', [anhChup.maxNv]);
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId > ?', [anhChup.maxNd]);
   await pool.execute('DELETE FROM nguoidung WHERE id > ?', [anhChup.maxNd]);

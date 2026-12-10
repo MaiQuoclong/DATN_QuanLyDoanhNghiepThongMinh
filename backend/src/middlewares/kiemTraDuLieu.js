@@ -52,6 +52,9 @@ function kiemTraDoiTuong(luat, body) {
     if (quyTac.kieu === 'gio' && !MAU_GIO.test(giaTri)) {
       throw new LoiUngDung(400, `${nhan} phải là giờ hợp lệ dạng HH:MM`);
     }
+    if (quyTac.kieu === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(giaTri)) {
+      throw new LoiUngDung(400, `${nhan} không đúng định dạng email`);
+    }
     if (quyTac.cacGiaTri && !quyTac.cacGiaTri.includes(giaTri)) {
       throw new LoiUngDung(400, `${nhan} chỉ nhận một trong các giá trị: ${quyTac.cacGiaTri.join(', ')}`);
     }

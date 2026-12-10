@@ -131,6 +131,7 @@ afterEach(async () => {
     await pool.execute('UPDATE nhanvien SET trangThaiLamViec = ? WHERE id = ?', [d.trangThaiLamViec, d.id]);
   }
   await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [mocNhatKy]);
+  await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId > ?', [anhChup.maxNv]);
   await pool.execute('DELETE FROM nhanvien WHERE id > ?', [anhChup.maxNv]);
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId > ?', [anhChup.maxNd]);
   await pool.execute('DELETE FROM nguoidung WHERE id > ?', [anhChup.maxNd]);
@@ -403,7 +404,7 @@ describe('Duyệt / từ chối yêu cầu', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ trangThai: 'DA_DUYET', nguoiDuyetId: 3 });
     const [[bg]] = await pool.execute('SELECT * FROM banghichamcong WHERE nhanVienId = ? AND ngayChamCong = ?', [nhanVien.id, NGAY_DC]);
-    expect(bg).toMatchObject({ gioVao: '08:30:00', gioRa: '17:45:00', trangThai: 'DA_DIEU_CHINH', diMuon: 1, veSom: 0 });
+    expect(bg).toMatchObject({ gioVao: '08:30:00', gioRa: '17:45:00', trangThai: 'CHO_DUYET_OT', diMuon: 1, veSom: 0 });
     expect(Number(bg.soGioLamThucTe)).toBe(7.5);
     expect(Number(bg.soGioLamThemOT)).toBe(0.75);
     expect(res.body.data.banGhiChamCongId).toBe(bg.id);

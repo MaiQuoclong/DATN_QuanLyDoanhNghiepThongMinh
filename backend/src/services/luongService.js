@@ -4,6 +4,7 @@ const luongRepository = require('../repositories/luongRepository');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { khoangNgayCuaThang, thangHienTai } = require('../utils/ngayThang');
+const { daKhaiBaoNgayLe } = require('../utils/ngayLe');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
 const { THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const {
@@ -85,8 +86,9 @@ function themChiTietBang(bang) {
 async function sinhPhieu(bangId, thang, ketNoi) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   const ngayCongChuan = demNgayCongChuan(thang);
-  const [cacNhanVien, chamCong, donNghi, thuongPhat, phieuKpi] = await Promise.all([
+  const [cacNhanVien, tatCaHopDong, chamCong, donNghi, thuongPhat, phieuKpi] = await Promise.all([
     luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi),
+    luongRepository.layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layChamCongTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layDonNghiDaDuyetTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layThuongPhatTrongThang(tuNgay, denNgay, ketNoi),
@@ -94,22 +96,57 @@ async function sinhPhieu(bangId, thang, ketNoi) {
   ]);
   if (!cacNhanVien.length) throw new LoiUngDung(409, `Tháng ${thang} không có nhân viên nào có hợp đồng hiệu lực để tính lương`);
 
+  const hopDongTheoNv = new Map();
+  for (const hd of tatCaHopDong) {
+    if (!hopDongTheoNv.has(hd.nhanVienId)) hopDongTheoNv.set(hd.nhanVienId, []);
+    hopDongTheoNv.get(hd.nhanVienId).push(hd);
+  }
+
   // Thưởng KPI cộng chung với khen thưởng − kỷ luật vào cột thuongKPI
   const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map(cacNhanVien.map((nv) => [nv.nhanVienId, nv.luongCoBan])));
   let tong = 0;
   const biCat = [];
   for (const nv of cacNhanVien) {
     const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId);
-    const soNgayCongThucTe = tinhNgayCong(
-      thang,
-      new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])),
-      donNghi.filter((d) => d.nhanVienId === nv.nhanVienId),
-    );
+    const donNghiNv = donNghi.filter((d) => d.nhanVienId === nv.nhanVienId);
+    const soNgayCongThucTe = tinhNgayCong(thang, new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), donNghiNv);
     const tongGioLamThem = banGhi.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
+
+    // D5: Nếu NV đổi hợp đồng giữa tháng (>=2 HĐ nối tiếp), tính luongCoBan & mucPhuCap bình quân gia quyền theo từng khoảng hiệu lực
+    let luongCoBanAp = nv.luongCoBan;
+    let mucPhuCapAp = nv.mucPhuCap;
+    const dsHd = hopDongTheoNv.get(nv.nhanVienId) ?? [];
+    if (dsHd.length >= 2 && soNgayCongThucTe > 0) {
+      let tongLuongTheoCong = 0;
+      let tongPhuCapPhanBo = 0;
+      let tongCongDaPhanBo = 0;
+      for (const hd of dsHd) {
+        const dau = hd.ngayBatDau > tuNgay ? hd.ngayBatDau : tuNgay;
+        const cuoi = hd.ngayKetThuc && hd.ngayKetThuc < denNgay ? hd.ngayKetThuc : denNgay;
+        if (dau > cuoi) continue;
+        const bgDoan = banGhi.filter((c) => c.ngayChamCong >= dau && c.ngayChamCong <= cuoi);
+        const dnDoan = donNghiNv
+          .filter((d) => d.ngayBatDau <= cuoi && d.ngayKetThuc >= dau)
+          .map((d) => ({
+            ...d,
+            ngayBatDau: d.ngayBatDau < dau ? dau : d.ngayBatDau,
+            ngayKetThuc: d.ngayKetThuc > cuoi ? cuoi : d.ngayKetThuc,
+          }));
+        const congDoan = tinhNgayCong(thang, new Map(bgDoan.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), dnDoan);
+        tongLuongTheoCong += hd.luongCoBan * congDoan;
+        tongPhuCapPhanBo += hd.mucPhuCap * congDoan;
+        tongCongDaPhanBo += congDoan;
+      }
+      if (tongCongDaPhanBo > 0) {
+        luongCoBanAp = Math.round(tongLuongTheoCong / tongCongDaPhanBo);
+        mucPhuCapAp = Math.round(tongPhuCapPhanBo / tongCongDaPhanBo);
+      }
+    }
+
     const phieu = lapPhieu(
       {
-        luongCoBan: nv.luongCoBan,
-        mucPhuCap: nv.mucPhuCap,
+        luongCoBan: luongCoBanAp,
+        mucPhuCap: mucPhuCapAp,
         loaiHopDong: nv.loaiHopDong,
         soNgayCongThucTe,
         tongGioLamThem,
@@ -196,6 +233,12 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   canHoSo(nguoiDung);
   if (thang >= thangHienTai()) throw new LoiUngDung(409, 'Chỉ lập bảng lương cho tháng đã kết thúc');
   const [nam, soThang] = thang.split('-').map(Number);
+  if (nam >= 2028 && !daKhaiBaoNgayLe(nam)) {
+    throw new LoiUngDung(
+      409,
+      `Năm ${nam} chưa khai báo lịch ngày lễ âm lịch (Tết/Giỗ Tổ) trong thamSoNghiepVu.js, cần cập nhật trước khi lập bảng lương`,
+    );
+  }
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
   const id = await chayTransaction(async (ketNoi) => {
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
@@ -473,7 +516,10 @@ async function layPhieu(nguoiDung, id) {
     throw new LoiUngDung(404, 'Không tìm thấy phiếu lương');
   }
   const [coTach] = await themTachThuong([phieu]);
-  return themChiTiet(coTach, demNgayCongChuan(maThang(phieu.thang, phieu.nam)));
+  const thangStr = maThang(phieu.thang, phieu.nam);
+  const { tuNgay, denNgay } = khoangNgayCuaThang(thangStr);
+  const chiTietCong = await luongRepository.layChiTietCongPhieu(phieu.nhanVienId, tuNgay, denNgay);
+  return { ...themChiTiet(coTach, demNgayCongChuan(thangStr)), chiTietCong };
 }
 
 async function layPhieuCuaToi(nguoiDung, nam) {

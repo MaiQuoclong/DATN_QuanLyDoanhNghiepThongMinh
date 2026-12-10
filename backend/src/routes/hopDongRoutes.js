@@ -24,6 +24,7 @@ router.get('/', phanQuyen(['HR', 'giamDoc']), batLoiBatDongBo(hopDongController.
 // Các đường dẫn cố định đặt trước /:id
 router.get('/cuaToi', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(hopDongController.layHopDongCuaToi));
 router.get('/sapHetHan', phanQuyen(['HR', 'giamDoc']), batLoiBatDongBo(hopDongController.layHopDongSapHetHan));
+router.get('/lichSuLuong', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(hopDongController.layLichSuLuong));
 // Chính chủ, HR, giamDoc: service kiểm tra phạm vi
 router.get('/:id', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(hopDongController.layChiTietHopDong));
 

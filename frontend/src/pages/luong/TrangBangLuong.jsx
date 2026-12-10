@@ -9,6 +9,7 @@ import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import TheThongKe from '../../components/TheThongKe';
@@ -26,6 +27,8 @@ const trieuDong = (so) => `${Math.round(so / 1e6).toLocaleString('vi-VN')} tr`;
 function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   const [ketQua, setKetQua] = useState(null);
   const [tuKhoa, setTuKhoa] = useState('');
+  const [phongBanId, setPhongBanId] = useState('');
+  const [dsPhongBan, setDsPhongBan] = useState([]);
   const [trang, setTrang] = useState(1);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangXem, setDangXem] = useState(null);
@@ -33,16 +36,24 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   const [dangTraLai, setDangTraLai] = useState(false);
   const [dangXoa, setDangXoa] = useState(false);
   const [dangDuyet, setDangDuyet] = useState(false);
+  const [dangTinhLai, setDangTinhLai] = useState(false);
+
+  useEffect(() => {
+    goiApi
+      .get('/phongBan')
+      .then((kq) => setDsPhongBan(kq.data ?? []))
+      .catch(() => {});
+  }, []);
 
   const tai = useCallback(() => {
     goiApi
-      .get(`/bangLuong/${bangId}`, { params: locThamSo({ tuKhoa, trang, kichThuoc: 20 }) })
+      .get(`/bangLuong/${bangId}`, { params: locThamSo({ tuKhoa, phongBanId, trang, kichThuoc: 20 }) })
       .then((kq) => {
         setKetQua(kq.data);
         baoLoi('');
       })
       .catch((e) => baoLoi(e.message));
-  }, [bangId, tuKhoa, trang, baoLoi]);
+  }, [bangId, tuKhoa, phongBanId, trang, baoLoi]);
   useEffect(() => {
     const hen = setTimeout(tai, 300);
     return () => clearTimeout(hen);
@@ -54,7 +65,6 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   // Khóa nút khi đang gửi để bấm đúp không gửi 2 lần (lần 2 bị 409 che mất thông báo thành công)
   const [dangGui, setDangGui] = useState(false);
   const thucHien = async (hanhDong) => {
-    if (hanhDong === 'tinhLai' && !window.confirm('Tính lại sẽ bỏ mọi chỉnh sửa tay trên phiếu lương. Tiếp tục?')) return;
     setDangGui(true);
     try {
       const kq = await goiApi.post(`/bangLuong/${bangId}/${hanhDong}`);
@@ -135,7 +145,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
             </NutBam>
             {laHR && laNhap && (
               <>
-                <NutBam bienThe="phu" bieuTuong={RefreshCw} disabled={dangGui} onClick={() => thucHien('tinhLai')}>
+                <NutBam bienThe="phu" bieuTuong={RefreshCw} disabled={dangGui} onClick={() => setDangTinhLai(true)}>
                   Tính lại
                 </NutBam>
                 <NutBam bienThe="phu" bieuTuong={Trash2} disabled={dangGui} onClick={() => setDangXoa(true)}>
@@ -178,22 +188,61 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
           setTrang(1);
         }}
         goiYTim="Mã hoặc tên nhân viên..."
-        phanPhai={<span />}
+        boLoc={[{ khoa: 'phongBanId', nhan: 'Phòng ban', luaChon: dsPhongBan.map((pb) => ({ giaTri: pb.id, nhan: pb.tenPhongBan })) }]}
+        giaTriLoc={{ phongBanId }}
+        onDoiLoc={(_, v) => {
+          setPhongBanId(v);
+          setTrang(1);
+        }}
       />
       {loi && <div className="thongBao loi">{loi}</div>}
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={cot}
         duLieu={ketQua?.items ?? []}
-        onHanhDong={(d) => (laHR && laNhap && d.nhanVienId !== nhanVienIdCuaToi ? setDangSua(d) : setDangXem(d))}
+        dangTai={ketQua === null && !loi}
+        onHanhDong={(d) => setDangXem(d)}
         thongBaoRong="Không có phiếu lương phù hợp"
       />
       <PhanTrang phanTrang={ketQua?.phanTrang} onDoiTrang={setTrang} />
 
       {dangXem && (
-        <HopThoai tieuDe={`Phiếu lương ${dangXem.hoVaTen} (${dangXem.maNhanVien})`} onDong={() => setDangXem(null)}>
+        <HopThoai
+          tieuDe={`Phiếu lương ${dangXem.hoVaTen} (${dangXem.maNhanVien})`}
+          onDong={() => setDangXem(null)}
+          chanTrang={
+            <>
+              <NutBam bienThe="phu" onClick={() => setDangXem(null)}>
+                Đóng
+              </NutBam>
+              {laHR && laNhap && dangXem.nhanVienId !== nhanVienIdCuaToi && (
+                <NutBam
+                  onClick={() => {
+                    const p = dangXem;
+                    setDangXem(null);
+                    setDangSua(p);
+                  }}
+                >
+                  Sửa phiếu
+                </NutBam>
+              )}
+            </>
+          }
+        >
           <ChiTietPhieuLuong phieu={dangXem} />
         </HopThoai>
+      )}
+      {dangTinhLai && (
+        <HopThoaiXacNhan
+          tieuDe="Tính lại bảng lương"
+          noiDung="Tính lại sẽ tính lại toàn bộ phiếu từ dữ liệu gốc và bỏ mọi chỉnh sửa tay trên phiếu lương. Bạn có muốn tiếp tục?"
+          nhanXacNhan="Tính lại"
+          onXacNhan={async () => {
+            setDangTinhLai(false);
+            await thucHien('tinhLai');
+          }}
+          onDong={() => setDangTinhLai(false)}
+        />
       )}
       {dangSua && (
         <HopThoaiBieuMau

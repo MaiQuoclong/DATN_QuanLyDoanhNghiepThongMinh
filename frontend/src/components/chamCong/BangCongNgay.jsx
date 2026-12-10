@@ -5,8 +5,15 @@ import { dinhDangGio, dinhDangNgay, layThu } from '../../utils/dinhDang';
 
 // Ghi chú bất thường của một ngày công
 export function GhiChuNgayCong({ banGhi }) {
+  const homNay = new Date().toLocaleDateString('en-CA');
   const nhan = [];
-  if (!banGhi.gioRa) nhan.push(<ChipTrangThai key="ra" trangThai="TU_CHOI" nhan="Thiếu check-out" />);
+  if (!banGhi.gioRa) {
+    if (banGhi.ngayChamCong === homNay) {
+      nhan.push(<ChipTrangThai key="ra" trangThai="HOP_LE" nhan="Đang trong ca" />);
+    } else {
+      nhan.push(<ChipTrangThai key="ra" trangThai="TU_CHOI" nhan="Thiếu check-out" />);
+    }
+  }
   if (banGhi.diMuon) nhan.push(<ChipTrangThai key="muon" trangThai="CHO_DUYET" nhan="Đi muộn" />);
   if (banGhi.veSom) nhan.push(<ChipTrangThai key="som" trangThai="CHO_DUYET" nhan="Về sớm" />);
   return nhan.length ? <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>{nhan}</span> : <span className="chuPhu">—</span>;

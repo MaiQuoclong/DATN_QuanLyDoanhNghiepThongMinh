@@ -191,7 +191,7 @@ async function layChiTieuChoViTri(chucDanhPhongBanId, ketNoi = pool) {
 
 // Điểm tổng = Σ(điểm × trọng số) / Σ trọng số, tính khi đọc (schema không lưu điểm tổng)
 const COT_PHIEU = `p.id, p.kyDanhGiaId, k.tenKyDanhGia, k.ngayBatDau, k.ngayKetThuc, k.trangThai AS trangThaiKy,
-  p.nhanVienId, nv.maNhanVien, nv.hoVaTen, nv.trangThaiLamViec, cdpb.phongBanId, pb.tenPhongBan, cd.tenChucDanh,
+  p.nhanVienId, nv.maNhanVien, nv.hoVaTen, nv.ngayVaoLam, nv.trangThaiLamViec, cdpb.phongBanId, pb.tenPhongBan, cd.tenChucDanh,
   EXISTS (SELECT 1 FROM phongban t WHERE t.truongBoPhanId = nv.id AND t.trangThai = 'DANG_HOAT_DONG') AS laTruongBoPhan,
   p.giaiTrinhNhanVien, p.nhanXetQuanLy, p.xepLoaiChung, p.nguoiDanhGiaId, ndg.hoVaTen AS tenNguoiDanhGia,
   p.ngayNghiemThu, p.trangThai,

@@ -365,9 +365,25 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
       diaChiIP,
       ketNoi,
     );
-    return timCanhBaoLuong('CHAM_DUT', hopDong, { ...hopDong, ngayKetThuc: ngayChamDut }, ketNoi);
+    const canhBaoLuong = await timCanhBaoLuong('CHAM_DUT', hopDong, { ...hopDong, ngayKetThuc: ngayChamDut }, ketNoi);
+    // D3: Cảnh báo nếu nhân viên đang làm việc không còn hợp đồng hiệu lực nào khác
+    const conLai = await hopDongRepository.layHopDongHieuLucCuaNhanVien(hopDong.nhanVienId, ketNoi);
+    const homNay = ngayHomNayCong(0);
+    const conHdConHan = conLai.some((h) => !h.ngayKetThuc || h.ngayKetThuc >= homNay);
+    const canhBaoMoCoi =
+      hopDong.trangThaiLamViec !== 'DA_NGHI_VIEC' && !conHdConHan
+        ? 'Nhân viên hiện không còn hợp đồng hiệu lực nào — hãy lập hợp đồng mới hoặc cập nhật trạng thái nghỉ việc'
+        : null;
+    return [canhBaoLuong, canhBaoMoCoi].filter(Boolean).join('. ') || null;
   });
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
+}
+
+async function layLichSuLuong(nguoiDung, nhanVienIdTruyen) {
+  const xemToanCongTy = nguoiDung.vaiTro.some((vt) => ['HR', 'giamDoc'].includes(vt));
+  const nhanVienId = xemToanCongTy && nhanVienIdTruyen ? nhanVienIdTruyen : nguoiDung.nhanVienId;
+  if (!nhanVienId) throw new LoiUngDung(404, 'Tài khoản chưa liên kết hồ sơ nhân viên');
+  return hopDongRepository.layLichSuLuong(nhanVienId);
 }
 
 module.exports = {
@@ -376,6 +392,8 @@ module.exports = {
   layCuaToi,
   layChiTiet,
   laySapHetHan,
+  layLichSuLuong,
+  demNhanVienChuaCoHopDong: hopDongRepository.demNhanVienChuaCoHopDong,
   taoHopDong,
   giaHanHopDong,
   dieuChinhHopDong,

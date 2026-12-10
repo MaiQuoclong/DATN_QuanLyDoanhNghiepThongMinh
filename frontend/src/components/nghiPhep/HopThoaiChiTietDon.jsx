@@ -5,6 +5,7 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import ChipTrangThai from '../ChipTrangThai';
 import HopThoai from '../HopThoai';
 import HopThoaiBieuMau from '../HopThoaiBieuMau';
+import HopThoaiXacNhan from '../HopThoaiXacNhan';
 import NutBam from '../NutBam';
 import { dinhDangNgay, dinhDangThoiGian, moTaNguoiDuyetDuKien } from '../../utils/dinhDang';
 
@@ -17,6 +18,7 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
   const [dangHuyDaDuyet, setDangHuyDaDuyet] = useState(false);
+  const [dangXacNhanHuy, setDangXacNhanHuy] = useState(false);
   const coQuyenHuyDaDuyet =
     cheDo === 'duyet' &&
     don.trangThai === 'DA_DUYET' &&
@@ -101,12 +103,7 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
         <NutBam bienThe="phu" onClick={onDong}>
           Đóng
         </NutBam>
-        <NutBam
-          bienThe="vang"
-          bieuTuong={Trash2}
-          disabled={dangGui}
-          onClick={() => window.confirm(`Hủy đơn ${don.maDon}? Thao tác không thể hoàn tác.`) && thucHien('huy')}
-        >
+        <NutBam bienThe="vang" bieuTuong={Trash2} disabled={dangGui} onClick={() => setDangXacNhanHuy(true)}>
           Hủy đơn
         </NutBam>
       </>
@@ -170,11 +167,23 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
       </p>
       {don.lyDoTuChoi && (
         <p>
-          <strong>Lý do từ chối:</strong> {don.lyDoTuChoi}
+          <strong>{don.trangThai === 'DA_HUY' ? 'Lý do hủy:' : 'Lý do từ chối:'}</strong> {don.lyDoTuChoi}
         </p>
       )}
       {cheDo === 'duyet' && don.trangThai === 'CHO_DUYET' && !don.duocDuyet && (
         <div className="chuPhu">Đơn này thuộc quyền duyệt của {moTaNguoiDuyetDuKien(don.nguoiDuyetDuKien)}.</div>
+      )}
+      {dangXacNhanHuy && (
+        <HopThoaiXacNhan
+          tieuDe="Hủy đơn nghỉ phép"
+          noiDung={`Hủy đơn ${don.maDon}? Thao tác không thể hoàn tác.`}
+          nhanXacNhan="Hủy đơn"
+          onXacNhan={async () => {
+            setDangXacNhanHuy(false);
+            await thucHien('huy');
+          }}
+          onDong={() => setDangXacNhanHuy(false)}
+        />
       )}
     </HopThoai>
   );

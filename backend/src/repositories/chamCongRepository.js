@@ -87,7 +87,7 @@ async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay) {
 // Bảng công tháng: mỗi nhân viên một dòng tổng hợp. Lấy người đã vào làm trước cuối tháng và
 // còn làm việc, hoặc đã nghỉ nhưng vẫn có bản ghi trong tháng (để chốt lương tháng cuối).
 async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, phongBanId, tuKhoa, viTri, soLuong }) {
-  const tongRong = { tongDiMuon: 0, tongVeSom: 0, tongThieuCheckOut: 0 };
+  const tongRong = { tongDiMuon: 0, tongVeSom: 0, tongThieuCheckOut: 0, tongChoDuyetOt: 0 };
   if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0, tongToanBo: tongRong };
   const dieuKien = [
     'nv.ngayVaoLam <= ?',
@@ -105,7 +105,8 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
   const [[tongHop]] = await pool.query(
     `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
             COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
-            COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut
+            COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut,
+            COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS tongChoDuyetOt
        ${bangNoi}
        LEFT JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
        ${where}`,
@@ -115,6 +116,7 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
     `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.hoVaTen, cdpb.phongBanId, pb.tenPhongBan, nv.trangThaiLamViec,
             COUNT(cc.id) AS soNgayChamCong,
             COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS soNgayThieuCheckOut,
+            COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS soNgayChoDuyetOt,
             COALESCE(SUM(cc.soGioLamThucTe), 0) AS tongGioLamThucTe,
             COALESCE(SUM(cc.soGioLamThemOT), 0) AS tongGioLamThem,
             COALESCE(SUM(cc.diMuon), 0) AS soLanDiMuon,
@@ -132,6 +134,7 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
       ...d,
       soNgayChamCong: Number(d.soNgayChamCong),
       soNgayThieuCheckOut: Number(d.soNgayThieuCheckOut),
+      soNgayChoDuyetOt: Number(d.soNgayChoDuyetOt),
       tongGioLamThucTe: Number(d.tongGioLamThucTe),
       tongGioLamThem: Number(d.tongGioLamThem),
       soLanDiMuon: Number(d.soLanDiMuon),
@@ -142,19 +145,20 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
       tongDiMuon: Number(tongHop?.tongDiMuon ?? 0),
       tongVeSom: Number(tongHop?.tongVeSom ?? 0),
       tongThieuCheckOut: Number(tongHop?.tongThieuCheckOut ?? 0),
+      tongChoDuyetOt: Number(tongHop?.tongChoDuyetOt ?? 0),
     },
   };
 }
 
 // ===================== Chốt công tháng (suy ra từ nhatkyhethong) =====================
 // Schema không có bảng/cột chốt công: tháng đang chốt khi hành động mới nhất (theo id) trong
-// ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') với chiTiet = 'YYYY-MM' là 'CHOT_CONG_THANG'.
+// ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') với tiền tố chiTiet = 'YYYY-MM' là 'CHOT_CONG_THANG'.
 
 async function layThongTinChot(thang, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
     `SELECT nk.hanhDong, nk.thoiGianTao AS thoiGianChot, nd.tenDangNhap AS nguoiChot
        FROM nhatkyhethong nk LEFT JOIN nguoidung nd ON nd.id = nk.nguoiDungId
-      WHERE nk.hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') AND nk.chiTiet = ?
+      WHERE nk.hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') AND LEFT(nk.chiTiet, 7) = ?
       ORDER BY nk.id DESC LIMIT 1`,
     [thang],
   );
@@ -164,16 +168,16 @@ async function layThongTinChot(thang, ketNoi = pool) {
 
 async function layDanhSachThangDaChot() {
   const [dong] = await pool.query(
-    `SELECT nk.chiTiet AS thang, nk.thoiGianTao AS thoiGianChot
+    `SELECT LEFT(nk.chiTiet, 7) AS thang, nk.thoiGianTao AS thoiGianChot
        FROM nhatkyhethong nk
        JOIN (
-         SELECT chiTiet, MAX(id) AS idMoiNhat
+         SELECT LEFT(chiTiet, 7) AS thangKey, MAX(id) AS idMoiNhat
            FROM nhatkyhethong
           WHERE hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG')
-          GROUP BY chiTiet
+          GROUP BY LEFT(chiTiet, 7)
        ) m ON m.idMoiNhat = nk.id
       WHERE nk.hanhDong = 'CHOT_CONG_THANG'
-      ORDER BY nk.chiTiet DESC`,
+      ORDER BY thang DESC`,
   );
   return dong;
 }

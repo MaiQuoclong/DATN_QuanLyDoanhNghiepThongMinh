@@ -199,7 +199,7 @@ INSERT INTO hopdonglaodong (id, maHopDong, nhanVienId, loaiHopDong, ngayBatDau, 
   (8, 'HD2023-0001', 7, 'KHONG_XAC_DINH_THOI_HAN', '2023-04-03', NULL,         15000000.00, 1500000.00, 'HIEU_LUC',    NULL),
   (9, 'HD2019-0002', 8, 'KHONG_XAC_DINH_THOI_HAN', '2019-02-11', NULL,         38000000.00, 4000000.00, 'HIEU_LUC',    NULL),
   (10,'HD2021-0002', 9, 'KHONG_XAC_DINH_THOI_HAN', '2021-03-15', NULL,         28000000.00, 3000000.00, 'HIEU_LUC',    NULL),
-  (11,'HD2025-0001', 10,'XAC_DINH_THOI_HAN',       '2025-02-17', '2027-02-16', 12000000.00, 1000000.00, 'HIEU_LUC',    NULL),
+  (11,'HD2025-0001', 10,'XAC_DINH_THOI_HAN',       '2025-02-17', DATE_ADD(CURDATE(), INTERVAL 400 DAY), 12000000.00, 1000000.00, 'HIEU_LUC',    NULL),
   (12,'HD2025-0002', 11,'KHONG_XAC_DINH_THOI_HAN', '2025-03-03', NULL,         11000000.00,  800000.00, 'HIEU_LUC',    NULL),
   (13,'HD2023-0002', 12,'XAC_DINH_THOI_HAN',       '2023-07-03', '2025-07-02', 11000000.00,  800000.00, 'DA_CHAM_DUT', NULL);
 
@@ -630,6 +630,15 @@ INSERT INTO phientrochuyenai (id, nguoiDungId, tieuDePhien, thoiGianTao) VALUES
 INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet, thoiGianTao)
 SELECT 5, 'AI_TAO_DON', '127.0.0.1', CONCAT('NGHI_PHEP ', maDon, ' (id 12)'), LEAST(TIMESTAMP(CURDATE(), '10:15:00'), NOW())
   FROM dondexuatnghiphep WHERE id = 12;
+
+-- Nhật ký đăng nhập mẫu trong 7 ngày gần nhất (A6: giúp câu gợi ý Báo cáo AI của Admin luôn có dữ liệu thật)
+INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet, thoiGianTao) VALUES
+  (1, 'DANG_NHAP',          '127.0.0.1', NULL,                   LEAST(TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '08:05:00'), NOW())),
+  (2, 'DANG_NHAP',          '127.0.0.1', NULL,                   LEAST(TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '08:15:00'), NOW())),
+  (4, 'DANG_NHAP',          '127.0.0.1', NULL,                   LEAST(TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '08:00:00'), NOW())),
+  (5, 'DANG_NHAP',          '127.0.0.1', NULL,                   LEAST(TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '08:10:00'), NOW())),
+  (3, 'DANG_NHAP_THAT_BAI', '127.0.0.1', 'tenDangNhap=quanly',   LEAST(TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '08:02:00'), NOW())),
+  (5, 'DANG_NHAP_THAT_BAI', '127.0.0.1', 'tenDangNhap=nhanvien', LEAST(TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '08:01:00'), NOW()));
 
 -- ---------------------------------------------------------------------
 -- Báo cáo AI Text-to-SQL (5.6): nhật ký mẫu để Admin/giamDoc xem trang Nhật ký (lọc AI_TEXT_TO_SQL)

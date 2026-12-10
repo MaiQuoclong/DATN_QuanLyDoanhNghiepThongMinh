@@ -6,6 +6,7 @@ const phongBanRepository = require('../repositories/phongBanRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const ktklRepository = require('../repositories/khenThuongKyLuatRepository');
+const luongRepository = require('../repositories/luongRepository');
 const luongService = require('./luongService');
 const { tinhThuongKpi, demSoThangKy } = require('../utils/tinhLuong');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
@@ -648,14 +649,15 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
       ketNoi,
     );
     const ketQua = await layChiTietPhieu(nguoiDung, id, ketNoi);
-    if (bangLuong) {
+    const heSoTrangThai = phieu.trangThaiLamViec === 'THU_VIEC' ? (THAM_SO_KPI.heSoThuongThuViec ?? 0) : 1;
+    const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc, phieu.ngayVaoLam);
+    if (bangLuong && heSoTrangThai > 0 && soThangKy > 0) {
       // Chỉ cộng thưởng KPI vào phiếu của người được nghiệm thu (giữ chỉnh sửa tay của HR trên các phiếu khác).
       // Lương HĐ lấy từ chính phiếu lương để khớp phần tách thưởng khi đọc (luongService.themTachThuong).
-      const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc);
       const kq = await luongService.congThuongPhatVaoPhieuNhap(
         bangLuong,
         phieu.nhanVienId,
-        (phieuLuong) => tinhThuongKpi(xepLoaiChung, phieuLuong.luongCoBan, soThangKy),
+        (phieuLuong) => Math.round(tinhThuongKpi(xepLoaiChung, phieuLuong.luongCoBan, soThangKy) * heSoTrangThai),
         ketNoi,
       );
       if (kq) {
@@ -667,6 +669,16 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã cộng thưởng KPI vào phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+      } else {
+        ketQua.canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangLuong.maBangLuong}, HR cần bấm "Tính lại" để áp dụng thưởng KPI`;
+      }
+    } else if (heSoTrangThai > 0 && soThangKy > 0 && tinhThuongKpi(xepLoaiChung, 1, soThangKy) > 0) {
+      const thang = bayGio.slice(0, 7);
+      const [nam, th] = thang.split('-').map(Number);
+      const cuoiThang = new Date(Date.UTC(nam, th, 0)).toISOString().slice(0, 10);
+      const dsHd = await luongRepository.layNhanVienTinhLuong(`${thang}-01`, cuoiThang, ketNoi, phieu.nhanVienId);
+      if (!dsHd.length) {
+        ketQua.canhBao = `Nhân viên chưa có hợp đồng hiệu lực trong tháng ${thang} nên thưởng KPI sẽ không được cộng tự động vào bảng lương tháng này`;
       }
     }
     return ketQua;
