@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, Pencil, Power, UserCheck, UserMinus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Plus, Pencil, Power, UserCheck, UserMinus, Users } from 'lucide-react';
 import goiApi from '../../services/goiApi';
-import { layIdNhanh } from '../../utils/phongBan';
+import { layIdNhanh, locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import NutBam from '../../components/NutBam';
 import ChipTrangThai from '../../components/ChipTrangThai';
@@ -125,8 +126,10 @@ function NutCay({ phongBan, theoCha, dangChon, onChon, capDo = 0 }) {
 
 function TrangPhongBan() {
   const { nguoiDung } = useXacThuc();
+  const dieuHuong = useNavigate();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const laQuanLy = nguoiDung.vaiTro.includes('quanLy');
   const [danhSach, setDanhSach] = useState([]);
   const [chucDanh, setChucDanh] = useState([]);
   const [dangChon, setDangChon] = useState(null);
@@ -191,7 +194,9 @@ function TrangPhongBan() {
 
   const moBoNhiem = () => setThaoTac({ loai: 'boNhiem' });
 
-  const xemDinhBien = laHR || laGiamDoc;
+  const phongBanTrongPhamVi = useMemo(() => new Set(locPhongBanTrongPhamVi(danhSach, nguoiDung).map((pb) => pb.id)), [danhSach, nguoiDung]);
+  const xemDinhBien = laHR || laGiamDoc || Boolean(chiTiet?.viTri?.some((v) => v.dinhBien !== undefined));
+  const duocXemNhanVien = laHR || laGiamDoc || (laQuanLy && Boolean(chiTiet) && phongBanTrongPhamVi.has(chiTiet.id));
   const cotViTri = [
     { khoa: 'tenChucDanh', tieuDe: 'Chức danh' },
     { khoa: 'capBac', tieuDe: 'Cấp bậc' },
@@ -267,6 +272,11 @@ function TrangPhongBan() {
                     <ChipTrangThai trangThai={chiTiet.trangThai} />
                   </div>
                   <div className="hangNutPhai">
+                    {duocXemNhanVien && (
+                      <NutBam bienThe="phu" bieuTuong={Users} onClick={() => dieuHuong(`/nhanSu/danhSach?phongBanId=${chiTiet.id}`)}>
+                        Xem nhân viên
+                      </NutBam>
+                    )}
                     {laHR && (
                       <>
                         <NutBam bienThe="phu" bieuTuong={Pencil} onClick={() => setThaoTac({ loai: 'suaPhongBan' })}>
@@ -280,7 +290,7 @@ function TrangPhongBan() {
                             if (
                               seNgung &&
                               !window.confirm(
-                                `Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Thao tác sẽ ảnh hưởng đến việc bổ nhiệm và điều chuyển.`,
+                                `Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`,
                               )
                             ) {
                               return;

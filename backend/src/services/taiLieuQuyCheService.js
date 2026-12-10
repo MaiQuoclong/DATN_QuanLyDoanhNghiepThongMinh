@@ -210,4 +210,75 @@ async function xoa(nguoiDung, id, diaChiIP) {
   return { id, canhBao };
 }
 
-module.exports = { layDanhSach, layTepTaiVe, taiLen, xoa, lapChiMuc, layThuMucTaiLieu, giaiDuongDanTep, laTepMau };
+// S5: HR cập nhật phiên bản tệp mới (và tùy chọn đổi tiêu đề) trực tiếp trên cùng tài liệu, giữ nguyên maTaiLieu.
+// Ghi `.tmp` -> UPDATE -> rename -> xóa tệp cũ (nếu không phải tệp mẫu) -> lập lại chỉ mục Chroma.
+async function capNhat(nguoiDung, id, body, tep, diaChiIP) {
+  if (!nguoiDung.nhanVienId) {
+    throw new LoiUngDung(403, 'Tài khoản chưa gắn hồ sơ nhân viên nên không thể cập nhật tài liệu');
+  }
+  const taiLieuCu = await layTaiLieu(id);
+  const tieuDeMoi = typeof body?.tieuDe === 'string' && body.tieuDe.trim() ? body.tieuDe.trim() : taiLieuCu.tieuDe;
+  if (tieuDeMoi.length > 255) throw new LoiUngDung(400, 'Tiêu đề tối đa 255 ký tự');
+
+  const duongDanMoi = `${crypto.randomUUID()}${tep.duoiTep}`;
+  const tuyetDoiMoi = giaiDuongDanTep(duongDanMoi);
+  await fs.mkdir(path.dirname(tuyetDoiMoi), { recursive: true });
+  const tepTam = `${tuyetDoiMoi}.tmp`;
+  await fs.writeFile(tepTam, tep.buffer, { flag: 'wx' });
+
+  try {
+    const soDong = await taiLieuQuyCheRepository.capNhat(id, {
+      tieuDe: tieuDeMoi,
+      duongDanTep: duongDanMoi,
+      nguoiTaiLenId: nguoiDung.nhanVienId,
+    });
+    if (!soDong) {
+      await fs.rm(tepTam, { force: true });
+      throw new LoiUngDung(404, 'Không tìm thấy tài liệu quy chế');
+    }
+  } catch (loi) {
+    await fs.rm(tepTam, { force: true });
+    throw loi;
+  }
+  try {
+    await fs.rename(tepTam, tuyetDoiMoi);
+  } catch (loi) {
+    // Khôi phục đường dẫn tệp cũ nếu rename lỗi
+    await taiLieuQuyCheRepository.capNhat(id, {
+      tieuDe: taiLieuCu.tieuDe,
+      duongDanTep: taiLieuCu.duongDanTep,
+      nguoiTaiLenId: taiLieuCu.nguoiTaiLenId,
+    });
+    await fs.rm(tepTam, { force: true });
+    throw loi;
+  }
+  const tuyetDoiCu = giaiDuongDanTep(taiLieuCu.duongDanTep);
+  if (tuyetDoiCu && !laTepMau(taiLieuCu.duongDanTep)) {
+    try {
+      await fs.rm(tuyetDoiCu, { force: true });
+    } catch (loi) {
+      console.error(`[taiLieuQuyChe] Không xóa được tệp cũ ${taiLieuCu.duongDanTep}: ${loi.message}`);
+    }
+  }
+  await ghiNhatKy(nguoiDung.nguoiDungId, 'CAP_NHAT_TAI_LIEU', diaChiIP, `${taiLieuCu.maTaiLieu} (id ${id})`);
+  const taiLieuMoi = await layTaiLieu(id);
+
+  let chiMuc = null;
+  let canhBao = null;
+  try {
+    chiMuc = await goiLapChiMuc(nguoiDung, taiLieuMoi, diaChiIP);
+  } catch (loi) {
+    if (!(loi instanceof LoiUngDung)) console.error(`[taiLieuQuyChe] Lập lại chỉ mục ${taiLieuMoi.maTaiLieu} lỗi: ${loi.message}`);
+    const lyDo = loi instanceof LoiUngDung ? loi.message : 'lỗi hệ thống';
+    canhBao = `Đã cập nhật tệp tài liệu nhưng chưa lập lại được chỉ mục cho Trợ lý AI: ${lyDo}`;
+    // Best-effort: xóa vector của phiên bản tệp cũ để Trợ lý AI không trích dẫn nhầm nội dung đã lỗi thời
+    try {
+      await aiClientService.goiAiService(`/noiBo/rag/taiLieu/${id}`, { method: 'DELETE' });
+    } catch (loiXoa) {
+      console.error(`[taiLieuQuyChe] Chưa xóa được chỉ mục cũ của id ${id}: ${loiXoa.message}`);
+    }
+  }
+  return { ...(await dinhDangTaiLieu(taiLieuMoi)), soDoanChiMuc: chiMuc ? chiMuc.soDoan : null, canhBao };
+}
+
+module.exports = { layDanhSach, layTepTaiVe, taiLen, capNhat, xoa, lapChiMuc, layThuMucTaiLieu, giaiDuongDanTep, laTepMau };

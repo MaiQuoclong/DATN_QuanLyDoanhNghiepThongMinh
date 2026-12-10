@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
@@ -67,6 +68,10 @@ function TrangDeXuat() {
   const [trang, setTrang] = useState(1);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangTao, setDangTao] = useState(false);
+  useMoKhiCoThamSo(
+    useCallback(() => setDangTao(true), []),
+    duocTao && Boolean(nguoiDung.nhanVienId),
+  );
   const [dangXem, setDangXem] = useState(null);
   const [cheDo, setCheDo] = useState(null); // 'sua' | 'tuChoi' | 'trinhKy' | 'ky' | 'traLai'
   const thongTinThang = useBangLuongTheoThang(cheDo === 'ky');

@@ -14,8 +14,8 @@ function xemDinhBien(vaiTro) {
   return vaiTro.includes('HR') || vaiTro.includes('giamDoc');
 }
 
-function locViTri(viTri, vaiTro) {
-  if (xemDinhBien(vaiTro)) return viTri;
+function locViTri(viTri, duocXemDinhBien) {
+  if (duocXemDinhBien) return viTri;
   return viTri.map((vt) => {
     const ketQua = { ...vt };
     COT_CHI_HR.forEach((cot) => delete ketQua[cot]);
@@ -51,12 +51,19 @@ async function layDanhSachPhongBan(boLoc) {
   return boLoc.trangThai ? tatCa.filter((pb) => pb.trangThai === boLoc.trangThai) : tatCa;
 }
 
-async function layChiTietPhongBan(vaiTro, id) {
+async function layChiTietPhongBan(vaiTroHoacNguoiDung, id) {
+  const vaiTro = Array.isArray(vaiTroHoacNguoiDung) ? vaiTroHoacNguoiDung : (vaiTroHoacNguoiDung?.vaiTro ?? []);
+  const nhanVienId = Array.isArray(vaiTroHoacNguoiDung) ? null : (vaiTroHoacNguoiDung?.nhanVienId ?? null);
   const phongBan = await phongBanRepository.layPhongBanTheoId(id);
   if (!phongBan) throw new LoiUngDung(404, 'Không tìm thấy phòng ban');
   const tongQuanSo = await phongBanRepository.layTongQuanSo(id);
   const viTri = await phongBanRepository.layDanhSachViTri({ phongBanId: id });
-  return { ...phongBan, tongQuanSo, viTri: locViTri(viTri, vaiTro) };
+  // S2: HR/giamDoc xem định biên mọi phòng; quanLy xem định biên phòng ban thuộc phạm vi mình phụ trách
+  let duocXem = xemDinhBien(vaiTro);
+  if (!duocXem && vaiTro.includes('quanLy') && nhanVienId) {
+    duocXem = (await phongBanRepository.layPhongBanQuanLy(nhanVienId)).includes(id);
+  }
+  return { ...phongBan, tongQuanSo, viTri: locViTri(viTri, duocXem) };
 }
 
 function layDanhSachChucDanh(boLoc) {
@@ -174,6 +181,10 @@ async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
       await kiemTraPhongBanCha(phongBan.phongBanChaId, ketNoi);
     }
     await phongBanRepository.capNhatPhongBan(id, truong, ketNoi);
+    // S3: ngừng phòng ban tự động ngừng mọi vị trí chucdanhphongban đang áp dụng bên trong
+    if (trangThai === 'NGUNG_HOAT_DONG') {
+      await phongBanRepository.ngungViTriTheoPhongBan(id, ketNoi);
+    }
     const hanhDong = trangThai === 'NGUNG_HOAT_DONG' ? 'NGUNG_PHONG_BAN' : 'KICH_HOAT_PHONG_BAN';
     await themNhatKy(nguoiDung.nguoiDungId, hanhDong, diaChiIP, phongBan.maPhongBan, ketNoi);
   });
