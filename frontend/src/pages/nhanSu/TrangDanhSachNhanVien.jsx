@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, UserPlus } from 'lucide-react';
 import { taiTepTuApi, tenTepTheoNgay } from '../../utils/taiTepBlob';
 import goiApi from '../../services/goiApi';
@@ -46,10 +46,22 @@ export async function layLuaChonViTri() {
 function TrangDanhSachNhanVien() {
   const { nguoiDung } = useXacThuc();
   const dieuHuong = useNavigate();
+  const [thamSo, setThamSo] = useSearchParams();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const [tuKhoa, setTuKhoa] = useState('');
-  const [loc, setLoc] = useState({});
+  const [loc, setLoc] = useState(() => {
+    const pbId = thamSo.get('phongBanId');
+    return pbId && /^\d+$/.test(pbId) ? { phongBanId: pbId } : {};
+  });
   const [trang, setTrang] = useState(1);
+
+  useEffect(() => {
+    if (thamSo.has('phongBanId')) {
+      const moi = new URLSearchParams(thamSo);
+      moi.delete('phongBanId');
+      setThamSo(moi, { replace: true });
+    }
+  }, [thamSo, setThamSo]);
   const [ketQua, setKetQua] = useState(null);
   const [loi, setLoi] = useState('');
   const [phongBan, setPhongBan] = useState([]);

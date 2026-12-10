@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -38,7 +39,7 @@ const COT_CO_NHAN_VIEN = [
 ];
 
 // Bảng hợp đồng toàn công ty + cảnh báo sắp hết hạn (HR, giamDoc)
-function HopDongToanCongTy({ laHR }) {
+function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState({});
   const [trang, setTrang] = useState(1);
@@ -47,7 +48,6 @@ function HopDongToanCongTy({ laHR }) {
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
   const [canhBaoTao, setCanhBaoTao] = useState('');
-  const [dangLap, setDangLap] = useState(false);
 
   const tai = useCallback(() => {
     goiApi
@@ -70,6 +70,7 @@ function HopDongToanCongTy({ laHR }) {
   }, [tai]);
 
   const quaHan = sapHetHan.filter((hd) => hd.soNgayConLai < 0).length;
+  const sapHetHanThuc = sapHetHan.length - quaHan;
 
   return (
     <>
@@ -88,9 +89,9 @@ function HopDongToanCongTy({ laHR }) {
       <div className="luoiThe" style={{ marginBottom: 16 }}>
         <TheThongKe
           tieuDe={`Sắp hết hạn trong ${SO_NGAY_CANH_BAO} ngày`}
-          giaTri={sapHetHan.length - quaHan}
-          moTa={sapHetHan.length ? 'Cần gia hạn hoặc ký hợp đồng mới' : 'Không có hợp đồng cần xử lý'}
-          trangThai={sapHetHan.length ? 'canhBao' : 'thanhCong'}
+          giaTri={sapHetHanThuc}
+          moTa={sapHetHanThuc ? 'Cần gia hạn hoặc ký hợp đồng mới' : 'Không có hợp đồng sắp hết hạn'}
+          trangThai={sapHetHanThuc ? 'canhBao' : 'thanhCong'}
         />
         <TheThongKe
           tieuDe="Đã quá hạn, chưa xử lý"
@@ -198,8 +199,18 @@ function HopDongCuaToi() {
 function TrangHopDong() {
   const { nguoiDung } = useXacThuc();
   const xemToanCongTy = nguoiDung.vaiTro.some((vt) => ['HR', 'giamDoc'].includes(vt));
+  const laHR = nguoiDung.vaiTro.includes('HR');
   const coHoSo = Boolean(nguoiDung.nhanVienId);
   const [tab, setTab] = useState(xemToanCongTy ? 'congTy' : 'cuaToi');
+  const [dangLap, setDangLap] = useState(false);
+
+  useMoKhiCoThamSo(
+    useCallback(() => {
+      setTab('congTy');
+      setDangLap(true);
+    }, []),
+    laHR && coHoSo,
+  );
 
   if (!xemToanCongTy && !coHoSo) {
     return <div className="thongBao canhBao">Tài khoản chưa liên kết hồ sơ nhân viên nên không có hợp đồng.</div>;
@@ -217,7 +228,7 @@ function TrangHopDong() {
           </button>
         </div>
       )}
-      {tab === 'congTy' ? <HopDongToanCongTy laHR={nguoiDung.vaiTro.includes('HR') && coHoSo} /> : <HopDongCuaToi />}
+      {tab === 'congTy' ? <HopDongToanCongTy laHR={laHR && coHoSo} dangLap={dangLap} setDangLap={setDangLap} /> : <HopDongCuaToi />}
     </div>
   );
 }

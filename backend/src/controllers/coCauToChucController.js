@@ -16,7 +16,7 @@ async function layDanhSachPhongBan(req, res) {
 }
 
 async function layChiTietPhongBan(req, res) {
-  const phongBan = await coCauToChucService.layChiTietPhongBan(req.nguoiDung.vaiTro, layId(req, 'Mã phòng ban'));
+  const phongBan = await coCauToChucService.layChiTietPhongBan(req.nguoiDung, layId(req, 'Mã phòng ban'));
   return thanhCong(res, phongBan, 'Lấy thông tin phòng ban thành công');
 }
 

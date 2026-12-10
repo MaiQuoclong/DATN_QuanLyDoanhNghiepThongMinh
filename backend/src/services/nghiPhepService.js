@@ -13,7 +13,7 @@ const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
 const { tinhMucNgayNam, kiemTraVuotMucNam } = require('../utils/gioiHanNghiPhep');
 
 const TRANG_THAI_KHONG_NGHI_PHEP = ['TAM_NGHI', 'DA_NGHI_VIEC'];
-const SO_NGAY_TOI_DA_CUA_O = 99.5; // giới hạn nghiệp vụ cho quỹ/số ngày tối đa (cột DECIMAL(4,1) chứa tới 999.9), bước 0.5 ngày
+const SO_NGAY_TOI_DA_CUA_O = 180; // S4: nâng trần lên 180 ngày cho loại nghỉ Thai sản (cột DECIMAL(4,1) chứa tới 999.9), bước 0.5 ngày
 
 const namHienTai = () => Number(ngayHomNay().slice(0, 4));
 

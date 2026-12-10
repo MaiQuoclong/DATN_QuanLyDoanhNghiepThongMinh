@@ -265,6 +265,13 @@ function capNhatViTri(id, truong, ketNoi) {
   return capNhatTheoCot('chucdanhphongban', ['dinhBien', 'ghiChu', 'trangThai'], id, truong, ketNoi);
 }
 
+// S3: khi ngừng phòng ban, tự động ngừng toàn bộ vị trí đang áp dụng bên trong phòng đó
+async function ngungViTriTheoPhongBan(phongBanId, ketNoi) {
+  await ketNoi.execute("UPDATE chucdanhphongban SET trangThai = 'NGUNG_AP_DUNG' WHERE phongBanId = ? AND trangThai = 'DANG_AP_DUNG'", [
+    phongBanId,
+  ]);
+}
+
 module.exports = {
   layCayPhongBan,
   layPhongBanQuanLy,
@@ -290,4 +297,5 @@ module.exports = {
   capNhatChucDanh,
   themViTri,
   capNhatViTri,
+  ngungViTriTheoPhongBan,
 };
