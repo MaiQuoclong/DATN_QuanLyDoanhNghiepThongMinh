@@ -257,6 +257,29 @@ async function themQuyetDinh({ soQuyetDinh, nhanVienId, loaiQuyetDinh, tieuDe, s
   return kq.insertId;
 }
 
+async function khoaQuyetDinh(id, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT id, soQuyetDinh, nhanVienId, loaiQuyetDinh, tieuDe, soTien,
+            DATE_FORMAT(ngayBanHanh, '%Y-%m-%d') AS ngayBanHanh, nguoiKyDuyetId
+       FROM quyetdinhkhenthuongkyluat WHERE id = ? FOR UPDATE`,
+    [id],
+  );
+  return chuanHoaQuyetDinh(dong[0]) ?? null;
+}
+
+async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
+  await ketNoi.execute(
+    `UPDATE dexuatkhenthuongkyluat
+        SET trangThai = 'CHO_DUYET', quyetDinhId = NULL, ghiChuXuLy = ?
+      WHERE quyetDinhId = ?`,
+    [ghiChuXuLy, quyetDinhId],
+  );
+}
+
+async function xoaQuyetDinh(id, ketNoi) {
+  await ketNoi.execute('DELETE FROM quyetdinhkhenthuongkyluat WHERE id = ?', [id]);
+}
+
 module.exports = {
   layNhanVienCoBan,
   layDanhSachNguoiKy,
@@ -270,6 +293,9 @@ module.exports = {
   xoaDeXuat,
   layDanhSachQuyetDinh,
   layQuyetDinhTheoId,
+  khoaQuyetDinh,
+  goLienKetDeXuatTheoQuyetDinh,
+  xoaQuyetDinh,
   laySoQuyetDinhTiepTheo,
   themQuyetDinh,
 };

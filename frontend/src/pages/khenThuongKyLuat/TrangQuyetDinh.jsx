@@ -53,6 +53,7 @@ function TrangQuyetDinh() {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [chiTiet, setChiTiet] = useState(null);
   const [dangLap, setDangLap] = useState(false);
+  const [dangHuyQd, setDangHuyQd] = useState(null);
   const thongTinThang = useBangLuongTheoThang(dangLap);
 
   const tai = useCallback(() => {
@@ -137,7 +138,22 @@ function TrangQuyetDinh() {
       <PhanTrang phanTrang={kq?.phanTrang} onDoiTrang={setTrang} />
 
       {chiTiet && (
-        <HopThoai tieuDe={`Quyết định ${chiTiet.soQuyetDinh}`} onDong={() => setChiTiet(null)}>
+        <HopThoai
+          tieuDe={`Quyết định ${chiTiet.soQuyetDinh}`}
+          onDong={() => setChiTiet(null)}
+          chanTrang={
+            laGiamDoc && chiTiet.nhanVienId !== nguoiDung.nhanVienId ? (
+              <>
+                <NutBam bienThe="phu" onClick={() => setChiTiet(null)}>
+                  Đóng
+                </NutBam>
+                <NutBam bienThe="vang" onClick={() => setDangHuyQd(chiTiet)}>
+                  Hủy quyết định
+                </NutBam>
+              </>
+            ) : undefined
+          }
+        >
           <div className="bieuMau">
             <div className="truongForm rongHet">
               <strong>{chiTiet.tieuDe}</strong> <ChipTrangThai trangThai={chiTiet.loaiQuyetDinh} />
@@ -192,6 +208,23 @@ function TrangQuyetDinh() {
             } else tai();
           }}
           onDong={() => setDangLap(false)}
+        />
+      )}
+      {dangHuyQd && (
+        <HopThoaiBieuMau
+          tieuDe={`Hủy quyết định ${dangHuyQd.soQuyetDinh}`}
+          moTa="Chỉ hủy được khi bảng lương tháng ban hành chưa gửi duyệt/đã duyệt. Nếu bảng lương đang nháp, số tiền thưởng/phạt sẽ tự động hoàn lại."
+          truong={[{ ten: 'lyDo', nhan: 'Lý do hủy quyết định', kieu: 'textarea', batBuoc: true }]}
+          nhanNutGui="Xác nhận hủy"
+          bienTheNut="vang"
+          onGui={async (g) => {
+            const r = await goiApi.delete(`/quyetDinhKhenThuongKyLuat/${dangHuyQd.id}`, { data: g });
+            setDangHuyQd(null);
+            setChiTiet(null);
+            baoThanhCong([r.message, r.data?.canhBao].filter(Boolean).join('. '));
+            tai();
+          }}
+          onDong={() => setDangHuyQd(null)}
         />
       )}
     </div>

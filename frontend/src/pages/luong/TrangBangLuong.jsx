@@ -166,6 +166,11 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
           <TheThongKe tieuDe="Số phiếu" giaTri={bang.soPhieu} moTa={laNhap && laHR ? 'Bấm một dòng để sửa phiếu' : 'Bấm một dòng để xem'} />
         </div>
       )}
+      {bang?.trangThai === 'BAN_NHAP' && bang?.lyDoTraLaiGanNhat && (
+        <div className="thongBao canhBao" style={{ marginBottom: 12 }}>
+          <strong>Lý do Giám đốc trả lại gần nhất:</strong> {bang.lyDoTraLaiGanNhat}
+        </div>
+      )}
       <ThanhLoc
         tuKhoa={tuKhoa}
         onDoiTuKhoa={(v) => {

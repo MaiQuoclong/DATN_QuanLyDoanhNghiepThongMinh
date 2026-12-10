@@ -4,7 +4,7 @@ const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const hopDongRepository = require('../repositories/hopDongRepository');
-const { themNhatKy, layHanhDongGanNhat } = require('../repositories/nhatKyRepository');
+const { themNhatKy, layHanhDongGanNhat, layChiTietHanhDongGanNhat } = require('../repositories/nhatKyRepository');
 const { taoMatKhauTam, bamMatKhau } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
@@ -18,7 +18,7 @@ const SO_NGAY_VAO_LAM_TRUOC_TOI_DA = 180; // ngày vào làm không quá nửa n
 const CHUYEN_TRANG_THAI_HOP_LE = {
   THU_VIEC: ['CHINH_THUC', 'TAM_NGHI', 'DA_NGHI_VIEC'],
   CHINH_THUC: ['TAM_NGHI', 'DA_NGHI_VIEC'],
-  TAM_NGHI: ['CHINH_THUC', 'DA_NGHI_VIEC'],
+  TAM_NGHI: ['THU_VIEC', 'CHINH_THUC', 'DA_NGHI_VIEC'],
   DA_NGHI_VIEC: ['THU_VIEC', 'CHINH_THUC'],
 };
 // Tài khoản cấp cao: HR không được khóa qua nghiệp vụ nghỉ việc (docs/phan-quyen.md mục 1, quy tắc 9)
@@ -311,6 +311,17 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
     if (trangThaiCu === trangThaiLamViec) throw new LoiUngDung(400, 'Nhân viên đã ở trạng thái này');
     if (!(CHUYEN_TRANG_THAI_HOP_LE[trangThaiCu] ?? []).includes(trangThaiLamViec)) {
       throw new LoiUngDung(400, `Không thể chuyển trạng thái từ ${trangThaiCu} sang ${trangThaiLamViec}`);
+    }
+    // M4: TAM_NGHI -> THU_VIEC chỉ hợp lệ khi trước khi tạm nghỉ nhân viên đang ở trạng thái THU_VIEC
+    if (trangThaiCu === 'TAM_NGHI' && trangThaiLamViec === 'THU_VIEC') {
+      const lanDoiGanNhat = await layChiTietHanhDongGanNhat('DOI_TRANG_THAI_LAM_VIEC', `${hoSo.maNhanVien}: `, ketNoi);
+      const truocDoLaThuViec = lanDoiGanNhat?.chiTiet?.startsWith(`${hoSo.maNhanVien}: THU_VIEC -> TAM_NGHI`);
+      if (!truocDoLaThuViec) {
+        throw new LoiUngDung(
+          400,
+          'Không thể chuyển trạng thái từ TAM_NGHI sang THU_VIEC vì trước đó nhân viên không ở trạng thái thử việc',
+        );
+      }
     }
 
     const nghiViec = trangThaiLamViec === 'DA_NGHI_VIEC';

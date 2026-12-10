@@ -113,9 +113,10 @@ def _moTaNguoiHoi(nhanVienIdNguoiHoi: int | None) -> str:
 def _heThong(cheDoPhamVi: str, ngayHienTai: str, nhanVienIdNguoiHoi: int | None = None) -> str:
     phamVi = {
         PHONG_BAN: "Người hỏi là quản lý: hệ thống TỰ ĐỘNG giới hạn dữ liệu trong phòng ban của họ, bạn không cần lọc"
-        " phòng ban. Bảng lương/hợp đồng chỉ chứa dữ liệu của chính người hỏi.",
-        CA_NHAN: "Người hỏi là nhân viên: hệ thống TỰ ĐỘNG chỉ trả dữ liệu của chính họ (mọi bảng đã được lọc sẵn),"
-        " nên câu hỏi về người khác hoặc toàn công ty chỉ ra dữ liệu của họ.",
+        " phòng ban. Bảng lương/hợp đồng chỉ chứa dữ liệu của chính người hỏi. Nếu câu hỏi yêu cầu dữ liệu toàn công ty,"
+        " phòng ban khác, hoặc lương/hợp đồng của nhân viên khác -> trả tuChoi rõ ràng về giới hạn phạm vi.",
+        CA_NHAN: "Người hỏi là nhân viên: hệ thống TỰ ĐỘNG chỉ trả dữ liệu của chính họ (mọi bảng đã được lọc sẵn)."
+        " Nếu câu hỏi hỏi về toàn công ty, phòng ban khác hoặc nhân viên khác -> trả tuChoi rõ ràng về giới hạn phạm vi.",
         HE_THONG: "Người hỏi là quản trị hệ thống: chỉ có dữ liệu tài khoản, vai trò, nhật ký hệ thống; không có dữ liệu"
         " nhân sự. Câu hỏi về nhân sự/lương/chấm công: trả tuChoi.",
     }.get(cheDoPhamVi, "Người hỏi xem được dữ liệu toàn công ty.")

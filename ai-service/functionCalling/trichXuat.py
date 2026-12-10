@@ -189,16 +189,26 @@ def _hienNgay(giaTri: str) -> str:
 
 
 def _traLoiQuyPhep(quyPhep: dict | None, namHoi) -> str:
-    if not quyPhep or quyPhep.get("soNgayConLai") is None:
+    if not quyPhep or (quyPhep.get("soNgayConLai") is None and not quyPhep.get("hanMucTheoLoai")):
         return "Bạn chưa được cấp quỹ phép năm nay hoặc tài khoản chưa gắn hồ sơ nhân viên. Vui lòng liên hệ phòng Nhân sự."
     loiNam = ""
     if isinstance(namHoi, int) and namHoi != quyPhep["nam"]:
         loiNam = f"Hiện mình chỉ xem được quỹ phép năm {quyPhep['nam']}. "
-    return (
-        f"{loiNam}Quỹ phép năm {quyPhep['nam']} của bạn: tổng {quyPhep['tongSoNgayPhep']} ngày, "
-        f"đã nghỉ {quyPhep['soNgayDaNghi']} ngày, đang chờ duyệt {quyPhep['soNgayChoDuyet']} ngày, "
-        f"còn lại {quyPhep['soNgayConLai']} ngày."
-    )
+    cacPhan = []
+    if quyPhep.get("soNgayConLai") is not None:
+        cacPhan.append(
+            f"{loiNam}Quỹ phép năm {quyPhep['nam']} của bạn: tổng {quyPhep['tongSoNgayPhep']} ngày, "
+            f"đã nghỉ {quyPhep['soNgayDaNghi']} ngày, đang chờ duyệt {quyPhep['soNgayChoDuyet']} ngày, "
+            f"còn lại {quyPhep['soNgayConLai']} ngày."
+        )
+    else:
+        cacPhan.append(f"{loiNam}Bạn chưa được cấp quỹ phép năm {quyPhep['nam']}.")
+    hanMuc = quyPhep.get("hanMucTheoLoai") or []
+    if hanMuc:
+        moTa = "; ".join(f"{h['tenLoai']}: còn {h['soNgayConLai']}/{h['mucNam']} ngày" for h in hanMuc if "tenLoai" in h)
+        if moTa:
+            cacPhan.append(f"Hạn mức các loại nghỉ theo năm khác: {moTa}.")
+    return " ".join(cacPhan)
 
 
 def _moTaBanNhap(loai: str, thamSo: dict, cacLoai: dict[str, str]) -> str:

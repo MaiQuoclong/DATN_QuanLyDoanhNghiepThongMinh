@@ -161,7 +161,7 @@ async function layCuaToi(nguoiDung, thang = thangCua(ngayHomNay())) {
 
 async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBanId, tuKhoa, trang, kichThuoc }) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
-  const { items, tongSo } = await chamCongRepository.layBangCongThang({
+  const { items, tongSo, tongToanBo } = await chamCongRepository.layBangCongThang({
     tuNgay,
     denNgay,
     homNay: ngayHomNay(),
@@ -177,6 +177,7 @@ async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBan
     soNgayCongChuan: demNgayCongChuan(thang),
     daChot: Boolean(chot),
     chot,
+    tongToanBo,
     items,
     phanTrang: { trang, kichThuoc, tongSo },
   };
@@ -524,6 +525,29 @@ async function tuChoiYeuCau(nguoiDung, id, { lyDoTuChoi }, diaChiIP) {
   return themQuyenDuyet(nguoiDung, await chamCongRepository.layYeuCauTheoId(id));
 }
 
+// M7: Nhân viên tự hủy yêu cầu điều chỉnh công của mình khi còn ở trạng thái CHO_DUYET
+async function huyYeuCau(nguoiDung, id, diaChiIP) {
+  canHoSo(nguoiDung);
+  const ycBanDau = await chamCongRepository.layYeuCauTheoId(id);
+  if (!ycBanDau || ycBanDau.nhanVienId !== nguoiDung.nhanVienId) {
+    throw new LoiUngDung(404, 'Không tìm thấy yêu cầu điều chỉnh công của bạn');
+  }
+  await chayTransaction(async (ketNoi) => {
+    await khoaNhanVienTonTai(nguoiDung.nhanVienId, ketNoi);
+    const yeuCau = await chamCongRepository.khoaYeuCau(id, ketNoi);
+    if (!yeuCau || yeuCau.nhanVienId !== nguoiDung.nhanVienId) {
+      throw new LoiUngDung(404, 'Không tìm thấy yêu cầu điều chỉnh công của bạn');
+    }
+    if (yeuCau.trangThai !== 'CHO_DUYET') {
+      throw new LoiUngDung(409, 'Chỉ hủy được yêu cầu đang chờ duyệt');
+    }
+    await chanThangDaChot(yeuCau.ngayCanDieuChinh, ketNoi);
+    await chamCongRepository.capNhatKetQuaDuyet(id, { trangThai: 'DA_HUY', nguoiDuyetId: null }, ketNoi);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'HUY_DIEU_CHINH_CONG', diaChiIP ?? null, `Yêu cầu #${id}`, ketNoi);
+  });
+  return themQuyenDuyet(nguoiDung, await chamCongRepository.layYeuCauTheoId(id));
+}
+
 module.exports = {
   LUAT_TAO_YEU_CAU,
   layHomNay,
@@ -543,4 +567,5 @@ module.exports = {
   demYeuCauChoDuyet,
   duyetYeuCau,
   tuChoiYeuCau,
+  huyYeuCau,
 };

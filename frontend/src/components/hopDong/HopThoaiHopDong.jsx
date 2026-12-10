@@ -112,7 +112,19 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
               </div>
               <div className="oThongTin">
                 <span>File hợp đồng</span>
-                <strong>{hopDong.duongDanFileHopDong || '—'}</strong>
+                <strong>
+                  {hopDong.duongDanFileHopDong ? (
+                    /^(https?:\/\/|\/)/.test(hopDong.duongDanFileHopDong) ? (
+                      <a href={hopDong.duongDanFileHopDong} target="_blank" rel="noopener noreferrer">
+                        {hopDong.duongDanFileHopDong}
+                      </a>
+                    ) : (
+                      hopDong.duongDanFileHopDong
+                    )
+                  ) : (
+                    '—'
+                  )}
+                </strong>
               </div>
             </div>
 

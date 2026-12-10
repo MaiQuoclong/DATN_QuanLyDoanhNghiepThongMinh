@@ -12,6 +12,7 @@ import { layGoiYBaoCao } from '../../utils/cauHoiSoLieu';
 const THOI_GIAN_CHO_BAO_CAO = 40000;
 
 const MO_TA_PHAM_VI = {
+  TOAN_CONG_TY: 'toàn công ty',
   PHONG_BAN: 'phòng ban bạn phụ trách (lương/hợp đồng: của bạn)',
   CA_NHAN: 'dữ liệu của chính bạn',
   HE_THONG: 'tài khoản, vai trò, nhật ký hệ thống',
@@ -76,7 +77,15 @@ function TrangBaoCaoAi() {
       <div className="dauTrangNghiepVu">
         <div>
           <h1 className="tieuDeTrang">Báo cáo dữ liệu bằng AI</h1>
-          <div className="chuPhu">Đặt câu hỏi bằng tiếng Việt, AI lập truy vấn chỉ đọc (tối đa 200 dòng) và vẽ biểu đồ khi phù hợp</div>
+          <div className="chuPhu">
+            Đặt câu hỏi bằng tiếng Việt, AI lập truy vấn chỉ đọc (tối đa 200 dòng) và vẽ biểu đồ khi phù hợp
+            {cheDoPhamVi && MO_TA_PHAM_VI[cheDoPhamVi] && (
+              <>
+                {' · '}
+                <strong>Phạm vi dữ liệu: {MO_TA_PHAM_VI[cheDoPhamVi]}</strong>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

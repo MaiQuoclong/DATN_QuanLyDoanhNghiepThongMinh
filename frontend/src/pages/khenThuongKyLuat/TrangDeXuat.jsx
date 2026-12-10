@@ -158,6 +158,26 @@ function TrangDeXuat() {
         </button>,
       );
     }
+    if (laHR && d.trangThai === 'CHO_KY' && d.nhanVienId !== nguoiDung.nhanVienId) {
+      cacNut.push(
+        <button
+          key="thuHoiChoKy"
+          type="button"
+          className="lienKet"
+          onClick={async () => {
+            if (!window.confirm(`Thu hồi đề xuất #${d.id} đang chờ ký về trạng thái chờ xử lý?`)) return;
+            try {
+              xong((await goiApi.post(`/deXuatKhenThuongKyLuat/${d.id}/thuHoi`)).message);
+            } catch (e) {
+              setDangXem(null);
+              baoLoi(e.message);
+            }
+          }}
+        >
+          Thu hồi về chờ xử lý
+        </button>,
+      );
+    }
     return (
       <>
         <div>
@@ -306,9 +326,11 @@ function TrangDeXuat() {
       {dangXem && cheDo === 'ky' && (
         <HopThoaiBieuMau
           tieuDe={`Ký quyết định từ đề xuất #${dangXem.id}`}
-          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}. Ngày ban hành là hôm nay.`}
-          thongBaoTheoGiaTri={() => thongDiepThangLuong(new Date().toLocaleDateString('en-CA'), thongTinThang)}
+          moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}.`}
+          giaTriBanDau={{ ngayBanHanh: new Date().toLocaleDateString('en-CA') }}
+          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || new Date().toLocaleDateString('en-CA'), thongTinThang)}
           truong={[
+            { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true },
             { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN', rongHet: true },
             { ten: 'ghiChuXuLy', nhan: 'Ghi chú', rongHet: true },
           ]}

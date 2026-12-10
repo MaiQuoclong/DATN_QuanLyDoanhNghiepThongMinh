@@ -273,18 +273,26 @@ async function xoaChiTieu(nguoiDung, id, diaChiIP) {
 
 // ===================== Phiếu đánh giá =====================
 
-// Người nghiệm thu (docs/phan-quyen.md mục 8, quy tắc 1):
+// Người nghiệm thu (docs/phan-quyen.md mục 8, quy tắc 1 + M9):
 // - Không ai nghiệm thu phiếu của chính mình.
-// - giamDoc: nghiệm thu trưởng bộ phận và mọi phiếu khác (cấp cao nhất, kể cả phòng không có quản lý).
-// - quanLy: nhân viên thuộc phòng mình phụ trách (kể cả phòng con), trừ người đang làm trưởng bộ phận.
-function duocNghiemThu(nguoiDung, phieu, phamViQuanLy) {
+// - giamDoc: nghiệm thu trưởng bộ phận và mọi phiếu khác (cấp cao nhất).
+// - quanLy: nhân viên thuộc phòng mình phụ trách (kể cả phòng con), VÀ Trưởng phòng ban cha được nghiệm thu
+//   Trưởng phòng ban con (phòng ban của phiếu nằm trong phạm vi quản lý nhưng không phải phòng do người duyệt trực tiếp làm trưởng).
+function duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiepIds = []) {
   if (!nguoiDung.nhanVienId || phieu.nhanVienId === nguoiDung.nhanVienId) return false;
   if (laGiamDoc(nguoiDung)) return true;
-  return laQuanLy(nguoiDung) && !phieu.laTruongBoPhan && Array.isArray(phamViQuanLy) && phamViQuanLy.includes(phieu.phongBanId);
+  if (!laQuanLy(nguoiDung) || !Array.isArray(phamViQuanLy) || !phamViQuanLy.includes(phieu.phongBanId)) return false;
+  if (!phieu.laTruongBoPhan) return true;
+  // M9: trưởng phòng ban cha nghiệm thu được trưởng phòng ban con (phòng con != phòng trực tiếp làm trưởng)
+  return Array.isArray(phongTrucTiepIds) && !phongTrucTiepIds.includes(phieu.phongBanId);
 }
 
 async function layPhamViQuanLy(nguoiDung, ketNoi) {
   return laQuanLy(nguoiDung) ? phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId ?? 0, ketNoi) : [];
+}
+
+async function layPhongTrucTiep(nguoiDung, ketNoi) {
+  return laQuanLy(nguoiDung) ? phongBanRepository.layIdPhongBanLamTruong(nguoiDung.nhanVienId ?? 0, ketNoi) : [];
 }
 
 // Quyền tạo/sửa/xóa phiếu nháp: HR toàn công ty, quanLy phòng mình; không thao tác phiếu của chính mình
@@ -294,13 +302,17 @@ function duocQuanTriPhieu(nguoiDung, phieu, phamViQuanTri) {
 }
 
 async function themQuyen(nguoiDung, phieu, ketNoi) {
-  const [phamViQuanLy, phamViQuanTri] = await Promise.all([layPhamViQuanLy(nguoiDung, ketNoi), layPhamViQuanTri(nguoiDung, ketNoi)]);
+  const [phamViQuanLy, phongTrucTiep, phamViQuanTri] = await Promise.all([
+    layPhamViQuanLy(nguoiDung, ketNoi),
+    layPhongTrucTiep(nguoiDung, ketNoi),
+    layPhamViQuanTri(nguoiDung, ketNoi),
+  ]);
   const kyMo = phieu.trangThaiKy === 'DANG_MO';
   return {
     ...phieu,
     quyen: {
       tuCham: kyMo && phieu.trangThai === 'BAN_NHAP' && phieu.nhanVienId === nguoiDung.nhanVienId,
-      nghiemThu: kyMo && phieu.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, phieu, phamViQuanLy),
+      nghiemThu: kyMo && phieu.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep),
       quanTri: kyMo && phieu.trangThai === 'BAN_NHAP' && duocQuanTriPhieu(nguoiDung, phieu, phamViQuanTri),
     },
   };
@@ -309,11 +321,11 @@ async function themQuyen(nguoiDung, phieu, ketNoi) {
 async function layDanhSachPhieu(nguoiDung, boLoc) {
   const phamViPhongBanIds = await layPhamViXem(nguoiDung);
   const { items, tongSo } = await kpiRepository.layDanhSachPhieu({ ...boLoc, phamViPhongBanIds });
-  const phamViQuanLy = await layPhamViQuanLy(nguoiDung);
+  const [phamViQuanLy, phongTrucTiep] = await Promise.all([layPhamViQuanLy(nguoiDung), layPhongTrucTiep(nguoiDung)]);
   return {
     items: items.map((p) => ({
       ...p,
-      duocNghiemThu: p.trangThaiKy === 'DANG_MO' && p.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, p, phamViQuanLy),
+      duocNghiemThu: p.trangThaiKy === 'DANG_MO' && p.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, p, phamViQuanLy, phongTrucTiep),
     })),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };
@@ -574,10 +586,13 @@ async function guiDuyet(nguoiDung, id, diaChiIP) {
 async function kiemTraNguoiNghiemThu(nguoiDung, phieu, ketNoi) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể nghiệm thu');
   if (phieu.nhanVienId === nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Bạn không được tự nghiệm thu phiếu KPI của chính mình');
-  if (!duocNghiemThu(nguoiDung, phieu, await layPhamViQuanLy(nguoiDung, ketNoi))) {
+  const [phamViQuanLy, phongTrucTiep] = await Promise.all([layPhamViQuanLy(nguoiDung, ketNoi), layPhongTrucTiep(nguoiDung, ketNoi)]);
+  if (!duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep)) {
     throw new LoiUngDung(
       403,
-      phieu.laTruongBoPhan ? 'Phiếu của trưởng bộ phận do Ban Giám đốc nghiệm thu' : 'Bạn không có quyền nghiệm thu phiếu này',
+      phieu.laTruongBoPhan
+        ? 'Phiếu của trưởng bộ phận do cấp quản lý trực tiếp hoặc Ban Giám đốc nghiệm thu'
+        : 'Bạn không có quyền nghiệm thu phiếu này',
     );
   }
 }

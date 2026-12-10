@@ -87,7 +87,8 @@ async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay) {
 // Bảng công tháng: mỗi nhân viên một dòng tổng hợp. Lấy người đã vào làm trước cuối tháng và
 // còn làm việc, hoặc đã nghỉ nhưng vẫn có bản ghi trong tháng (để chốt lương tháng cuối).
 async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, phongBanId, tuKhoa, viTri, soLuong }) {
-  if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0 };
+  const tongRong = { tongDiMuon: 0, tongVeSom: 0, tongThieuCheckOut: 0 };
+  if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0, tongToanBo: tongRong };
   const dieuKien = [
     'nv.ngayVaoLam <= ?',
     `(nv.trangThaiLamViec <> 'DA_NGHI_VIEC' OR EXISTS (
@@ -101,6 +102,15 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
        JOIN phongban pb ON pb.id = cdpb.phongBanId`;
 
   const [[dem]] = await pool.query(`SELECT COUNT(*) AS tongSo ${bangNoi} ${where}`, thamSo);
+  const [[tongHop]] = await pool.query(
+    `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
+            COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
+            COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut
+       ${bangNoi}
+       LEFT JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
+       ${where}`,
+    [homNay, tuNgay, denNgay, ...thamSo],
+  );
   const [items] = await pool.query(
     `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.hoVaTen, cdpb.phongBanId, pb.tenPhongBan, nv.trangThaiLamViec,
             COUNT(cc.id) AS soNgayChamCong,
@@ -128,6 +138,11 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
       soLanVeSom: Number(d.soLanVeSom),
     })),
     tongSo: Number(dem.tongSo),
+    tongToanBo: {
+      tongDiMuon: Number(tongHop?.tongDiMuon ?? 0),
+      tongVeSom: Number(tongHop?.tongVeSom ?? 0),
+      tongThieuCheckOut: Number(tongHop?.tongThieuCheckOut ?? 0),
+    },
   };
 }
 
