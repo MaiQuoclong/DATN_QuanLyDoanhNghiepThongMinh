@@ -41,6 +41,12 @@ async function kyToken(thongTin) {
   );
 }
 
+function thongBaoHetHanMatKhauTam(laTaoMoiTaiKhoan) {
+  return laTaoMoiTaiKhoan
+    ? 'Mật khẩu tạm đã hết hạn (quá 72 giờ kể từ ngày vào làm), vui lòng liên hệ HR hoặc Admin để cấp lại'
+    : 'Mật khẩu tạm đã hết hạn (quá 24 giờ), vui lòng liên hệ HR hoặc Admin để cấp lại';
+}
+
 // Schema không có cột cờ mật khẩu tạm: suy ra từ nhatkyhethong (docs/phan-quyen.md quy tắc 9).
 // RESET_MAT_KHAU_TAM mới hơn DOI_MAT_KHAU -> bắt buộc đổi; quá 24 giờ (hoặc 72 giờ kể từ MAX(tạo, ngayVaoLam) với tạo mới) -> hết hạn.
 async function kiemTraMatKhauTam(nguoiDungId) {
@@ -52,6 +58,7 @@ async function kiemTraMatKhauTam(nguoiDungId) {
   return {
     batBuocDoi,
     hetHan,
+    laTaoMoiTaiKhoan: moc.laTaoMoiTaiKhoan,
     idThayDoiGanNhat: moc.idThayDoiGanNhat ?? null,
     giayTuThayDoiGanNhat: moc.giayTuThayDoiGanNhat,
   };
@@ -104,7 +111,7 @@ async function kiemTraPhien(token) {
     throw new LoiUngDung(401, 'Mật khẩu đã thay đổi, vui lòng đăng nhập lại');
   }
   if (matKhauTam.hetHan) {
-    throw new LoiUngDung(401, 'Mật khẩu tạm đã hết hạn (quá 24 giờ), vui lòng liên hệ HR hoặc Admin để cấp lại');
+    throw new LoiUngDung(401, thongBaoHetHanMatKhauTam(matKhauTam.laTaoMoiTaiKhoan));
   }
 
   // nhanVienId đọc lại từ CSDL: hồ sơ có thể được liên kết sau khi token đã cấp
@@ -129,10 +136,10 @@ async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
     throw new LoiUngDung(403, 'Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên');
   }
 
-  const { batBuocDoi, hetHan } = await kiemTraMatKhauTam(taiKhoan.id);
+  const { batBuocDoi, hetHan, laTaoMoiTaiKhoan } = await kiemTraMatKhauTam(taiKhoan.id);
   if (hetHan) {
     await ghiNhatKy(taiKhoan.id, 'DANG_NHAP_MAT_KHAU_TAM_HET_HAN', diaChiIP);
-    throw new LoiUngDung(401, 'Mật khẩu tạm đã hết hạn (quá 24 giờ), vui lòng liên hệ HR hoặc Admin để cấp lại');
+    throw new LoiUngDung(401, thongBaoHetHanMatKhauTam(laTaoMoiTaiKhoan));
   }
 
   const [thongTin, vaiTro] = await Promise.all([
@@ -166,8 +173,9 @@ async function layThongTinCaNhan(nguoiDungId) {
 async function doiMatKhau(nguoiDungId, matKhauCu, matKhauMoi, diaChiIP) {
   const matKhauMaHoa = await nguoiDungRepository.layMatKhauMaHoa(nguoiDungId);
   if (!matKhauMaHoa) throw new LoiUngDung(404, 'Không tìm thấy tài khoản');
-  if ((await kiemTraMatKhauTam(nguoiDungId)).hetHan) {
-    throw new LoiUngDung(401, 'Mật khẩu tạm đã hết hạn (quá 24 giờ), vui lòng liên hệ HR hoặc Admin để cấp lại');
+  const kqMkTam = await kiemTraMatKhauTam(nguoiDungId);
+  if (kqMkTam.hetHan) {
+    throw new LoiUngDung(401, thongBaoHetHanMatKhauTam(kqMkTam.laTaoMoiTaiKhoan));
   }
   if (!(await bcrypt.compare(matKhauCu, matKhauMaHoa))) {
     throw new LoiUngDung(400, 'Mật khẩu hiện tại không đúng');

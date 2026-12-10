@@ -142,6 +142,7 @@ afterEach(async () => {
   for (const d of anh.nv) {
     await pool.execute(`UPDATE nhanvien SET ${COT_NV.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...COT_NV.map((c) => d[c]), d.id]);
   }
+  await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId > ?', [maxId(anh.nv)]);
   await pool.execute('DELETE FROM nhanvien WHERE id > ?', [maxId(anh.nv)]);
   await pool.execute('DELETE FROM nguoidungvaitro');
   await pool.execute('DELETE FROM nguoidung WHERE id > ?', [maxId(anh.nd)]);

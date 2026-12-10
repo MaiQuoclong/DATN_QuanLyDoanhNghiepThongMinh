@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import HopThoai from './HopThoai';
 import NutBam from './NutBam';
 import OChonNhanVien from './OChonNhanVien';
@@ -24,6 +24,7 @@ function HopThoaiBieuMau({
   onGui,
   onDong,
 }) {
+  const formId = useId();
   const [giaTri, setGiaTri] = useState(() => Object.fromEntries(truong.map((t) => [t.ten, giaTriBanDau[t.ten] ?? ''])));
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
@@ -64,7 +65,7 @@ function HopThoaiBieuMau({
           <NutBam bienThe="phu" type="button" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam bienThe={bienTheNut} type="submit" form="hopThoaiBieuMau" disabled={dangGui || Boolean(thongBaoDong?.khoaGui)}>
+          <NutBam bienThe={bienTheNut} type="submit" form={formId} disabled={dangGui || Boolean(thongBaoDong?.khoaGui)}>
             {dangGui ? 'Đang xử lý...' : nhanNutGui}
           </NutBam>
         </>
@@ -75,7 +76,7 @@ function HopThoaiBieuMau({
       {loi && <div className="thongBao loi">{loi}</div>}
       {loiNgoai && loiNgoai !== loi && <div className="thongBao loi">{loiNgoai}</div>}
       {thongBaoDong && <div className={`thongBao ${thongBaoDong.loai}`}>{thongBaoDong.noiDung}</div>}
-      <form id="hopThoaiBieuMau" className="bieuMau" onSubmit={gui}>
+      <form id={formId} className="bieuMau" onSubmit={gui}>
         {truong.map(({ ten, nhan, kieu = 'text', luaChon = [], locNhanVien, chapNhan, batBuoc, rongHet, goiY, ghiChu }) => (
           <label key={ten} className={`truongForm ${rongHet || ['textarea', 'nhanVien', 'tep'].includes(kieu) ? 'rongHet' : ''}`}>
             {nhan}

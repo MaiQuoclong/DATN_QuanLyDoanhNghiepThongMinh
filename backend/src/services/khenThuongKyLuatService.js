@@ -16,6 +16,15 @@ const luongService = require('./luongService');
 // và được cộng (+)/trừ (−) vào lương tháng có ngày ban hành.
 
 const TRANG_THAI_DUOC_KTKL = ['THU_VIEC', 'CHINH_THUC'];
+// E6: Khen thưởng cho phép cả nhân viên đang tạm nghỉ (thai sản/nghỉ dài hạn); kỷ luật chỉ áp dụng khi đang làm việc (Điều 122 BLLĐ 2019)
+function kiemTraTrangThaiNhanVienKtkl(nv, loai, hanhDong = 'thực hiện') {
+  if (nv.trangThaiLamViec === 'DA_NGHI_VIEC') {
+    throw new LoiUngDung(409, `Nhân viên ${nv.maNhanVien} không còn làm việc, không thể ${hanhDong}`);
+  }
+  if (nv.trangThaiLamViec === 'TAM_NGHI' && loai === 'KY_LUAT') {
+    throw new LoiUngDung(409, `Nhân viên ${nv.maNhanVien} đang tạm nghỉ, không thể xử lý kỷ luật theo quy định`);
+  }
+}
 const SO_TIEN_TOI_DA = 9999999999999.99; // DECIMAL(15,2)
 
 const laHR = (nd) => nd.vaiTro.includes('HR');
@@ -88,8 +97,8 @@ async function layChiTietDeXuat(nguoiDung, id) {
   return deXuat;
 }
 
-// Kiểm tra nhân viên được đề xuất: đang làm việc, không phải chính mình, quanLy chỉ trong phòng mình
-async function kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi) {
+// Kiểm tra nhân viên được đề xuất: đang làm việc (hoặc tạm nghỉ với khen thưởng), không phải chính mình, quanLy chỉ trong phòng mình
+async function kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi, loaiDeXuat = 'KY_LUAT') {
   const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
   if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   // HR / giamDoc toàn công ty (kể cả khi kiêm quanLy); quanLy thuần chỉ trong phòng mình phụ trách
@@ -98,9 +107,7 @@ async function kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi) {
     if (nv.phongBanId == null || !phamVi.includes(nv.phongBanId)) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   }
   if (nv.id === nguoiDung.nhanVienId) throw new LoiUngDung(400, 'Không thể đề xuất khen thưởng/kỷ luật cho chính mình');
-  if (!TRANG_THAI_DUOC_KTKL.includes(nv.trangThaiLamViec)) {
-    throw new LoiUngDung(409, `Nhân viên ${nv.maNhanVien} không còn làm việc, không thể đề xuất`);
-  }
+  kiemTraTrangThaiNhanVienKtkl(nv, loaiDeXuat, 'đề xuất');
   return nv;
 }
 
@@ -122,7 +129,7 @@ async function taoDeXuat(nguoiDung, body, diaChiIP) {
   const hrLapTrucTiep = laHR(nguoiDung);
   const nguoiKyDuyetId = hrLapTrucTiep ? layIdNhanVien(body.nguoiKyDuyetId, 'Giám đốc ký') : null;
   return chayTransaction(async (ketNoi) => {
-    const nv = await kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi);
+    const nv = await kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi, noiDung.loaiDeXuat);
     const nk = hrLapTrucTiep ? await kiemTraNguoiKyDuocTrinh(nguoiDung, nguoiKyDuyetId, nhanVienId, ketNoi) : null;
     const id = await ktklRepository.themDeXuat(
       {
@@ -167,7 +174,7 @@ async function suaDeXuat(nguoiDung, id, body, diaChiIP) {
     );
     if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
     // Nhân viên có thể đã chuyển phòng/nghỉ việc sau khi tạo đề xuất: kiểm tra lại phạm vi
-    await kiemTraNhanVienDuocDeXuat(nguoiDung, dx.nhanVienId, ketNoi);
+    await kiemTraNhanVienDuocDeXuat(nguoiDung, dx.nhanVienId, ketNoi, thucSuDoi.loaiDeXuat ?? dx.loaiDeXuat);
     await ktklRepository.capNhatDeXuat(id, thucSuDoi, ketNoi);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'SUA_DE_XUAT_KTKL', diaChiIP, `Đề xuất #${dx.id}`, ketNoi);
     return ktklRepository.layDeXuatTheoId(id, ketNoi);
@@ -203,13 +210,11 @@ async function khoaDeXuatChoKy(nguoiDung, id, ketNoi) {
   return dx;
 }
 
-// Nhân viên nhận quyết định phải còn làm việc tại thời điểm xử lý
-async function kiemTraNhanVienConLamViec(nhanVienId, ketNoi) {
+// Nhân viên nhận quyết định phải còn làm việc (hoặc tạm nghỉ với khen thưởng) tại thời điểm xử lý
+async function kiemTraNhanVienConLamViec(nhanVienId, ketNoi, loaiDeXuat = 'KY_LUAT') {
   const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
   if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
-  if (!TRANG_THAI_DUOC_KTKL.includes(nv.trangThaiLamViec)) {
-    throw new LoiUngDung(409, `Nhân viên ${nv.maNhanVien} không còn làm việc, hãy từ chối đề xuất`);
-  }
+  kiemTraTrangThaiNhanVienKtkl(nv, loaiDeXuat, 'xử lý, hãy từ chối đề xuất');
   return nv;
 }
 
@@ -241,7 +246,7 @@ async function trinhKy(nguoiDung, id, body, diaChiIP) {
   const ghiChuXuLy = layChuoi(body?.ghiChuXuLy, 'Ghi chú trình ký', { toiDa: 500 });
   return chayTransaction(async (ketNoi) => {
     const dx = await khoaDeXuatChoXuLy(nguoiDung, id, ketNoi, ['CHO_DUYET', 'CHO_KY']);
-    const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi);
+    const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi, dx.loaiDeXuat);
     const nk = await kiemTraNguoiKyDuocTrinh(nguoiDung, nguoiKyDuyetId, dx.nhanVienId, ketNoi);
     // Ghi chú trống thì giữ ghi chú cũ (VD lý do Giám đốc trả lại)
     await ktklRepository.capNhatDeXuat(
@@ -280,12 +285,12 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
     if (String(banDaXem) !== String(dx.ngayCapNhat)) {
       throw new LoiUngDung(409, 'Đề xuất vừa được HR chỉnh sửa, vui lòng tải lại và xem nội dung trước khi ký');
     }
-    const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi);
+    const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi, dx.loaiDeXuat);
     await kiemTraNguoiKy(nguoiDung.nhanVienId, dx.nhanVienId, ketNoi);
-    // M8: cho phép Giám đốc chọn ngày ban hành tùy chọn khi ký (mặc định hôm nay)
+    // M8 & D7: cho phép Giám đốc chọn ngày ban hành tùy chọn khi ký (mặc định hôm nay), không trước ngày vào làm
     const ngayBanHanh = body?.ngayBanHanh ? String(body.ngayBanHanh).trim() : ngayHomNay();
     if (!laNgayHopLe(ngayBanHanh)) throw new LoiUngDung(400, 'Ngày ban hành phải là ngày hợp lệ dạng YYYY-MM-DD');
-    kiemTraNgayBanHanh(ngayBanHanh);
+    kiemTraNgayBanHanh(ngayBanHanh, nv.ngayVaoLam);
     const noiDung = {
       soQuyetDinh,
       loaiQuyetDinh: dx.loaiDeXuat,
@@ -296,7 +301,7 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
     };
     const kq = await ghiQuyetDinh(nguoiDung, noiDung, dx.nhanVienId, nguoiDung.nhanVienId, diaChiIP, ketNoi, {
       thongBaoThangKhoa: (thang, nam) =>
-        `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt nên chưa ký được hôm nay: ký từ ngày 01 tháng sau, hoặc trả lại / từ chối đề xuất`,
+        `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt: hãy chọn ngày ban hành ở tháng chưa khóa, hoặc trả lại / từ chối đề xuất`,
     });
     await ktklRepository.capNhatDeXuat(
       id,
@@ -390,12 +395,15 @@ async function khoaThangLuong(ngayBanHanh, ketNoi, thongBaoThangKhoa = null) {
   return bang;
 }
 
-// Ngày ban hành không vượt quá cuối tháng hiện tại (tránh chiếm dãy số năm sau và khoản tiền treo)
-function kiemTraNgayBanHanh(ngayBanHanh) {
+// Ngày ban hành không vượt quá cuối tháng hiện tại và không trước ngày vào làm (D7)
+function kiemTraNgayBanHanh(ngayBanHanh, ngayVaoLam = null) {
   const homNay = ngayHomNay();
   const [nam, thang] = homNay.split('-').map(Number);
   const cuoiThang = new Date(Date.UTC(nam, thang, 0)).toISOString().slice(0, 10);
   if (ngayBanHanh > cuoiThang) throw new LoiUngDung(400, 'Ngày ban hành không được sau tháng hiện tại');
+  if (ngayVaoLam && ngayBanHanh < ngayVaoLam) {
+    throw new LoiUngDung(400, `Ngày ban hành không được trước ngày vào làm của nhân viên (${ngayVaoLam})`);
+  }
 }
 
 // Người ký phải là giamDoc đang làm việc và không phải người nhận quyết định
@@ -464,15 +472,26 @@ async function ghiQuyetDinh(nguoiDung, noiDung, nhanVienId, nguoiKyDuyetId, diaC
         ketNoi,
       );
       canhBao = `Đã cập nhật phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
-      // Phạt vượt thu nhập: phần vượt bị bỏ để thực lĩnh không âm, báo cho HR biết phạt không trừ đủ
-      if (kq.phatBiCat) canhBao += `. Lưu ý phạt vượt thu nhập bị bỏ: ${kq.maNhanVien} ${kq.phatBiCat}`;
+      // Phạt vượt trần 30% thực trả (BLLĐ 2019) / vượt thu nhập
+      if (kq.phatBiCat) canhBao += `. Lưu ý phạt vượt trần 30% (phạt vượt thu nhập bị bỏ): ${kq.maNhanVien} ${kq.phatBiCat}`;
+    } else if (noiDung.soTien > 0) {
+      canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangNhap.maBangLuong}, HR cần bấm "Tính lại" để áp dụng khoản tiền này`;
     }
   }
   // Lương chỉ tính cho người có hợp đồng hiệu lực trong tháng: không có thì khoản tiền không vào phiếu nào
   if (noiDung.soTien > 0) {
     const { tuNgay, denNgay } = khoangNgayCuaThang(noiDung.ngayBanHanh.slice(0, 7));
-    if (!(await luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId)).length) {
+    const dsHd = await luongRepository.layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId);
+    if (!dsHd.length) {
       canhBao = [canhBao, 'Nhân viên không có hợp đồng hiệu lực trong tháng ban hành nên số tiền sẽ không được tính vào lương']
+        .filter(Boolean)
+        .join('. ');
+    } else if (!bangNhap && noiDung.loaiQuyetDinh === 'KY_LUAT' && noiDung.soTien > 0.3 * dsHd[0].luongCoBan) {
+      // E6: Cảnh báo sớm trần khấu trừ phạt kỷ luật tối đa 30% theo Điều 102 & 127 BLLĐ 2019
+      canhBao = [
+        canhBao,
+        'Lưu ý: mức phạt vượt 30% lương cơ bản — khi tính lương hệ thống sẽ giới hạn khấu trừ tối đa 30% lương thực trả theo BLLĐ 2019',
+      ]
         .filter(Boolean)
         .join('. ');
     }
@@ -490,9 +509,8 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
     const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
     if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
     if (nv.id === nguoiDung.nhanVienId) throw new LoiUngDung(400, 'Không thể lập quyết định cho chính mình');
-    if (!TRANG_THAI_DUOC_KTKL.includes(nv.trangThaiLamViec)) {
-      throw new LoiUngDung(409, `Nhân viên ${nv.maNhanVien} không còn làm việc`);
-    }
+    kiemTraTrangThaiNhanVienKtkl(nv, noiDung.loaiQuyetDinh, 'lập quyết định');
+    kiemTraNgayBanHanh(noiDung.ngayBanHanh, nv.ngayVaoLam);
     await kiemTraNguoiKy(nguoiKyDuyetId, nhanVienId, ketNoi);
     const { id, soQuyetDinh, canhBao } = await ghiQuyetDinh(nguoiDung, noiDung, nhanVienId, nguoiKyDuyetId, diaChiIP, ketNoi);
     await nhatKyRepository.themNhatKy(

@@ -5,11 +5,13 @@ import { coQuyen } from '../config/danhSachMenu';
 // Bảo vệ route: chưa đăng nhập -> /dangNhap; đang dùng mật khẩu tạm -> /doiMatKhau; sai vai trò -> trang chủ.
 // Đây chỉ là lớp giao diện, quyền thật do backend (phanQuyen) quyết định.
 function TuyenBaoVe({ vaiTroChoPhep, children }) {
-  const { nguoiDung, dangTai } = useXacThuc();
+  const { nguoiDung, dangTai, lyDoHetPhien } = useXacThuc();
   const viTri = useLocation();
 
   if (dangTai) return <div className="manHinhCho">Đang tải phiên đăng nhập...</div>;
-  if (!nguoiDung) return <Navigate to="/dangNhap" replace state={{ tu: viTri.pathname }} />;
+  if (!nguoiDung) {
+    return <Navigate to="/dangNhap" replace state={{ tu: viTri.pathname, ...(lyDoHetPhien ? { canhBao: lyDoHetPhien } : {}) }} />;
+  }
   if (nguoiDung.batBuocDoiMatKhau && viTri.pathname !== '/doiMatKhau') {
     return <Navigate to="/doiMatKhau" replace />;
   }

@@ -145,6 +145,11 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
                     Chấm dứt
                   </NutBam>
                 )}
+                {(hopDong.loaiHopDong === 'THU_VIEC' || hopDong.trangThai === 'HET_HAN' || Boolean(hopDong.ngayKetThuc)) && (
+                  <NutBam bienThe="phu" bieuTuong={CalendarPlus} onClick={() => setThaoTac('kyTiep')}>
+                    Ký tiếp hợp đồng
+                  </NutBam>
+                )}
               </div>
             )}
 
@@ -170,6 +175,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
       {thaoTac === 'dieuChinh' && (
         <HopThoaiBieuMau
           tieuDe="Điều chỉnh hợp đồng"
+          moTa="Mức lương và phụ cấp mới sẽ áp dụng cho các bảng lương chưa duyệt. Hệ thống sẽ tự cảnh báo nếu ảnh hưởng đến bảng lương hiện có."
           giaTriBanDau={{
             luongCoBan: Number(hopDong.luongCoBan),
             mucPhuCap: Number(hopDong.mucPhuCap),
@@ -178,11 +184,36 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
           truong={[
             { ten: 'luongCoBan', nhan: 'Lương cơ bản (đ)', kieu: 'number', batBuoc: true },
             { ten: 'mucPhuCap', nhan: 'Phụ cấp (đ)', kieu: 'number' },
-            { ten: 'duongDanFileHopDong', nhan: 'Đường dẫn file phụ lục', rongHet: true },
+            {
+              ten: 'duongDanFileHopDong',
+              nhan: 'Đường dẫn file phụ lục',
+              goiY: 'VD: https://drive.company.vn/pl-01.pdf hoặc /files/pl-01.pdf',
+              rongHet: true,
+            },
             { ten: 'lyDo', nhan: 'Lý do điều chỉnh', kieu: 'textarea', batBuoc: true },
           ]}
           onGui={thucHien('dieuChinh')}
           onDong={() => setThaoTac(null)}
+        />
+      )}
+      {thaoTac === 'kyTiep' && (
+        <HopThoaiLapHopDong
+          nhanVien={{ id: hopDong.nhanVienId, hoVaTen: hopDong.hoVaTen, trangThaiLamViec: hopDong.trangThaiLamViec }}
+          giaTriKhoiTao={{
+            loaiHopDong: hopDong.loaiHopDong === 'THU_VIEC' ? 'XAC_DINH_THOI_HAN' : 'KHONG_XAC_DINH_THOI_HAN',
+            ngayBatDau: hopDong.ngayKetThuc
+              ? new Date(new Date(`${hopDong.ngayKetThuc}T00:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10)
+              : '',
+            luongCoBan: Number(hopDong.luongCoBan),
+            mucPhuCap: Number(hopDong.mucPhuCap),
+            lyDo: `Ký tiếp hợp đồng ${hopDong.maHopDong}`,
+          }}
+          onDong={() => setThaoTac(null)}
+          onDaTao={() => {
+            setThaoTac(null);
+            onThayDoi?.();
+            onDong();
+          }}
         />
       )}
       {thaoTac === 'chamDut' && (
@@ -204,8 +235,10 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
 
 // HR lập hợp đồng mới. nhanVien: chọn sẵn (từ chi tiết nhân viên) hoặc tìm theo tên/mã.
 // Bỏ người đã nghỉ việc và chính HR đang đăng nhập (backend cũng chặn: 409 / 403).
-export function HopThoaiLapHopDong({ nhanVien, onDong, onDaTao }) {
+export function HopThoaiLapHopDong({ nhanVien, giaTriKhoiTao = {}, onDong, onDaTao }) {
   const { nguoiDung } = useXacThuc();
+  const daChinhThuc = nhanVien?.trangThaiLamViec === 'CHINH_THUC';
+  const luaChonLoai = daChinhThuc ? LUA_CHON_LOAI.filter((lc) => lc.giaTri !== 'THU_VIEC') : LUA_CHON_LOAI;
   const truong = [
     ...(nhanVien
       ? []
@@ -218,22 +251,31 @@ export function HopThoaiLapHopDong({ nhanVien, onDong, onDaTao }) {
             locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'], boQuaIds: [nguoiDung.nhanVienId] },
           },
         ]),
-    { ten: 'loaiHopDong', nhan: 'Loại hợp đồng', kieu: 'select', luaChon: LUA_CHON_LOAI, batBuoc: true },
+    { ten: 'loaiHopDong', nhan: 'Loại hợp đồng', kieu: 'select', luaChon: luaChonLoai, batBuoc: true },
     { ten: 'ngayBatDau', nhan: 'Ngày bắt đầu', kieu: 'date', batBuoc: true },
     { ten: 'ngayKetThuc', nhan: 'Ngày kết thúc', kieu: 'date', ghiChu: 'Bỏ trống với hợp đồng không xác định thời hạn' },
     { ten: 'luongCoBan', nhan: 'Lương cơ bản (đ)', kieu: 'number', batBuoc: true },
     { ten: 'mucPhuCap', nhan: 'Phụ cấp (đ)', kieu: 'number' },
+    ...(!daChinhThuc
+      ? [
+          {
+            ten: 'chuyenChinhThuc',
+            nhan: 'Chuyển trạng thái sang Chính thức (nếu đang Thử việc)',
+            kieu: 'select',
+            rongHet: true,
+            luaChon: [
+              { giaTri: 'true', nhan: 'Có — tự động chuyển sang Chính thức khi ký HĐ chính thức' },
+              { giaTri: 'false', nhan: 'Không — giữ nguyên trạng thái hiện tại' },
+            ],
+          },
+        ]
+      : []),
     {
-      ten: 'chuyenChinhThuc',
-      nhan: 'Chuyển trạng thái sang Chính thức (nếu đang Thử việc)',
-      kieu: 'select',
+      ten: 'duongDanFileHopDong',
+      nhan: 'Đường dẫn file hợp đồng',
+      goiY: 'VD: https://drive.company.vn/hd-01.pdf hoặc /files/hd-01.pdf',
       rongHet: true,
-      luaChon: [
-        { giaTri: 'true', nhan: 'Có — tự động chuyển sang Chính thức khi ký HĐ chính thức' },
-        { giaTri: 'false', nhan: 'Không — giữ nguyên trạng thái hiện tại' },
-      ],
     },
-    { ten: 'duongDanFileHopDong', nhan: 'Đường dẫn file hợp đồng', rongHet: true },
     { ten: 'lyDo', nhan: 'Ghi chú', kieu: 'textarea' },
   ];
   return (
@@ -241,7 +283,7 @@ export function HopThoaiLapHopDong({ nhanVien, onDong, onDaTao }) {
       tieuDe={nhanVien ? `Lập hợp đồng cho ${nhanVien.hoVaTen}` : 'Lập hợp đồng'}
       moTa="Thử việc tối đa 180 ngày; xác định thời hạn tối đa 36 tháng. Không được chồng thời gian với hợp đồng đang hiệu lực."
       truong={truong}
-      giaTriBanDau={{ chuyenChinhThuc: 'true' }}
+      giaTriBanDau={{ chuyenChinhThuc: 'true', ...giaTriKhoiTao }}
       nhanNutGui="Lập hợp đồng"
       onGui={async (giaTri) => {
         const kq = await goiApi.post('/hopDong', {

@@ -45,6 +45,8 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
   const [trang, setTrang] = useState(1);
   const [ketQua, setKetQua] = useState(null);
   const [sapHetHan, setSapHetHan] = useState([]);
+  const [soChuaCoHd, setSoChuaCoHd] = useState(0);
+  const [moRongCanhBao, setMoRongCanhBao] = useState(false);
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
   const [canhBaoTao, setCanhBaoTao] = useState('');
@@ -59,8 +61,14 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
       .catch((e) => setLoi(e.message));
     goiApi
       .get('/hopDong/sapHetHan', { params: { soNgay: SO_NGAY_CANH_BAO } })
-      .then((kq) => setSapHetHan(kq.data.items))
-      .catch(() => setSapHetHan([]));
+      .then((kq) => {
+        setSapHetHan(kq.data.items ?? []);
+        setSoChuaCoHd(kq.data.soNhanVienChuaCoHopDong ?? 0);
+      })
+      .catch(() => {
+        setSapHetHan([]);
+        setSoChuaCoHd(0);
+      });
   }, [tuKhoa, loc, trang]);
 
   // Chờ người dùng gõ xong mới gọi API
@@ -96,17 +104,28 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
         <TheThongKe
           tieuDe="Đã quá hạn, chưa xử lý"
           giaTri={quaHan}
-          moTa={quaHan ? 'Nhân viên đang làm việc không có hợp đồng hiệu lực' : 'Không có'}
+          moTa={quaHan ? 'Nhân viên đang làm việc có hợp đồng quá hạn' : 'Không có'}
           trangThai={quaHan ? 'loi' : 'thanhCong'}
+        />
+        <TheThongKe
+          tieuDe="NV chưa có HĐ hiệu lực"
+          giaTri={soChuaCoHd}
+          moTa={soChuaCoHd ? 'Cần lập hợp đồng mới để tính lương cuối tháng' : 'Tất cả NV đang làm việc đều có HĐ'}
+          trangThai={soChuaCoHd ? 'canhBao' : 'thanhCong'}
         />
       </div>
 
       {sapHetHan.length > 0 && (
         <div className="the theNoiDung">
           <div className="dauThe">
-            <h3>Cảnh báo hợp đồng</h3>
+            <h3>Cảnh báo hợp đồng ({sapHetHan.length})</h3>
+            {sapHetHan.length > 4 && (
+              <button type="button" className="lienKet" onClick={() => setMoRongCanhBao((v) => !v)}>
+                {moRongCanhBao ? 'Thu gọn' : `Xem tất cả (${sapHetHan.length})`}
+              </button>
+            )}
           </div>
-          {sapHetHan.map((hd) => (
+          {(moRongCanhBao ? sapHetHan : sapHetHan.slice(0, 4)).map((hd) => (
             <div key={hd.id} className="thongBao canhBao" style={{ marginBottom: 6 }}>
               <button type="button" className="lienKet" onClick={() => setDangXem(hd.id)}>
                 {hd.maHopDong}
@@ -137,6 +156,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
       <BangDuLieu
         cot={COT_CO_NHAN_VIEN}
         duLieu={ketQua?.items ?? []}
+        dangTai={ketQua === null && !loi}
         onHanhDong={(d) => setDangXem(d.id)}
         thongBaoRong="Không có hợp đồng phù hợp"
       />

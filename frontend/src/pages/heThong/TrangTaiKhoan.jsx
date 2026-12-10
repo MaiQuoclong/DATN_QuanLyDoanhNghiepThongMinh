@@ -155,6 +155,12 @@ function HopThoaiTaoTaiKhoan({ onDong, onDaTao }) {
                   </label>
                 ))}
               </div>
+              {vaiTro.some((vt) => vt !== 'Admin') && (
+                <small className="chuPhu" style={{ marginTop: 4 }}>
+                  Lưu ý: Tài khoản độc lập chưa gắn hồ sơ nhân viên sẽ không thao tác được hợp đồng hoặc duyệt đơn. Nhân sự thực tế nên tạo
+                  từ trang Nhân viên.
+                </small>
+              )}
             </div>
           </form>
         </>

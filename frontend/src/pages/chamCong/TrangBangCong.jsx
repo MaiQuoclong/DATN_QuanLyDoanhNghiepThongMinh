@@ -38,6 +38,12 @@ const COT_BANG_CONG = [
     canPhai: true,
     hienThi: (d) => (d.soNgayThieuCheckOut ? <ChipTrangThai trangThai="TU_CHOI" nhan={String(d.soNgayThieuCheckOut)} /> : 0),
   },
+  {
+    khoa: 'soNgayChoDuyetOt',
+    tieuDe: 'Chờ duyệt OT',
+    canPhai: true,
+    hienThi: (d) => (d.soNgayChoDuyetOt ? <ChipTrangThai trangThai="CHO_DUYET" nhan={String(d.soNgayChoDuyetOt)} /> : 0),
+  },
   { khoa: 'trangThaiLamViec', tieuDe: 'Trạng thái', hienThi: (d) => <ChipTrangThai trangThai={d.trangThaiLamViec} /> },
 ];
 
@@ -311,16 +317,22 @@ function TrangBangCong() {
           trangThai="thanhCong"
         />
         <TheThongKe
-          tieuDe="Lượt đi muộn"
-          giaTri={tong('soLanDiMuon')}
-          moTa={`Về sớm ${tong('soLanVeSom')} lượt`}
-          trangThai={tong('soLanDiMuon') ? 'canhBao' : 'thanhCong'}
+          tieuDe="Lượt đi muộn (toàn phạm vi)"
+          giaTri={ketQua?.tongToanBo?.tongDiMuon ?? tong('soLanDiMuon')}
+          moTa={`Về sớm ${ketQua?.tongToanBo?.tongVeSom ?? tong('soLanVeSom')} lượt`}
+          trangThai={(ketQua?.tongToanBo?.tongDiMuon ?? tong('soLanDiMuon')) ? 'canhBao' : 'thanhCong'}
         />
         <TheThongKe
           tieuDe="Ngày thiếu check-out"
-          giaTri={tong('soNgayThieuCheckOut')}
-          moTa={tong('soNgayThieuCheckOut') ? 'Nhắc nhân viên gửi điều chỉnh' : 'Không có'}
-          trangThai={tong('soNgayThieuCheckOut') ? 'loi' : 'thanhCong'}
+          giaTri={ketQua?.tongToanBo?.tongThieuCheckOut ?? tong('soNgayThieuCheckOut')}
+          moTa={(ketQua?.tongToanBo?.tongThieuCheckOut ?? tong('soNgayThieuCheckOut')) ? 'Cần xử lý trước khi chốt công' : 'Không có'}
+          trangThai={(ketQua?.tongToanBo?.tongThieuCheckOut ?? tong('soNgayThieuCheckOut')) ? 'loi' : 'thanhCong'}
+        />
+        <TheThongKe
+          tieuDe="Ngày OT chờ duyệt"
+          giaTri={ketQua?.tongToanBo?.tongChoDuyetOt ?? tong('soNgayChoDuyetOt')}
+          moTa={(ketQua?.tongToanBo?.tongChoDuyetOt ?? tong('soNgayChoDuyetOt')) ? 'Bấm vào nhân viên để duyệt OT' : 'Không có'}
+          trangThai={(ketQua?.tongToanBo?.tongChoDuyetOt ?? tong('soNgayChoDuyetOt')) ? 'canhBao' : 'thanhCong'}
         />
       </div>
 

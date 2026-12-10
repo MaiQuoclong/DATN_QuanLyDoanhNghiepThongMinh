@@ -19,10 +19,14 @@ const HANH_DONG_NHAY_CAM_CHI_TIET = new Set([
   'TINH_LAI_BANG_LUONG_KTKL',
   'TINH_LAI_BANG_LUONG_KPI',
   'TAO_DE_XUAT_KTKL',
+  'SUA_DE_XUAT_KTKL',
   'XOA_DE_XUAT_KTKL',
+  'TU_CHOI_DE_XUAT_KTKL',
+  'THU_HOI_DE_XUAT_KTKL',
   'TRA_LAI_DE_XUAT_KTKL',
   'KY_QUYET_DINH_KTKL',
   'LAP_QUYET_DINH_KTKL',
+  'HUY_QUYET_DINH_KTKL',
   'TRINH_KY_KTKL',
   'THEM_HOP_DONG',
   'GIA_HAN_HOP_DONG',
@@ -201,8 +205,8 @@ async function layTaiKhoan(nguoiDungId) {
 
 async function layNhatKy(nguoiDung, boLoc) {
   const { trang, kichThuoc } = boLoc;
-  const { items, tongSo } = await layDanhSachNhatKy(boLoc);
   const xemChiTietNhayCam = nguoiDung?.vaiTro?.includes('giamDoc') || nguoiDung?.vaiTro?.includes('HR');
+  const { items, tongSo } = await layDanhSachNhatKy({ ...boLoc, timChiTiet: Boolean(xemChiTietNhayCam) });
   const ketQuaItems = xemChiTietNhayCam
     ? items
     : items.map((dong) =>

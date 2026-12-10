@@ -1,4 +1,5 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { layNgayLamViec } = require('../utils/tinhNgayNghi');
 
 // ===================== Bảng tổng hợp lương =====================
 
@@ -202,12 +203,69 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
              OR EXISTS (SELECT 1 FROM banghichamcong cc WHERE cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?)
              OR EXISTS (SELECT 1 FROM dondexuatnghiphep dn JOIN loainghiphep ln ON ln.id = dn.loaiNghiPhepId
                          WHERE dn.nhanVienId = nv.id AND dn.trangThai = 'DA_DUYET' AND ln.coLuong = 1
-                           AND dn.ngayBatDau <= ? AND dn.ngayKetThuc >= ?))
+                           AND dn.ngayBatDau <= ? AND dn.ngayKetThuc >= ?)
+             OR EXISTS (SELECT 1 FROM quyetdinhkhenthuongkyluat qd
+                         WHERE qd.nhanVienId = nv.id AND qd.ngayBanHanh BETWEEN ? AND ?)
+             OR EXISTS (SELECT 1 FROM phieudanhgiakpi pk
+                         WHERE pk.nhanVienId = nv.id AND pk.trangThai = 'DA_DUYET'
+                           AND DATE(pk.ngayNghiemThu) BETWEEN ? AND ?))
         ${nhanVienId ? 'AND nv.id = ?' : ''}
       ORDER BY nv.id`,
-    [denNgay, tuNgay, denNgay, tuNgay, denNgay, denNgay, tuNgay, ...(nhanVienId ? [nhanVienId] : [])],
+    [denNgay, tuNgay, denNgay, tuNgay, denNgay, denNgay, tuNgay, tuNgay, denNgay, tuNgay, denNgay, ...(nhanVienId ? [nhanVienId] : [])],
   );
   return dong.map((d) => ({ ...d, luongCoBan: Number(d.luongCoBan), mucPhuCap: Number(d.mucPhuCap) }));
+}
+
+// D5: Lấy toàn bộ hợp đồng giao với tháng (để tách lương khi nhân viên đổi hợp đồng giữa tháng)
+async function layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT nhanVienId, loaiHopDong,
+            DATE_FORMAT(ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            luongCoBan, mucPhuCap
+       FROM hopdonglaodong
+      WHERE trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
+        AND ngayBatDau <= ? AND (ngayKetThuc IS NULL OR ngayKetThuc >= ?)
+      ORDER BY nhanVienId, ngayBatDau ASC, id ASC`,
+    [denNgay, tuNgay],
+  );
+  return dong.map((d) => ({ ...d, luongCoBan: Number(d.luongCoBan), mucPhuCap: Number(d.mucPhuCap) }));
+}
+
+// E4: Chi tiết công & OT phục vụ minh bạch phiếu lương cá nhân
+async function layChiTietCongPhieu(nhanVienId, tuNgay, denNgay) {
+  const [[cc]] = await pool.execute(
+    `SELECT COUNT(*) AS soNgayDiLam,
+            COALESCE(SUM(soGioLamThucTe), 0) AS tongGioLam,
+            COALESCE(SUM(CASE WHEN trangThai = 'CHO_DUYET_OT' THEN 0 ELSE soGioLamThemOT END), 0) AS tongGioOt
+       FROM banghichamcong
+      WHERE nhanVienId = ? AND ngayChamCong BETWEEN ? AND ? AND gioVao IS NOT NULL`,
+    [nhanVienId, tuNgay, denNgay],
+  );
+  const [dsDon] = await pool.execute(
+    `SELECT DATE_FORMAT(d.ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(d.ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            d.soNgayNghi, l.coLuong
+       FROM dondexuatnghiphep d JOIN loainghiphep l ON l.id = d.loaiNghiPhepId
+      WHERE d.nhanVienId = ? AND d.trangThai = 'DA_DUYET' AND d.ngayBatDau <= ? AND d.ngayKetThuc >= ?`,
+    [nhanVienId, denNgay, tuNgay],
+  );
+  let soNgayNghiCoLuong = 0;
+  let soNgayNghiKhongLuong = 0;
+  for (const d of dsDon) {
+    const dau = d.ngayBatDau < tuNgay ? tuNgay : d.ngayBatDau;
+    const cuoi = d.ngayKetThuc > denNgay ? denNgay : d.ngayKetThuc;
+    const soNgayTrongThang = Number(d.soNgayNghi) === 0.5 && d.ngayBatDau === d.ngayKetThuc ? 0.5 : layNgayLamViec(dau, cuoi).length;
+    if (d.coLuong) soNgayNghiCoLuong += soNgayTrongThang;
+    else soNgayNghiKhongLuong += soNgayTrongThang;
+  }
+  return {
+    soNgayDiLam: Number(cc?.soNgayDiLam ?? 0),
+    tongGioLam: Number(cc?.tongGioLam ?? 0),
+    tongGioOt: Number(cc?.tongGioOt ?? 0),
+    soNgayNghiCoLuong,
+    soNgayNghiKhongLuong,
+  };
 }
 
 async function layChamCongTrongThang(tuNgay, denNgay, ketNoi) {
@@ -400,6 +458,8 @@ module.exports = {
   xoaPhieuTheoBang,
   layTatCaPhieuCuaBang,
   layNhanVienTinhLuong,
+  layTatCaHopDongTrongThang,
+  layChiTietCongPhieu,
   layChamCongTrongThang,
   layDonNghiDaDuyetTrongThang,
   layThuongPhatTrongThang,

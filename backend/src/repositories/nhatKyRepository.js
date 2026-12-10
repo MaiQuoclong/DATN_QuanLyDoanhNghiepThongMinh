@@ -89,8 +89,8 @@ async function layHanhDongGanNhat(nguoiDungId, cacHanhDong, ketNoi = pool) {
   return dong[0]?.hanhDong ?? null;
 }
 
-// Xem nhật ký hệ thống (Admin, giamDoc): lọc theo người dùng, hành động, khoảng ngày
-async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuNgay, denNgay, viTri, soLuong }) {
+// Xem nhật ký hệ thống (Admin, giamDoc): lọc theo người dùng, hành động, từ khóa, khoảng ngày
+async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuKhoa, timChiTiet = true, tuNgay, denNgay, viTri, soLuong }) {
   const dieuKien = [];
   const thamSo = [];
   if (nguoiDungId) {
@@ -101,6 +101,16 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuNgay, denNgay, viTri
     dieuKien.push('nk.hanhDong = ?');
     thamSo.push(hanhDong);
   }
+  if (tuKhoa) {
+    const mau = `%${String(tuKhoa).replace(/[\\%_]/g, '\\$&')}%`;
+    if (timChiTiet) {
+      dieuKien.push('(nd.tenDangNhap LIKE ? OR nk.chiTiet LIKE ?)');
+      thamSo.push(mau, mau);
+    } else {
+      dieuKien.push('nd.tenDangNhap LIKE ?');
+      thamSo.push(mau);
+    }
+  }
   if (tuNgay) {
     dieuKien.push('nk.thoiGianTao >= ?');
     thamSo.push(`${tuNgay} 00:00:00`);
@@ -110,7 +120,10 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuNgay, denNgay, viTri
     thamSo.push(`${denNgay} 23:59:59`);
   }
   const where = dieuKien.length ? `WHERE ${dieuKien.join(' AND ')}` : '';
-  const [[dem]] = await pool.query(`SELECT COUNT(*) AS tongSo FROM nhatkyhethong nk ${where}`, thamSo);
+  const [[dem]] = await pool.query(
+    `SELECT COUNT(*) AS tongSo FROM nhatkyhethong nk LEFT JOIN nguoidung nd ON nd.id = nk.nguoiDungId ${where}`,
+    thamSo,
+  );
   const [items] = await pool.query(
     `SELECT nk.id, nk.nguoiDungId, nd.tenDangNhap, nk.hanhDong, nk.diaChiIP, nk.chiTiet, nk.thoiGianTao
        FROM nhatkyhethong nk

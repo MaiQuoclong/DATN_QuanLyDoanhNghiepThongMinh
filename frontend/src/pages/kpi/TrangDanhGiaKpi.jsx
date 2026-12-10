@@ -125,8 +125,8 @@ function TrangDanhGiaKpi() {
         <div>
           <h1 className="tieuDeTrang">Đánh giá KPI</h1>
           <div className="chuPhu">
-            Không ai nghiệm thu phiếu của chính mình · phiếu trưởng bộ phận do Ban Giám đốc nghiệm thu · {ketQua?.phanTrang.tongSo ?? 0}{' '}
-            phiếu
+            Không ai nghiệm thu phiếu của chính mình · trưởng phòng con do trưởng phòng cha hoặc Giám đốc nghiệm thu ·{' '}
+            {ketQua?.phanTrang.tongSo ?? 0} phiếu
           </div>
         </div>
         <div className="hangNutPhai">

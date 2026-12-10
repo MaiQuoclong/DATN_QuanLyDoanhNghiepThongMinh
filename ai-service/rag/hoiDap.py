@@ -123,6 +123,9 @@ def _laTraLoiChuaQuyDinh(vanBan: str) -> bool:
     vanBan = vanBan.strip()
     if len(vanBan) > DO_DAI_TOI_DA_TRA_LOI_TU_CHOI:
         return False
+    # B3: Nếu câu trả lời trích dẫn cụ thể Điều/Khoản (vd "Theo Điều 2, quy chế không giới hạn...") thì vẫn là quy định thật
+    if re.search(r"\b(điều|khoản)\s+\d+", vanBan, re.IGNORECASE):
+        return False
     cauDau = re.split(r"(?<=[.!?])\s+|\n", vanBan, maxsplit=1)[0]
     khop = _MAU_CHUA_QUY_DINH.search(cauDau)
     return bool(khop) and ";" not in cauDau[: khop.start()]

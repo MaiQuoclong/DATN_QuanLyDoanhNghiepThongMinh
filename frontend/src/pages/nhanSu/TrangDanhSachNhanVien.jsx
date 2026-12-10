@@ -169,6 +169,7 @@ function TrangDanhSachNhanVien() {
       <BangDuLieu
         cot={COT}
         duLieu={ketQua?.items ?? []}
+        dangTai={ketQua === null && !loi}
         onHanhDong={(d) => dieuHuong(`/nhanSu/danhSach/${d.id}`)}
         thongBaoRong="Không có nhân viên phù hợp"
       />
@@ -177,7 +178,7 @@ function TrangDanhSachNhanVien() {
       {viTri && (
         <HopThoaiBieuMau
           tieuDe="Thêm nhân viên"
-          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 24 giờ), nhân viên phải đổi ở lần đăng nhập đầu."
+          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 72 giờ kể từ ngày vào làm) và tự động cấp quỹ phép năm."
           truong={[
             { ten: 'hoVaTen', nhan: 'Họ và tên', batBuoc: true, rongHet: true },
             { ten: 'gioiTinh', nhan: 'Giới tính', kieu: 'select', luaChon: thanhLuaChon(NHAN_GIOI_TINH), batBuoc: true },
@@ -220,7 +221,10 @@ function TrangDanhSachNhanVien() {
               <NutBam bienThe="phu" onClick={() => setTaiKhoanMoi(null)}>
                 Đóng
               </NutBam>
-              <NutBam onClick={() => dieuHuong(`/nhanSu/danhSach/${taiKhoanMoi.nhanVien.id}`)}>Xem hồ sơ</NutBam>
+              <NutBam bienThe="phu" onClick={() => dieuHuong(`/nhanSu/danhSach/${taiKhoanMoi.nhanVien.id}`)}>
+                Xem hồ sơ
+              </NutBam>
+              <NutBam onClick={() => dieuHuong(`/nhanSu/hopDong?tao=1`)}>Lập hợp đồng ngay</NutBam>
             </>
           }
         >

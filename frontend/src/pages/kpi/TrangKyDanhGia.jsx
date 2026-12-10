@@ -6,6 +6,7 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import { dinhDangNgay } from '../../utils/dinhDang';
 
@@ -24,6 +25,7 @@ function TrangKyDanhGia() {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
+  const [xacNhan, setXacNhan] = useState(null); // { loai: 'dong' | 'xoa', ky }
 
   const tai = useCallback(() => {
     goiApi
@@ -59,7 +61,13 @@ function TrangKyDanhGia() {
     { khoa: 'tenKyDanhGia', tieuDe: 'Kỳ đánh giá' },
     { khoa: 'ngayBatDau', tieuDe: 'Bắt đầu', hienThi: (d) => dinhDangNgay(d.ngayBatDau) },
     { khoa: 'ngayKetThuc', tieuDe: 'Kết thúc', hienThi: (d) => dinhDangNgay(d.ngayKetThuc) },
-    { khoa: 'soPhieu', tieuDe: 'Số phiếu', canPhai: true },
+    { khoa: 'soPhieu', tieuDe: 'Tổng phiếu', canPhai: true },
+    {
+      khoa: 'soPhieuBanNhap',
+      tieuDe: 'Chưa gửi (Nháp)',
+      canPhai: true,
+      hienThi: (d) => Math.max(0, (d.soPhieu ?? 0) - (d.soPhieuChoDuyet ?? 0) - (d.soPhieuDaDuyet ?? 0)),
+    },
     { khoa: 'soPhieuChoDuyet', tieuDe: 'Chờ nghiệm thu', canPhai: true },
     { khoa: 'soPhieuDaDuyet', tieuDe: 'Đã nghiệm thu', canPhai: true },
     { khoa: 'trangThai', tieuDe: 'Trạng thái', hienThi: (d) => <ChipTrangThai trangThai={d.trangThai} /> },
@@ -114,17 +122,13 @@ function TrangKyDanhGia() {
           tieuDe={`Sửa kỳ ${dangSua.tenKyDanhGia}`}
           moTa={
             <>
-              <button type="button" className="lienKet" onClick={() => hanhDong(`/kyDanhGiaKPI/${dangSua.id}/dong`)}>
+              <button type="button" className="lienKet" onClick={() => setXacNhan({ loai: 'dong', ky: dangSua })}>
                 Đóng kỳ
               </button>
               {!dangSua.soPhieu && (
                 <>
                   {' · '}
-                  <button
-                    type="button"
-                    className="lienKet"
-                    onClick={() => window.confirm('Xóa kỳ đánh giá này?') && hanhDong(`/kyDanhGiaKPI/${dangSua.id}`, 'delete')}
-                  >
+                  <button type="button" className="lienKet" onClick={() => setXacNhan({ loai: 'xoa', ky: dangSua })}>
                     Xóa kỳ
                   </button>
                 </>
@@ -152,6 +156,31 @@ function TrangKyDanhGia() {
           nhanNutGui="Mở lại kỳ"
           onGui={() => hanhDong(`/kyDanhGiaKPI/${dangSua.id}/moLai`)}
           onDong={() => setDangSua(null)}
+        />
+      )}
+      {xacNhan && (
+        <HopThoaiXacNhan
+          tieuDe={xacNhan.loai === 'dong' ? `Đóng kỳ ${xacNhan.ky.tenKyDanhGia}` : `Xóa kỳ ${xacNhan.ky.tenKyDanhGia}`}
+          noiDung={
+            xacNhan.loai === 'dong'
+              ? (() => {
+                  const soNhap = Math.max(
+                    0,
+                    (xacNhan.ky.soPhieu ?? 0) - (xacNhan.ky.soPhieuChoDuyet ?? 0) - (xacNhan.ky.soPhieuDaDuyet ?? 0),
+                  );
+                  return soNhap > 0
+                    ? `Còn ${soNhap} phiếu đang ở trạng thái Bản nháp chưa gửi. Khi đóng kỳ, các phiếu nháp này sẽ bị khóa và không tính thưởng KPI. Bạn có chắc chắn muốn đóng kỳ?`
+                    : `Xác nhận đóng kỳ đánh giá ${xacNhan.ky.tenKyDanhGia}?`;
+                })()
+              : `Xác nhận xóa kỳ đánh giá ${xacNhan.ky.tenKyDanhGia}? Thao tác không thể hoàn tác.`
+          }
+          nhanXacNhan={xacNhan.loai === 'dong' ? 'Đóng kỳ' : 'Xóa kỳ'}
+          onXacNhan={async () => {
+            const { loai, ky } = xacNhan;
+            setXacNhan(null);
+            await hanhDong(loai === 'dong' ? `/kyDanhGiaKPI/${ky.id}/dong` : `/kyDanhGiaKPI/${ky.id}`, loai === 'dong' ? 'post' : 'delete');
+          }}
+          onDong={() => setXacNhan(null)}
         />
       )}
     </div>

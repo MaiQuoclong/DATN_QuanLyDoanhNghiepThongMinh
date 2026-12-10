@@ -418,13 +418,6 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
         throw new LoiUngDung(400, `Loại "${loai.tenLoai}" chỉ được nghỉ tối đa ${mucMoiDon} ngày mỗi đơn`);
       }
       await chanThangDaChot(ngayBatDau, ngayKetThuc, ketNoi);
-      // C4: không cho tạo đơn nghỉ cả ngày trùng ngày đã có bản ghi chấm công (tránh hưởng lương công + phép cùng ngày)
-      if (!nuaNgay) {
-        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
-        if (ngayDaChamCong) {
-          throw new LoiUngDung(409, `Ngày ${ngayDaChamCong} đã có bản ghi chấm công, không thể tạo đơn nghỉ cả ngày`);
-        }
-      }
       const cacDonTrung = await nghiPhepRepository.timDonChongLan(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
       // Schema không có cột buổi: cho tối đa 2 đơn nửa ngày (sáng + chiều) cùng một ngày, tổng không quá 1 ngày
       const ghepNuaNgay = soNgayNghi === 0.5 && cacDonTrung.length === 1 && cacDonTrung[0].soNgayNghi === 0.5;
@@ -436,6 +429,13 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
             ? `Ngày ${ngayBatDau} đã có đủ hai đơn nghỉ nửa ngày (${cacDonTrung.map((d) => d.maDon).join(', ')})`
             : `Khoảng ngày nghỉ trùng với đơn ${donTrung.maDon} đang chờ duyệt hoặc đã duyệt`,
         );
+      }
+      // C4 & A4: đơn cả ngày hoặc ghép đủ 2 đơn nửa ngày (= 1 ngày) không được trùng ngày đã có chấm công
+      if (!nuaNgay || ghepNuaNgay) {
+        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
+        if (ngayDaChamCong) {
+          throw new LoiUngDung(409, `Ngày ${ngayDaChamCong} đã có bản ghi chấm công, không thể tạo đơn nghỉ cả ngày`);
+        }
       }
 
       const nam = Number(ngayBatDau.slice(0, 4));
@@ -568,9 +568,16 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
       const { hoSo, donKhoa } = await khoaDonChoDuyet(nguoiDung, don, ketNoi);
       if (hoSo.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, chỉ có thể từ chối đơn');
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
-      // C4: đơn nghỉ cả ngày không được duyệt nếu nhân viên đã check-in trong khoảng ngày nghỉ đó
+      // C4 & A4: đơn nghỉ cả ngày (hoặc đơn 0.5 ngày thứ 2 ghép đủ 1 ngày) không được duyệt nếu đã check-in ngày đó
       const laNuaNgay = donKhoa.ngayBatDau === donKhoa.ngayKetThuc && donKhoa.soNgayNghi === 0.5;
-      if (!laNuaNgay) {
+      let ghepDuCaNgay = !laNuaNgay;
+      if (laNuaNgay) {
+        const donDaDuyetCungNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, donKhoa.ngayBatDau, ketNoi);
+        if (donDaDuyetCungNgay.some((d) => d.id !== donKhoa.id && d.soNgayNghi >= 0.5)) {
+          ghepDuCaNgay = true;
+        }
+      }
+      if (ghepDuCaNgay) {
         const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
           hoSo.id,
           donKhoa.ngayBatDau,

@@ -8,8 +8,15 @@ const NguCanhXacThuc = createContext(null);
 export function NhaCungCapXacThuc({ children }) {
   const [nguoiDung, setNguoiDung] = useState(null);
   const [dangTai, setDangTai] = useState(true);
+  const [lyDoHetPhien, setLyDoHetPhien] = useState('');
 
   const xoaPhien = useCallback(() => setNguoiDung(null), []);
+  const xuLyHetPhien = useCallback(() => {
+    setNguoiDung((cu) => {
+      if (cu) setLyDoHetPhien('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
+      return null;
+    });
+  }, []);
 
   const taiThongTin = useCallback(() => goiApi.get('/xacThuc/toi').then((ketQua) => setNguoiDung(ketQua.data)), []);
 
@@ -23,6 +30,7 @@ export function NhaCungCapXacThuc({ children }) {
       .catch((loi) =>
         loi?.code >= 500 ? 'Đã đăng xuất trên trình duyệt nhưng máy chủ chưa thu hồi được phiên. Hãy đăng nhập rồi đăng xuất lại.' : null,
       );
+    setLyDoHetPhien('');
     xoaPhien();
     return canhBao;
   }, [xoaPhien]);
@@ -33,20 +41,21 @@ export function NhaCungCapXacThuc({ children }) {
       .finally(() => setDangTai(false));
   }, [taiThongTin, xoaPhien]);
 
-  // Phiên bị backend từ chối (hết hạn, bị khóa, đổi mật khẩu nơi khác) -> xóa phiên ở client.
+  // Phiên bị backend từ chối (hết hạn, bị khóa, đổi mật khẩu nơi khác) -> xóa phiên kèm thông báo ở client (D11).
   // Bị reset mật khẩu tạm giữa phiên -> tải lại thông tin (batBuocDoiMatKhau = true).
   useEffect(() => {
-    const canDoiMatKhau = () => taiThongTin().catch(xoaPhien);
-    window.addEventListener(SU_KIEN_HET_PHIEN, xoaPhien);
+    const canDoiMatKhau = () => taiThongTin().catch(xuLyHetPhien);
+    window.addEventListener(SU_KIEN_HET_PHIEN, xuLyHetPhien);
     window.addEventListener(SU_KIEN_CAN_DOI_MAT_KHAU, canDoiMatKhau);
     return () => {
-      window.removeEventListener(SU_KIEN_HET_PHIEN, xoaPhien);
+      window.removeEventListener(SU_KIEN_HET_PHIEN, xuLyHetPhien);
       window.removeEventListener(SU_KIEN_CAN_DOI_MAT_KHAU, canDoiMatKhau);
     };
-  }, [taiThongTin, xoaPhien]);
+  }, [taiThongTin, xuLyHetPhien]);
 
   const dangNhap = async (tenDangNhap, matKhau) => {
     const ketQua = await goiApi.post('/xacThuc/dangNhap', { tenDangNhap, matKhau });
+    setLyDoHetPhien('');
     setNguoiDung(ketQua.data.nguoiDung);
     return ketQua.data.nguoiDung;
   };
@@ -56,7 +65,11 @@ export function NhaCungCapXacThuc({ children }) {
     setNguoiDung(ketQua.data.nguoiDung);
   };
 
-  return <NguCanhXacThuc.Provider value={{ nguoiDung, dangTai, dangNhap, dangXuat, doiMatKhau }}>{children}</NguCanhXacThuc.Provider>;
+  return (
+    <NguCanhXacThuc.Provider value={{ nguoiDung, dangTai, lyDoHetPhien, dangNhap, dangXuat, doiMatKhau }}>
+      {children}
+    </NguCanhXacThuc.Provider>
+  );
 }
 
 export function useXacThuc() {

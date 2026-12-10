@@ -65,7 +65,14 @@ def _docDocx(duongDan: Path) -> str:
                         raise LoiDocTaiLieu(400, "Tệp .docx có dung lượng giải nén vượt quá giới hạn cho phép")
     from docx import Document
 
-    return "\n".join(doan.text for doan in Document(str(duongDan)).paragraphs)
+    taiLieu = Document(str(duongDan))
+    cacDong = [doan.text for doan in taiLieu.paragraphs if doan.text.strip()]
+    for bang in taiLieu.tables:
+        for hang in bang.rows:
+            o = [cell.text.strip().replace("\n", " ") for cell in hang.cells]
+            if any(o):
+                cacDong.append(" | ".join(o))
+    return "\n".join(cacDong)
 
 
 def docVanBan(duongDan: Path) -> str:

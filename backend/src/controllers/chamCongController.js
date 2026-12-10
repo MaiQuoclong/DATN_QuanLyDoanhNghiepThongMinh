@@ -55,7 +55,7 @@ async function chotCong(req, res) {
 async function moChotCong(req, res) {
   const thang = layThang(req.params.thang);
   if (!thang) throw new (require('../utils/LoiUngDung'))(400, 'Tháng phải có dạng YYYY-MM');
-  const ketQua = await chamCongService.moChotCong(req.nguoiDung, thang, req.ip);
+  const ketQua = await chamCongService.moChotCong(req.nguoiDung, thang, req.ip, req.body?.lyDo);
   return thanhCong(res, ketQua, `Mở lại chốt công tháng ${ketQua.thang} thành công`);
 }
 

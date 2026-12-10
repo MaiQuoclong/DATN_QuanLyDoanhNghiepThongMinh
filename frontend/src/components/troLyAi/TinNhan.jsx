@@ -1,4 +1,5 @@
-import { Bot, User } from 'lucide-react';
+import { useState } from 'react';
+import { Bot, Check, Copy, User } from 'lucide-react';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import { laCauHoiSoLieu, VAI_TRO_BAO_CAO } from '../../utils/cauHoiSoLieu';
 import TheTrichDan from './TheTrichDan';
@@ -11,23 +12,98 @@ const GHI_CHU_CHE_DO = {
   KHONG_TIM_THAY: 'Không có đoạn quy chế nào đủ liên quan.',
 };
 
-// Tách "[n]" trong câu trả lời thành nhãn số nhỏ khớp với thẻ trích dẫn bên dưới
-function NoiDungCoTrichDan({ vanBan }) {
-  return vanBan.split(/(\[\d{1,2}\])/g).map((phan, i) => {
+// D10: Render inline Markdown an toàn (**đậm**, *nghiêng*, `code`, [n] trích dẫn) không dùng dangerouslySetInnerHTML
+function renderInline(doan, tienToKhoa) {
+  const mau = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\[\d{1,2}\])/g;
+  return doan.split(mau).map((phan, i) => {
+    const k = `${tienToKhoa}-${i}`;
+    if (phan.startsWith('**') && phan.endsWith('**') && phan.length > 4) {
+      return <strong key={k}>{renderInline(phan.slice(2, -2), `${k}b`)}</strong>;
+    }
+    if (phan.startsWith('*') && phan.endsWith('*') && phan.length > 2) {
+      return <em key={k}>{renderInline(phan.slice(1, -1), `${k}i`)}</em>;
+    }
+    if (phan.startsWith('`') && phan.endsWith('`') && phan.length > 2) {
+      return (
+        <code key={k} style={{ background: 'rgba(0,0,0,0.06)', padding: '1px 4px', borderRadius: 4, fontSize: '0.92em' }}>
+          {phan.slice(1, -1)}
+        </code>
+      );
+    }
     const khop = /^\[(\d{1,2})\]$/.exec(phan);
-    // Văn bản tĩnh không đổi thứ tự: khóa theo vị trí là ổn định
-    const khoa = `${i}-${phan.length}`;
-    return khop ? (
-      <sup key={khoa} className="kyHieuTrichDan">
-        {khop[1]}
-      </sup>
-    ) : (
-      <span key={khoa}>{phan}</span>
-    );
+    if (khop) {
+      return (
+        <sup key={k} className="kyHieuTrichDan">
+          {khop[1]}
+        </sup>
+      );
+    }
+    return <span key={k}>{phan}</span>;
   });
 }
 
+function NoiDungMarkdown({ vanBan }) {
+  const cacDong = String(vanBan ?? '').split('\n');
+  const khoi = [];
+  let dsHienTai = null;
+
+  const dayDanhSach = () => {
+    if (!dsHienTai) return;
+    const The = dsHienTai.loai === 'ol' ? 'ol' : 'ul';
+    khoi.push(
+      <The key={`ds-${khoi.length}`} style={{ margin: '4px 0', paddingLeft: 20 }}>
+        {dsHienTai.muc.map((m, idx) => (
+          <li key={idx} style={{ margin: '2px 0' }}>
+            {renderInline(m, `li-${khoi.length}-${idx}`)}
+          </li>
+        ))}
+      </The>,
+    );
+    dsHienTai = null;
+  };
+
+  cacDong.forEach((dong, idx) => {
+    const sach = dong.trim();
+    if (!sach) {
+      dayDanhSach();
+      return;
+    }
+    const khopUl = /^[-*•]\s+(.+)$/.exec(sach);
+    if (khopUl) {
+      if (dsHienTai && dsHienTai.loai !== 'ul') dayDanhSach();
+      if (!dsHienTai) dsHienTai = { loai: 'ul', muc: [] };
+      dsHienTai.muc.push(khopUl[1]);
+      return;
+    }
+    const khopOl = /^\d+\.\s+(.+)$/.exec(sach);
+    if (khopOl) {
+      if (dsHienTai && dsHienTai.loai !== 'ol') dayDanhSach();
+      if (!dsHienTai) dsHienTai = { loai: 'ol', muc: [] };
+      dsHienTai.muc.push(khopOl[1]);
+      return;
+    }
+    dayDanhSach();
+    const khopH = /^#{1,4}\s+(.+)$/.exec(sach);
+    if (khopH) {
+      khoi.push(
+        <div key={`h-${idx}`} style={{ fontWeight: 700, margin: '6px 0 2px' }}>
+          {renderInline(khopH[1], `h-${idx}`)}
+        </div>,
+      );
+      return;
+    }
+    khoi.push(
+      <p key={`p-${idx}`} style={{ margin: '4px 0' }}>
+        {renderInline(dong, `p-${idx}`)}
+      </p>,
+    );
+  });
+  dayDanhSach();
+  return <>{khoi}</>;
+}
+
 function TinNhan({ tinNhan, onXacNhanBanNhap, onHuyBanNhap }) {
+  const [daSaoChep, setDaSaoChep] = useState(false);
   const laTroLy = tinNhan.vaiTro === 'troLy';
   const nguon = tinNhan.nguonTrichDan ?? [];
   const { nguoiDung } = useXacThuc();
@@ -38,11 +114,22 @@ function TinNhan({ tinNhan, onXacNhanBanNhap, onHuyBanNhap }) {
     nguon.length === 0 &&
     laCauHoiSoLieu(tinNhan.cauHoi) &&
     (nguoiDung?.vaiTro ?? []).some((v) => VAI_TRO_BAO_CAO.includes(v));
+
+  const saoChep = async () => {
+    try {
+      await navigator.clipboard.writeText(tinNhan.noiDung ?? '');
+      setDaSaoChep(true);
+      setTimeout(() => setDaSaoChep(false), 1800);
+    } catch {
+      // Trình duyệt chặn clipboard trên ngữ cảnh không bảo mật
+    }
+  };
+
   return (
     <div className={`dongTinNhan ${laTroLy ? 'troLy' : 'nguoiDung'}`}>
       <div className="anhDaiDienChat">{laTroLy ? <Bot size={16} /> : <User size={16} />}</div>
       <div className="bongTinNhan">
-        <div className="noiDungTinNhan">{laTroLy ? <NoiDungCoTrichDan vanBan={tinNhan.noiDung} /> : tinNhan.noiDung}</div>
+        <div className="noiDungTinNhan">{laTroLy ? <NoiDungMarkdown vanBan={tinNhan.noiDung} /> : tinNhan.noiDung}</div>
         {laTroLy && GHI_CHU_CHE_DO[tinNhan.cheDo] && <div className="ghiChuCheDo">{GHI_CHU_CHE_DO[tinNhan.cheDo]}</div>}
         {goiYBaoCao && <TheSoLieuNhanh cauHoi={tinNhan.cauHoi} />}
         {laTroLy && tinNhan.banNhap && <TheXemTruocDon banNhap={tinNhan.banNhap} onXacNhan={onXacNhanBanNhap} onHuy={onHuyBanNhap} />}
@@ -54,7 +141,30 @@ function TinNhan({ tinNhan, onXacNhanBanNhap, onHuyBanNhap }) {
             ))}
           </div>
         )}
-        {tinNhan.thoiGian && <div className="thoiGianTinNhan">{dinhDangThoiGian(tinNhan.thoiGian)}</div>}
+        <div className="thoiGianTinNhan" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span>{tinNhan.thoiGian ? dinhDangThoiGian(tinNhan.thoiGian) : ''}</span>
+          {laTroLy && tinNhan.noiDung && (
+            <button
+              type="button"
+              onClick={saoChep}
+              title="Sao chép câu trả lời"
+              style={{
+                border: 0,
+                background: 'transparent',
+                color: 'var(--mauChuPhu)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 11,
+                padding: '2px 4px',
+              }}
+            >
+              {daSaoChep ? <Check size={12} /> : <Copy size={12} />}
+              {daSaoChep ? 'Đã sao chép' : 'Sao chép'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

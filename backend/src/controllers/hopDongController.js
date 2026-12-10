@@ -30,8 +30,17 @@ async function layHopDongCuaToi(req, res) {
 
 async function layHopDongSapHetHan(req, res) {
   const soNgay = Math.min(laySoNguyenDuong(req.query.soNgay, SO_NGAY_CANH_BAO_MAC_DINH, 'Số ngày'), SO_NGAY_CANH_BAO_TOI_DA);
-  const danhSach = await hopDongService.laySapHetHan(soNgay);
-  return thanhCong(res, { soNgay, items: danhSach }, 'Lấy danh sách hợp đồng sắp hết hạn thành công');
+  const [danhSach, soNhanVienChuaCoHopDong] = await Promise.all([
+    hopDongService.laySapHetHan(soNgay),
+    hopDongService.demNhanVienChuaCoHopDong(),
+  ]);
+  return thanhCong(res, { soNgay, items: danhSach, soNhanVienChuaCoHopDong }, 'Lấy danh sách hợp đồng sắp hết hạn thành công');
+}
+
+async function layLichSuLuong(req, res) {
+  const nhanVienId = laySoNguyenDuong(req.query.nhanVienId, undefined, 'Nhân viên');
+  const items = await hopDongService.layLichSuLuong(req.nguoiDung, nhanVienId);
+  return thanhCong(res, items, 'Lấy lịch sử biến động lương thành công');
 }
 
 // Ghép cảnh báo bảng lương bị ảnh hưởng (nếu có) vào thông điệp, data.canhBao vẫn giữ riêng cho giao diện
@@ -66,6 +75,7 @@ module.exports = {
   layDanhSachHopDong,
   layHopDongCuaToi,
   layHopDongSapHetHan,
+  layLichSuLuong,
   layChiTietHopDong,
   taoHopDong,
   giaHanHopDong,

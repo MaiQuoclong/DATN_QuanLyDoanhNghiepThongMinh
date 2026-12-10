@@ -93,7 +93,9 @@ function HopTimNhanh({ onDong }) {
           <input
             autoFocus
             value={tuKhoa}
-            placeholder="Tìm chức năng, ví dụ: duyet don, bang luong..."
+            placeholder={
+              duocTimNhanVien ? 'Tìm chức năng hoặc nhân viên (tên, mã NV)...' : 'Tìm chức năng, ví dụ: duyet don, bang luong...'
+            }
             onChange={(e) => {
               setTuKhoa(e.target.value);
               setChon(0);

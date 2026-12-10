@@ -4,52 +4,7 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import PhanTrang from '../../components/PhanTrang';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
-
-// M2: Ánh xạ mã hành động nhật ký sang nhãn tiếng Việt dễ tra cứu
-const NHAN_HANH_DONG = {
-  DANG_NHAP: 'Đăng nhập',
-  DANG_NHAP_THAT_BAI: 'Đăng nhập thất bại',
-  DANG_XUAT: 'Đăng xuất',
-  DOI_MAT_KHAU: 'Đổi mật khẩu',
-  TAO_TAI_KHOAN: 'Tạo tài khoản',
-  SUA_TAI_KHOAN: 'Sửa tài khoản',
-  PHAN_QUYEN: 'Phân quyền vai trò',
-  KHOA_TAI_KHOAN: 'Khóa tài khoản',
-  MO_KHOA_TAI_KHOAN: 'Mở khóa tài khoản',
-  CAP_MAT_KHAU_TAM: 'Cấp mật khẩu tạm',
-  THEM_NHAN_VIEN: 'Thêm nhân viên',
-  SUA_NHAN_VIEN: 'Sửa hồ sơ nhân viên',
-  DOI_TRANG_THAI_LAM_VIEC: 'Đổi trạng thái làm việc',
-  DIEU_CHUYEN_NHAN_VIEN: 'Điều chuyển nhân viên',
-  THEM_HOP_DONG: 'Lập hợp đồng',
-  GIA_HAN_HOP_DONG: 'Gia hạn hợp đồng',
-  DIEU_CHINH_HOP_DONG: 'Điều chỉnh hợp đồng',
-  CHAM_DUT_HOP_DONG: 'Chấm dứt hợp đồng',
-  BO_NHIEM_TRUONG_BO_PHAN: 'Bổ nhiệm trưởng bộ phận',
-  MIEN_NHIEM_TRUONG_BO_PHAN: 'Miễn nhiệm trưởng bộ phận',
-  CHOT_CONG_THANG: 'Chốt công tháng',
-  MO_CHOT_CONG_THANG: 'Mở chốt công tháng',
-  XU_LY_THIEU_CHECK_OUT: 'Xử lý thiếu check-out',
-  DUYET_OT: 'Duyệt tăng ca (OT)',
-  TU_CHOI_OT: 'Từ chối tăng ca (OT)',
-  DUYET_DIEU_CHINH_CONG: 'Duyệt điều chỉnh công',
-  HUY_DIEU_CHINH_CONG: 'Hủy điều chỉnh công',
-  DUYET_DON_NGHI_PHEP: 'Duyệt đơn nghỉ phép',
-  TU_CHOI_DON_NGHI_PHEP: 'Từ chối đơn nghỉ phép',
-  HUY_DON_NGHI_PHEP_DA_DUYET: 'Hủy đơn nghỉ đã duyệt',
-  LAP_BANG_LUONG: 'Lập bảng lương',
-  TINH_LAI_BANG_LUONG: 'Tính lại bảng lương',
-  GUI_DUYET_BANG_LUONG: 'Gửi duyệt bảng lương',
-  DUYET_BANG_LUONG: 'Duyệt bảng lương',
-  TRA_LAI_BANG_LUONG: 'Trả lại bảng lương',
-  SUA_PHIEU_LUONG: 'Sửa phiếu lương',
-  NGHIEM_THU_KPI: 'Nghiệm thu KPI',
-  KY_QUYET_DINH_KTKL: 'Ký quyết định KTKL',
-  LAP_QUYET_DINH_KTKL: 'Lập quyết định KTKL',
-  HUY_QUYET_DINH_KTKL: 'Hủy quyết định KTKL',
-  AI_TAO_DON: 'AI tạo đơn',
-  AI_TEXT_TO_SQL: 'AI báo cáo dữ liệu',
-};
+import { NHAN_HANH_DONG } from '../../utils/nhanHanhDong';
 
 const COT = [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
@@ -63,11 +18,11 @@ const COT = [
   { khoa: 'diaChiIP', tieuDe: 'IP' },
 ];
 
-// Nhật ký hệ thống (Admin, giamDoc): lọc theo hành động, tài khoản và khoảng ngày
+// Nhật ký hệ thống (Admin, giamDoc): lọc theo từ khóa, hành động, tài khoản và khoảng ngày
 function TrangNhatKy() {
   const { nguoiDung } = useXacThuc();
   const laAdmin = nguoiDung?.vaiTro?.includes('Admin');
-  const [loc, setLoc] = useState({ hanhDong: '', nguoiDungId: '', tuNgay: '', denNgay: '' });
+  const [loc, setLoc] = useState({ tuKhoa: '', hanhDong: '', nguoiDungId: '', tuNgay: '', denNgay: '' });
   const [dsTaiKhoan, setDsTaiKhoan] = useState([]);
   const [trang, setTrang] = useState(1);
   const [ketQua, setKetQua] = useState(null);
@@ -110,6 +65,13 @@ function TrangNhatKy() {
         </div>
       </div>
       <div className="thanhLoc">
+        <input
+          className="oLoc"
+          style={{ minWidth: 200 }}
+          value={loc.tuKhoa}
+          onChange={doi('tuKhoa')}
+          placeholder={laAdmin ? 'Tìm theo tên tài khoản...' : 'Tìm theo tài khoản hoặc chi tiết...'}
+        />
         <select className="oLoc" value={loc.hanhDong} onChange={doi('hanhDong')} title="Lọc theo hành động">
           <option value="">Tất cả hành động</option>
           {Object.entries(NHAN_HANH_DONG).map(([ma, nhan]) => (
@@ -133,7 +95,7 @@ function TrangNhatKy() {
         <input type="date" className="oLoc" value={loc.denNgay} onChange={doi('denNgay')} title="Đến ngày" />
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
-      <BangDuLieu cot={COT} duLieu={ketQua?.items ?? []} thongBaoRong="Không có bản ghi" />
+      <BangDuLieu cot={COT} duLieu={ketQua?.items ?? []} dangTai={ketQua === null && !loi} thongBaoRong="Không có bản ghi" />
       <PhanTrang phanTrang={ketQua?.phanTrang} onDoiTrang={setTrang} />
     </div>
   );

@@ -62,6 +62,7 @@ async function layNhatKyHeThong(req, res) {
   const ketQua = await nguoiDungService.layNhatKy(req.nguoiDung, {
     nguoiDungId: laySoNguyenDuong(req.query.nguoiDungId, undefined, 'Người dùng'),
     hanhDong: typeof req.query.hanhDong === 'string' && req.query.hanhDong ? req.query.hanhDong.slice(0, 100) : undefined,
+    tuKhoa: typeof req.query.tuKhoa === 'string' && req.query.tuKhoa.trim() ? req.query.tuKhoa.trim().slice(0, 100) : undefined,
     tuNgay: layNgay(req.query.tuNgay, 'Từ ngày'),
     denNgay: layNgay(req.query.denNgay, 'Đến ngày'),
     ...layPhanTrang(req.query),

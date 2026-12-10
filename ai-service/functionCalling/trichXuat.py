@@ -260,8 +260,8 @@ def xuLy(
         ragHoiDap._kiemTraHanChot(hanChot)
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, TRA_LOI_KHONG_DUOC_PHEP, [], {"loaiPhanHoi": "TRA_LOI"})
         return _ketQua(phienId, TRA_LOI_KHONG_DUOC_PHEP, "TU_CHOI", "TRA_LOI", luot)
-    # Thoát ngữ cảnh hỏi lại khi người dùng nói hủy/thôi/bỏ qua
-    if dangDo and dangDo["nguon"] == "HOI_LAI" and laYeuCauHuyDangDo(cauHoi):
+    # Thoát ngữ cảnh soạn dở (cả HOI_LAI lẫn BAN_NHAP) khi người dùng nói hủy/thôi/bỏ qua (B2)
+    if dangDo and dangDo["nguon"] in ("HOI_LAI", "BAN_NHAP") and laYeuCauHuyDangDo(cauHoi):
         ragHoiDap._kiemTraHanChot(hanChot)
         traLoi = "Đã hủy soạn đơn. Bạn cần hỗ trợ thêm gì cứ nhắn mình nhé."
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], {"loaiPhanHoi": "TRA_LOI"})
@@ -339,9 +339,16 @@ def xuLy(
     loai = LOAI_THEO_CONG_CU.get(tenCongCu)
     if loai is None:
         return _rag(phienId, dauPhien, cauHoi, taiLieuIdsHienCo, hanChot, taiLieuHienCo)
-    # Gộp với tham số đã có ở lượt trước (cùng loại đơn); giá trị mới của LLM ghi đè
+    # Gộp với tham số đã có ở lượt trước (cùng loại đơn); giá trị mới của LLM ghi đè và tránh xung đột ngày cũ (B2)
     if dangDo and dangDo["loai"] == loai:
-        thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSo}
+        thamSoMoi = thamSo
+        thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSoMoi}
+        if loai == "NGHI_PHEP":
+            if "ngayBatDau" in thamSoMoi and "ngayKetThuc" not in thamSoMoi:
+                if thamSo.get("ngayKetThuc") and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]:
+                    thamSo["ngayKetThuc"] = thamSo["ngayBatDau"]
+            if thamSo.get("ngayBatDau") and thamSo.get("ngayKetThuc") and thamSo["ngayBatDau"] != thamSo["ngayKetThuc"]:
+                thamSo["nuaNgay"] = False
     thieu = _kiemTraNghiPhep(thamSo, homNay, set(cacLoai)) if loai == "NGHI_PHEP" else _kiemTraDieuChinhCong(thamSo, homNay)
     if thieu:
         traLoi = "Để soạn đơn, bạn vui lòng cho mình biết thêm: " + ", ".join(NHAN_TRUONG[t] for t in thieu) + "."
