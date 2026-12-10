@@ -16,7 +16,7 @@ import { layLuaChonViTri } from './TrangDanhSachNhanVien';
 const CHUYEN_TRANG_THAI = {
   THU_VIEC: ['CHINH_THUC', 'TAM_NGHI', 'DA_NGHI_VIEC'],
   CHINH_THUC: ['TAM_NGHI', 'DA_NGHI_VIEC'],
-  TAM_NGHI: ['CHINH_THUC', 'DA_NGHI_VIEC'],
+  TAM_NGHI: ['THU_VIEC', 'CHINH_THUC', 'DA_NGHI_VIEC'],
   DA_NGHI_VIEC: ['THU_VIEC', 'CHINH_THUC'],
 };
 // Khớp VAI_TRO_CAP_CAO ở backend (nguoiDungService)

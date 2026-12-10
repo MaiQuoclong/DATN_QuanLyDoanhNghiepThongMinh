@@ -13,20 +13,43 @@ async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNo
 // Mốc mật khẩu của người dùng, tính trong SQL để tránh lệch múi giờ giữa Node và CSDL.
 // giayTuThayDoiGanNhat tính cả lần khóa tài khoản: token cấp trước khi khóa bị thu hồi, kể cả khi sau đó được mở khóa.
 // So thứ tự bằng id (datetime chỉ chính xác tới giây); số giây trôi qua dùng TIMESTAMPDIFF với NOW() của CSDL.
+// M3: nếu RESET_MAT_KHAU_TAM mới nhất là lúc HR tạo nhân viên mới, trả thêm cờ laTaoMoiTaiKhoan và
+// giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ.
 async function layMocMatKhau(nguoiDungId) {
   const [dong] = await pool.execute(
     `SELECT
-        MAX(CASE WHEN hanhDong = 'RESET_MAT_KHAU_TAM' THEN id END) AS idReset,
-        MAX(CASE WHEN hanhDong = 'DOI_MAT_KHAU' THEN id END) AS idDoi,
-        MAX(id) AS idThayDoiGanNhat,
-        TIMESTAMPDIFF(SECOND, MAX(CASE WHEN hanhDong = 'RESET_MAT_KHAU_TAM' THEN thoiGianTao END), NOW()) AS giayTuReset,
-        TIMESTAMPDIFF(SECOND, MAX(thoiGianTao), NOW()) AS giayTuThayDoiGanNhat
-       FROM nhatkyhethong
-      WHERE nguoiDungId = ?
-        AND hanhDong IN ('RESET_MAT_KHAU_TAM', 'DOI_MAT_KHAU', 'KHOA_TAI_KHOAN', 'KHOA_TAI_KHOAN_NGHI_VIEC')`,
+        MAX(CASE WHEN nk.hanhDong = 'RESET_MAT_KHAU_TAM' THEN nk.id END) AS idReset,
+        MAX(CASE WHEN nk.hanhDong = 'DOI_MAT_KHAU' THEN nk.id END) AS idDoi,
+        MAX(nk.id) AS idThayDoiGanNhat,
+        TIMESTAMPDIFF(SECOND, MAX(CASE WHEN nk.hanhDong = 'RESET_MAT_KHAU_TAM' THEN nk.thoiGianTao END), NOW()) AS giayTuReset,
+        TIMESTAMPDIFF(SECOND, MAX(nk.thoiGianTao), NOW()) AS giayTuThayDoiGanNhat
+       FROM nhatkyhethong nk
+      WHERE nk.nguoiDungId = ?
+        AND nk.hanhDong IN ('RESET_MAT_KHAU_TAM', 'DOI_MAT_KHAU', 'KHOA_TAI_KHOAN', 'KHOA_TAI_KHOAN_NGHI_VIEC')`,
     [nguoiDungId],
   );
-  return dong[0];
+  const moc = dong[0];
+  if (moc?.idReset) {
+    const [resetMoi] = await pool.execute(
+      `SELECT nk.chiTiet,
+              TIMESTAMPDIFF(
+                SECOND,
+                GREATEST(nk.thoiGianTao, COALESCE(CAST(nv.ngayVaoLam AS DATETIME), nk.thoiGianTao)),
+                NOW()
+              ) AS giayTuMocTaoMoi
+         FROM nhatkyhethong nk
+         LEFT JOIN nhanvien nv ON nv.nguoiDungId = nk.nguoiDungId
+        WHERE nk.id = ? LIMIT 1`,
+      [moc.idReset],
+    );
+    const chiTiet = resetMoi[0]?.chiTiet ?? '';
+    moc.laTaoMoiTaiKhoan = chiTiet.startsWith('Mật khẩu tạm khi tạo tài khoản');
+    moc.giayTuMocTaoMoi = resetMoi[0]?.giayTuMocTaoMoi ?? moc.giayTuReset;
+  } else {
+    moc.laTaoMoiTaiKhoan = false;
+    moc.giayTuMocTaoMoi = null;
+  }
+  return moc;
 }
 
 // chiTiet của bản ghi DANG_XUAT: mã phiên (jti) của token bị thu hồi
@@ -99,10 +122,22 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuNgay, denNgay, viTri
   return { items, tongSo: Number(dem.tongSo) };
 }
 
+// Chi tiết của bản ghi nhật ký mới nhất theo hành động và tiền tố chi tiết (vd. tra trạng thái trước TAM_NGHI, lý do trả lại bảng lương)
+async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
+    `SELECT chiTiet, thoiGianTao FROM nhatkyhethong
+      WHERE hanhDong = ? AND chiTiet LIKE ?
+      ORDER BY id DESC LIMIT 1`,
+    [hanhDong, `${tienToChiTiet}%`],
+  );
+  return dong[0] ?? null;
+}
+
 module.exports = {
   themNhatKy,
   layMocMatKhau,
   layHanhDongGanNhat,
+  layChiTietHanhDongGanNhat,
   layDanhSachNhatKy,
   ghiDangXuatPhien,
   daDangXuatPhien,

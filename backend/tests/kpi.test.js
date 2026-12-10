@@ -630,19 +630,15 @@ describe('Phiếu đánh giá KPI: tự chấm, gửi, nghiệm thu, trả lại
     expect((await goi('post', url, token.quanly2).send(bodyNghiemThu(phieu))).status).toBe(404);
   });
 
-  test('phiếu của trưởng bộ phận: quanLy không nghiệm thu được (403), giamDoc nghiệm thu được', async () => {
+  test('M9: phiếu của trưởng phòng ban con (PKT-PT): trưởng phòng ban cha (PKT - quanly) nghiệm thu được', async () => {
     // Tạm cho NV0006 làm trưởng Nhóm Phát triển (PKT-PT thuộc PKT của quanly); afterEach đặt lại NULL
     await pool.execute('UPDATE phongban SET truongBoPhanId = ? WHERE id = 4', [NV_NHANVIEN2]);
     const ky = await moKy();
     const phieu = await phieuChoDuyet(ky.id, NV_NHANVIEN2, token.nhanvien2);
     expect(phieu.laTruongBoPhan).toBe(true);
     const ql = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/nghiemThu`, token.quanly).send(bodyNghiemThu(phieu));
-    expect(ql.status).toBe(403);
-    expect(ql.body.message).toMatch(/Ban Giám đốc/);
-    expect((await goi('post', `/phieuDanhGiaKPI/${phieu.id}/traLai`, token.quanly).send({ lyDo: 'x' })).status).toBe(403);
-    const gd = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/nghiemThu`, token.giamdoc).send(bodyNghiemThu(phieu));
-    expect(gd.status).toBe(200);
-    expect(gd.body.data.nguoiDanhGiaId).toBe(2);
+    expect(ql.status).toBe(200);
+    expect(ql.body.data.nguoiDanhGiaId).toBe(NV_QUANLY);
   });
 
   test('phiếu seed 10 (trưởng PKT NV0003): quanly tự nghiệm thu -> 403, giamDoc được quyền nghiệm thu', async () => {

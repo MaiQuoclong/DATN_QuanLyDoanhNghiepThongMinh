@@ -113,6 +113,11 @@ async function tuChoiYeuCau(req, res) {
   return thanhCong(res, yeuCau, 'Từ chối yêu cầu điều chỉnh công thành công');
 }
 
+async function huyYeuCau(req, res) {
+  const yeuCau = await chamCongService.huyYeuCau(req.nguoiDung, layIdTuDuongDan(req), req.ip);
+  return thanhCong(res, yeuCau, 'Đã hủy yêu cầu điều chỉnh công');
+}
+
 module.exports = {
   layHomNay,
   checkIn,
@@ -130,4 +135,5 @@ module.exports = {
   layDanhSachYeuCau,
   duyetYeuCau,
   tuChoiYeuCau,
+  huyYeuCau,
 };

@@ -40,10 +40,11 @@ class LoaiNghiPhep(BaseModel):
 
 class QuyPhep(BaseModel):
     nam: int
-    tongSoNgayPhep: float
-    soNgayDaNghi: float
-    soNgayChoDuyet: float
-    soNgayConLai: float
+    tongSoNgayPhep: float | None = None
+    soNgayDaNghi: float | None = None
+    soNgayChoDuyet: float | None = None
+    soNgayConLai: float | None = None
+    hanMucTheoLoai: list[dict] = Field(default_factory=list)
 
 
 class YeuCauXuLy(BaseModel):

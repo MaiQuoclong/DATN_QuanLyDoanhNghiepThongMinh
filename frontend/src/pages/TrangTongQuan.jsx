@@ -333,8 +333,10 @@ function TrangTongQuan() {
     .filter((pb) => Number(pb.soNhanVien) > 0)
     .map((pb) => ({ ten: pb.tenPhongBan, soNhanVien: Number(pb.soNhanVien) }));
   const tongQuanSo = duLieuNhanSuPhong.reduce((s, d) => s + d.soNhanVien, 0);
-  const tongDiMuon = (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soLanDiMuon ?? 0), 0);
-  const tongThieuCheckOut = (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soNgayThieuCheckOut ?? 0), 0);
+  // M11: dùng tổng SQL toàn phạm vi (tongToanBo) thay vì chỉ cộng tối đa 100 dòng trang đầu
+  const tongDiMuon = bangCongQuanLy?.tongToanBo?.tongDiMuon ?? (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soLanDiMuon ?? 0), 0);
+  const tongThieuCheckOut =
+    bangCongQuanLy?.tongToanBo?.tongThieuCheckOut ?? (bangCongQuanLy?.items ?? []).reduce((s, d) => s + (d.soNgayThieuCheckOut ?? 0), 0);
 
   // Biểu đồ quỹ lương theo phòng ban (nếu chỉ có 1 tháng đã duyệt thì theoPhongBan có nhiều cột đẹp và giàu thông tin hơn)
   const duLieuLuongPhongBan = (baoCaoLuong?.theoPhongBan ?? []).map((pb) => ({
@@ -368,7 +370,7 @@ function TrangTongQuan() {
               />
               Trợ lý AI:{' '}
               <strong>
-                {!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : sucKhoe.ai === 'SAI_KHOA_NOI_BO' ? 'Sai khóa kết nối' : 'Tạm ngắt'}
+                {!sucKhoe ? '...' : aiHoatDong ? 'Sẵn sàng' : laAdmin && sucKhoe.ai === 'SAI_KHOA_NOI_BO' ? 'Sai khóa kết nối' : 'Tạm ngắt'}
               </strong>
             </span>
           </div>

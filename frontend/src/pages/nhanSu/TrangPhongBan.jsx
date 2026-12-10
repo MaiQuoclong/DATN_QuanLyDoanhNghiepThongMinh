@@ -275,12 +275,18 @@ function TrangPhongBan() {
                         <NutBam
                           bienThe="phu"
                           bieuTuong={Power}
-                          onClick={() =>
-                            doiTrangThai(
-                              `/phongBan/${chiTiet.id}/doiTrangThai`,
-                              chiTiet.trangThai === 'DANG_HOAT_DONG' ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG',
-                            )
-                          }
+                          onClick={() => {
+                            const seNgung = chiTiet.trangThai === 'DANG_HOAT_DONG';
+                            if (
+                              seNgung &&
+                              !window.confirm(
+                                `Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Thao tác sẽ ảnh hưởng đến việc bổ nhiệm và điều chuyển.`,
+                              )
+                            ) {
+                              return;
+                            }
+                            doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, seNgung ? 'NGUNG_HOAT_DONG' : 'DANG_HOAT_DONG');
+                          }}
                         >
                           {chiTiet.trangThai === 'DANG_HOAT_DONG' ? 'Ngừng hoạt động' : 'Kích hoạt'}
                         </NutBam>
@@ -296,6 +302,8 @@ function TrangPhongBan() {
                         bienThe="phu"
                         bieuTuong={UserMinus}
                         onClick={async () => {
+                          if (!window.confirm(`Miễn nhiệm trưởng bộ phận ${chiTiet.tenTruongBoPhan ?? ''} của ${chiTiet.tenPhongBan}?`))
+                            return;
                           try {
                             await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
                             xong();

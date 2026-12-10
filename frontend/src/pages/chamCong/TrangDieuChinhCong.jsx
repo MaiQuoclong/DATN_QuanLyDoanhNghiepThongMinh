@@ -24,6 +24,7 @@ const BO_LOC = [
       { giaTri: 'CHO_DUYET', nhan: 'Chờ duyệt' },
       { giaTri: 'DA_DUYET', nhan: 'Đã duyệt' },
       { giaTri: 'TU_CHOI', nhan: 'Từ chối' },
+      { giaTri: 'DA_HUY', nhan: 'Đã hủy' },
     ],
   },
 ];
@@ -60,8 +61,8 @@ const COT_CO_NHAN_VIEN = [
   ...COT_YEU_CAU,
 ];
 
-// Chi tiết một yêu cầu; người có quyền duyệt thấy nút Duyệt / Từ chối (backend vẫn kiểm tra phạm vi, không tự duyệt)
-function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
+// Chi tiết một yêu cầu; người có quyền duyệt thấy nút Duyệt / Từ chối; chính chủ thấy nút Hủy khi còn CHO_DUYET
+function HopThoaiChiTietYeuCau({ yeuCau, laDuyet = false, onDong, onDaXuLy }) {
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
@@ -71,6 +72,19 @@ function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
     setLoi('');
     try {
       const kq = await goiApi.post(`/dieuChinhCong/${yeuCau.id}/duyet`);
+      onDaXuLy(kq.message);
+    } catch (e) {
+      setLoi(e.message);
+      setDangGui(false);
+    }
+  };
+
+  const huyYeuCau = async () => {
+    if (!window.confirm('Hủy yêu cầu điều chỉnh công này? Thao tác không thể hoàn tác.')) return;
+    setDangGui(true);
+    setLoi('');
+    try {
+      const kq = await goiApi.post(`/dieuChinhCong/${yeuCau.id}/huy`);
       onDaXuLy(kq.message);
     } catch (e) {
       setLoi(e.message);
@@ -106,6 +120,15 @@ function HopThoaiChiTietYeuCau({ yeuCau, onDong, onDaXuLy }) {
             </NutBam>
             <NutBam bieuTuong={Check} disabled={dangGui} onClick={duyet}>
               Duyệt
+            </NutBam>
+          </>
+        ) : !laDuyet && yeuCau.trangThai === 'CHO_DUYET' ? (
+          <>
+            <NutBam bienThe="phu" onClick={onDong}>
+              Đóng
+            </NutBam>
+            <NutBam bienThe="vang" bieuTuong={X} disabled={dangGui} onClick={huyYeuCau}>
+              Hủy yêu cầu
             </NutBam>
           </>
         ) : (
@@ -272,6 +295,7 @@ function DanhSachYeuCau({ cheDo, onMoTao }) {
       {dangXem && (
         <HopThoaiChiTietYeuCau
           yeuCau={dangXem}
+          laDuyet={laDuyet}
           onDong={() => setDangXem(null)}
           onDaXuLy={(tb) => {
             setDangXem(null);

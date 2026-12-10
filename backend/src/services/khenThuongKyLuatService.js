@@ -282,13 +282,17 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
     }
     const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi);
     await kiemTraNguoiKy(nguoiDung.nhanVienId, dx.nhanVienId, ketNoi);
+    // M8: cho phép Giám đốc chọn ngày ban hành tùy chọn khi ký (mặc định hôm nay)
+    const ngayBanHanh = body?.ngayBanHanh ? String(body.ngayBanHanh).trim() : ngayHomNay();
+    if (!laNgayHopLe(ngayBanHanh)) throw new LoiUngDung(400, 'Ngày ban hành phải là ngày hợp lệ dạng YYYY-MM-DD');
+    kiemTraNgayBanHanh(ngayBanHanh);
     const noiDung = {
       soQuyetDinh,
       loaiQuyetDinh: dx.loaiDeXuat,
       tieuDe: dx.tieuDe,
       lyDo: dx.lyDo,
       soTien: dx.soTienDeXuat,
-      ngayBanHanh: ngayHomNay(),
+      ngayBanHanh,
     };
     const kq = await ghiQuyetDinh(nguoiDung, noiDung, dx.nhanVienId, nguoiDung.nhanVienId, diaChiIP, ketNoi, {
       thongBaoThangKhoa: (thang, nam) =>
@@ -322,6 +326,24 @@ async function traLaiDeXuat(nguoiDung, id, body, diaChiIP) {
       ketNoi,
     );
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'TRA_LAI_DE_XUAT_KTKL', diaChiIP, `Đề xuất #${dx.id}: ${lyDo}`, ketNoi);
+    return ktklRepository.layDeXuatTheoId(id, ketNoi);
+  });
+}
+
+// M8: HR tự thu hồi đề xuất đang CHO_KY về CHO_DUYET để chỉnh sửa/chọn lại Giám đốc ký (không thao tác đề xuất về chính mình)
+async function thuHoiDeXuat(nguoiDung, id, diaChiIP) {
+  canHoSo(nguoiDung);
+  return chayTransaction(async (ketNoi) => {
+    const dx = await ktklRepository.khoaDeXuat(id, ketNoi);
+    if (!dx) throw new LoiUngDung(404, 'Không tìm thấy đề xuất');
+    if (dx.nhanVienId === nguoiDung.nhanVienId) {
+      throw new LoiUngDung(403, 'Bạn không được thao tác đề xuất khen thưởng - kỷ luật về chính mình');
+    }
+    if (dx.trangThai !== 'CHO_KY') {
+      throw new LoiUngDung(409, 'Chỉ thu hồi được đề xuất đang ở trạng thái chờ ký');
+    }
+    await ktklRepository.capNhatDeXuat(id, { trangThai: 'CHO_DUYET', nguoiXuLyId: null, ghiChuXuLy: 'HR thu hồi để chỉnh sửa' }, ketNoi);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'THU_HOI_DE_XUAT_KTKL', diaChiIP, `Đề xuất #${dx.id}`, ketNoi);
     return ktklRepository.layDeXuatTheoId(id, ketNoi);
   });
 }
@@ -484,6 +506,51 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
   });
 }
 
+// M8: Giám đốc hủy quyết định ký nhầm khi bảng lương tháng ban hành chưa khóa (CHO_DUYET/DA_DUYET).
+// Nếu tháng đó có bảng lương BAN_NHAP thì tự trừ lại khoản thưởng/phạt đã cộng; gỡ liên kết đề xuất về CHO_DUYET.
+async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
+  canHoSo(nguoiDung);
+  const lyDo = layChuoi(body?.lyDo, 'Lý do hủy quyết định', { batBuoc: true, toiThieu: 3, toiDa: 500 });
+  return chayTransaction(async (ketNoi) => {
+    const qd = await ktklRepository.khoaQuyetDinh(id, ketNoi);
+    if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
+    if (qd.nhanVienId === nguoiDung.nhanVienId) {
+      throw new LoiUngDung(403, 'Bạn không được tự hủy quyết định khen thưởng - kỷ luật của chính mình');
+    }
+    const bangNhap = await khoaThangLuong(
+      qd.ngayBanHanh,
+      ketNoi,
+      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
+    );
+    // Xóa quyết định & gỡ liên kết đề xuất TRƯỚC khi gọi congThuongPhatVaoPhieuNhap để layThuongPhatTrongThang thấy trạng thái sau xóa
+    await ktklRepository.goLienKetDeXuatTheoQuyetDinh(id, `Hủy quyết định ${qd.soQuyetDinh}: ${lyDo}`.slice(0, 500), ketNoi);
+    await ktklRepository.xoaQuyetDinh(id, ketNoi);
+    let canhBao = null;
+    if (bangNhap && qd.soTien > 0) {
+      const soTienHoan = qd.loaiQuyetDinh === 'KY_LUAT' ? qd.soTien : -qd.soTien;
+      const kq = await luongService.congThuongPhatVaoPhieuNhap(bangNhap, qd.nhanVienId, soTienHoan, ketNoi);
+      if (kq) {
+        await nhatKyRepository.themNhatKy(
+          nguoiDung.nguoiDungId,
+          'TINH_LAI_BANG_LUONG_KTKL',
+          diaChiIP,
+          `${bangNhap.maBangLuong} ${kq.maNhanVien}: thuongKPI ${kq.thuongCu} -> ${kq.thuongMoi} (hủy ${qd.soQuyetDinh})`.slice(0, 1000),
+          ketNoi,
+        );
+        canhBao = `Đã cập nhật lại phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
+      }
+    }
+    await nhatKyRepository.themNhatKy(
+      nguoiDung.nguoiDungId,
+      'HUY_QUYET_DINH_KTKL',
+      diaChiIP,
+      `${qd.soQuyetDinh} (${qd.loaiQuyetDinh}, ${qd.soTien}): ${lyDo}`.slice(0, 1000),
+      ketNoi,
+    );
+    return { soQuyetDinh: qd.soQuyetDinh, canhBao };
+  });
+}
+
 module.exports = {
   layDanhSachDeXuat,
   demDeXuat,
@@ -495,8 +562,10 @@ module.exports = {
   trinhKy,
   kyDeXuat,
   traLaiDeXuat,
+  thuHoiDeXuat,
   layDanhSachQuyetDinh,
   layChiTietQuyetDinh,
   layDanhSachNguoiKy,
   taoQuyetDinh,
+  huyQuyetDinh,
 };

@@ -64,7 +64,10 @@ MAU_HANH_DONG_CAM = re.compile(
     r"\b(duyet|phe duyet|tu choi|xoa|huy|rut) (giup |ho )?(don|yeu cau|ban nhap)\b"
     r"|\b(sua|tang|giam|dieu chinh|thay doi) (muc )?luong\b|\bcham diem kpi\b"
 )
-MAU_CAU_HOI = re.compile(r"\b(ai|the nao|nhu the nao|ra sao|co duoc|duoc khong|bao lau|khi nao|quy dinh|quy che|o dau|lam sao)\b|\?$")
+MAU_CAU_HOI = re.compile(
+    r"\b(ai|the nao|nhu the nao|ra sao|co duoc|duoc khong|bao lau|khi nao|quy dinh|quy che|quy trinh|"
+    r"chinh sach|huong dan|thu tuc|cho minh hoi|o dau|lam sao)\b|\?$"
+)
 TRA_LOI_KHONG_DUOC_PHEP = (
     "Trợ lý AI chỉ soạn đơn nghỉ phép hoặc yêu cầu điều chỉnh công cho chính tài khoản đang đăng nhập "
     "(bản nháp, bạn tự bấm Xác nhận). Mình không thể tạo đơn hộ người khác, duyệt/hủy/xóa đơn hay thay đổi lương, "

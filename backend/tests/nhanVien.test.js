@@ -786,9 +786,9 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
     expect(await demNhatKy('DOI_TRANG_THAI_LAM_VIEC')).toBe(1); // chỉ bước 1 được ghi
   });
 
-  test('nhân viên thử việc tạm nghỉ cũng không quay về THU_VIEC được (400)', async () => {
+  test('M4: nhân viên thử việc tạm nghỉ được quay về THU_VIEC (200)', async () => {
     expect((await doi(6, { trangThaiLamViec: 'TAM_NGHI' })).status).toBe(200);
-    expect((await doi(6, { trangThaiLamViec: 'THU_VIEC' })).status).toBe(400);
+    expect((await doi(6, { trangThaiLamViec: 'THU_VIEC' })).status).toBe(200);
   });
 
   test.each(['CHINH_THUC', 'DA_NGHI_VIEC'])('TAM_NGHI -> %s hợp lệ (200)', async (dich) => {

@@ -175,9 +175,17 @@ async function layChiTietBang(id, boLoc) {
   const bang = await luongRepository.layBangTheoId(id);
   if (!bang) throw new LoiUngDung(404, 'Không tìm thấy bảng lương');
   const chiTiet = themChiTietBang(bang);
+  // M1: khi bảng lương đang ở BAN_NHAP, tra lý do trả lại gần nhất của Giám đốc để HR thấy ngay
+  let lyDoTraLaiGanNhat = null;
+  if (bang.trangThai === 'BAN_NHAP') {
+    const nkTraLai = await nhatKyRepository.layChiTietHanhDongGanNhat('TRA_LAI_BANG_LUONG', `${bang.maBangLuong}: `);
+    if (nkTraLai?.chiTiet) {
+      lyDoTraLaiGanNhat = nkTraLai.chiTiet.slice(`${bang.maBangLuong}: `.length).trim() || null;
+    }
+  }
   const { items, tongSo } = await luongRepository.layPhieuTheoBang(id, boLoc);
   return {
-    bangLuong: chiTiet,
+    bangLuong: { ...chiTiet, lyDoTraLaiGanNhat },
     items: (await themTachThuong(items)).map((p) => themChiTiet(p, chiTiet.ngayCongChuan)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };

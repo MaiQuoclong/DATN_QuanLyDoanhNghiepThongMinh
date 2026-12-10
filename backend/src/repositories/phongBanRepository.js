@@ -50,8 +50,8 @@ async function khoaCacPhongBan(phongBanIds, ketNoi) {
 }
 
 // Đọc không khóa (dùng trước transaction) để biết cần khóa phòng nào trước khi khóa nhanvien
-async function layIdPhongBanLamTruong(nhanVienId) {
-  const [dong] = await pool.execute('SELECT id FROM phongban WHERE truongBoPhanId = ?', [nhanVienId]);
+async function layIdPhongBanLamTruong(nhanVienId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute('SELECT id FROM phongban WHERE truongBoPhanId = ?', [nhanVienId]);
   return dong.map((d) => d.id);
 }
 
