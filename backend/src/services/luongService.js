@@ -559,11 +559,19 @@ async function layBaoCaoQuyLuong(nam) {
   };
 }
 
-async function xuatExcel(id) {
+async function xuatExcel(id, nguoiDung, diaChiIP) {
   const bang = await luongRepository.layBangTheoId(id);
   if (!bang) throw new LoiUngDung(404, 'Không tìm thấy bảng lương');
   const { ngayCongChuan, thangNam } = themChiTietBang(bang);
   const { items } = await luongRepository.layPhieuTheoBang(id);
+  if (nguoiDung?.nguoiDungId) {
+    await nhatKyRepository.themNhatKy(
+      nguoiDung.nguoiDungId,
+      'XUAT_EXCEL_BANG_LUONG',
+      diaChiIP ?? null,
+      `${bang.maBangLuong} (${thangNam}, ${items.length} phiếu)`,
+    );
+  }
   const tieuDe = [
     'Mã NV',
     'Họ và tên',

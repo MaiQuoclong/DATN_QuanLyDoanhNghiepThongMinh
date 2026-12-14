@@ -252,13 +252,14 @@ function TrangBaoCaoAi() {
                 key={muc.cauHoi}
                 type="button"
                 className="nutMa"
+                disabled={dangGui}
                 style={{
                   border: '1px solid var(--mauVien)',
                   background: cauHoiDaGui === muc.cauHoi ? 'var(--mauChinhNhat)' : 'transparent',
                   borderRadius: 999,
                   padding: '3px 10px',
                   fontSize: 12,
-                  cursor: 'pointer',
+                  cursor: dangGui ? 'not-allowed' : 'pointer',
                   color: 'var(--mauChu)',
                 }}
                 onClick={() => {

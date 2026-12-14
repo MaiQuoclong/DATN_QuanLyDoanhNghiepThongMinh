@@ -45,7 +45,7 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
 function TrangQuyetDinh() {
   const { nguoiDung } = useXacThuc();
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
-  const duocLap = laGiamDoc;
+  const duocLap = laGiamDoc && Boolean(nguoiDung?.nhanVienId);
   const [kq, setKq] = useState(null);
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState({});

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import HopThoai from '../../components/HopThoai';
 import ChiTietPhieuLuong from '../../components/luong/ChiTietPhieuLuong';
@@ -9,12 +10,15 @@ const namHienTai = new Date().getFullYear();
 
 // Tab Phiếu lương (mọi vai trò): phiếu của chính mình, chỉ hiện khi bảng lương đã được giám đốc duyệt
 function TrangPhieuLuong() {
+  const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const [nam, setNam] = useState(namHienTai);
   const [dsPhieu, setDsPhieu] = useState([]);
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
 
   useEffect(() => {
+    if (!coHoSo) return;
     let daHuy = false;
     goiApi
       .get('/phieuLuong/cuaToi', { params: { nam } })
@@ -29,7 +33,9 @@ function TrangPhieuLuong() {
     return () => {
       daHuy = true;
     };
-  }, [nam]);
+  }, [coHoSo, nam]);
+
+  if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
 
   const cot = [
     { khoa: 'thang', tieuDe: 'Kỳ lương', hienThi: (d) => `Tháng ${String(d.thang).padStart(2, '0')}/${d.nam}` },

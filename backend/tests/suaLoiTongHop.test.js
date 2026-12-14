@@ -146,3 +146,35 @@ describe('E2 & D7 — Ngưỡng OT cuối tuần, OT tối không đi muộn, KT
     expect(res.status).toBe(400);
   });
 });
+
+describe('Full Audit — quanLyTrucTiep.tenPhongBan, xuatExcel no-store + audit ẩn với Admin, duyetOt HR+quanLy scope', () => {
+  it('quanLyTrucTiep trả đủ tenPhongBan', async () => {
+    const hoSo = await goi('get', '/nhanVien/toi', token.nhanvien);
+    expect(hoSo.status).toBe(200);
+    if (hoSo.body.data.quanLyTrucTiep) {
+      expect(typeof hoSo.body.data.quanLyTrucTiep.tenPhongBan).toBe('string');
+      expect(hoSo.body.data.quanLyTrucTiep.tenPhongBan.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('xuatExcel đặt Cache-Control: no-store, ghi XUAT_EXCEL_BANG_LUONG và ẩn chi tiết với Admin thuần', async () => {
+    const ds = await goi('get', '/bangLuong?kichThuoc=5', token.hr);
+    expect(ds.status).toBe(200);
+    const danhSach = Array.isArray(ds.body.data) ? ds.body.data : ds.body.data.items;
+    const bang = danhSach[0];
+    expect(bang).toBeDefined();
+
+    const xuat = await goi('get', `/bangLuong/${bang.id}/xuatExcel`, token.hr);
+    expect(xuat.status).toBe(200);
+    expect(xuat.headers['cache-control']).toBe('no-store');
+
+    const logAdmin = await goi('get', '/nhatKyHeThong?hanhDong=XUAT_EXCEL_BANG_LUONG&kichThuoc=5', token.admin);
+    expect(logAdmin.status).toBe(200);
+    expect(logAdmin.body.data.items.length).toBeGreaterThan(0);
+    expect(logAdmin.body.data.items[0].chiTiet).toBe('(Ẩn chi tiết nhạy cảm)');
+
+    const logGd = await goi('get', '/nhatKyHeThong?hanhDong=XUAT_EXCEL_BANG_LUONG&kichThuoc=5', token.giamdoc);
+    expect(logGd.status).toBe(200);
+    expect(logGd.body.data.items[0].chiTiet).toContain(bang.maBangLuong);
+  });
+});

@@ -224,7 +224,7 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
       )}
       {trangThai === 'DA_TAO' && ketQua?.maDon && <DongThongTin nhan="Mã đơn">{ketQua.maDon}</DongThongTin>}
       {trangThai === 'LOI' && ketQua?.loi && <div className="loiXemTruoc">{ketQua.loi}</div>}
-      {loi && <div className="loiXemTruoc">{loi}</div>}
+      {loi && !(trangThai === 'LOI' && ketQua?.loi === loi) && <div className="loiXemTruoc">{loi}</div>}
       <div className="thaoTacXemTruoc">
         {trangThai === 'CHO_XAC_NHAN' && (
           <>
