@@ -196,13 +196,14 @@ const SO_LAN_GHI_DA_TAO = 3;
 
 // Thông tin hiển thị thẻ xem trước: tên loại, số ngày nghỉ dự kiến (tính như service thật)
 async function dinhDangBanNhap(banNhap) {
-  const { id, loai, thamSo, trangThai, ketQua, hetHan } = banNhap;
+  const { id, loai, trangThai, ketQua, hetHan } = banNhap;
+  const thamSo = trangThai === 'DA_TAO' && ketQua?.thamSoDaGui ? { ...banNhap.thamSo, ...ketQua.thamSoDaGui } : banNhap.thamSo;
   const moTa = { id, loai, thamSo, trangThai, ketQua, hetHan };
   if (loai === 'NGHI_PHEP') {
     try {
       const cacLoai = await nghiPhepService.layDanhSachLoai({});
       moTa.tenLoai = cacLoai.find((l) => l.maLoai === thamSo.maLoaiNghiPhep)?.tenLoai ?? thamSo.maLoaiNghiPhep;
-      moTa.soNgayNghi = tinhSoNgayNghi(thamSo.ngayBatDau, thamSo.ngayKetThuc, Boolean(thamSo.nuaNgay));
+      moTa.soNgayNghi = ketQua?.soNgayNghi ?? tinhSoNgayNghi(thamSo.ngayBatDau, thamSo.ngayKetThuc, Boolean(thamSo.nuaNgay));
     } catch (loi) {
       console.error(`[troLyAi] Không mô tả được bản nháp ${id}: ${loi.message}`);
     }
@@ -264,7 +265,13 @@ async function taoDonTuBanNhap(nguoiDung, { loai, thamSo }) {
       },
       'AI_CHAT',
     );
-    return { loai, id: don.id, maDon: don.maDon, thongBao: 'Tạo đơn nghỉ phép thành công, đang chờ duyệt' };
+    return {
+      loai,
+      id: don.id,
+      maDon: don.maDon,
+      soNgayNghi: don.soNgayNghi,
+      thongBao: 'Tạo đơn nghỉ phép thành công, đang chờ duyệt',
+    };
   }
   if (loai === 'DIEU_CHINH_CONG') {
     const yeuCau = await chamCongService.taoYeuCau(nguoiDung, {
@@ -283,10 +290,57 @@ async function taoDonTuBanNhap(nguoiDung, { loai, thamSo }) {
   throw new LoiUngDung(400, 'Loại bản nháp không hợp lệ');
 }
 
-async function xacNhanBanNhap(nguoiDung, banNhapId, diaChiIP) {
+// Cho phép người dùng chỉnh sửa nhanh ngay trên thẻ bản nháp trước khi xác nhận (whitelist trường an toàn,
+// tuyệt đối không nhận nhanVienId/trangThai; mọi ràng buộc vẫn đi qua service nghiệp vụ gốc)
+function gopThamSoChinhSua(loai, thamSoGoc, thamSoChinhSua) {
+  if (thamSoChinhSua === undefined || thamSoChinhSua === null) return thamSoGoc;
+  if (typeof thamSoChinhSua !== 'object' || Array.isArray(thamSoChinhSua)) {
+    throw new LoiUngDung(400, 'Dữ liệu chỉnh sửa bản nháp không hợp lệ');
+  }
+  const ketQua = { ...thamSoGoc };
+  if (loai === 'NGHI_PHEP') {
+    for (const truong of ['ngayBatDau', 'ngayKetThuc', 'lyDo']) {
+      if (thamSoChinhSua[truong] !== undefined) {
+        if (typeof thamSoChinhSua[truong] !== 'string') throw new LoiUngDung(400, `Trường ${truong} không hợp lệ`);
+        ketQua[truong] = thamSoChinhSua[truong].trim();
+      }
+    }
+    if (thamSoChinhSua.nuaNgay !== undefined) {
+      if (typeof thamSoChinhSua.nuaNgay !== 'boolean') throw new LoiUngDung(400, 'Trường nuaNgay không hợp lệ');
+      ketQua.nuaNgay = thamSoChinhSua.nuaNgay;
+      if (ketQua.nuaNgay) ketQua.ngayKetThuc = ketQua.ngayBatDau;
+    }
+    return ketQua;
+  }
+  if (loai === 'DIEU_CHINH_CONG') {
+    for (const truong of ['ngayCanDieuChinh', 'lyDoGiaiTrinh']) {
+      if (thamSoChinhSua[truong] !== undefined) {
+        if (typeof thamSoChinhSua[truong] !== 'string') throw new LoiUngDung(400, `Trường ${truong} không hợp lệ`);
+        ketQua[truong] = thamSoChinhSua[truong].trim();
+      }
+    }
+    for (const truong of ['gioVaoDeXuat', 'gioRaDeXuat']) {
+      if (thamSoChinhSua[truong] !== undefined) {
+        if (thamSoChinhSua[truong] === null) {
+          ketQua[truong] = undefined;
+        } else if (typeof thamSoChinhSua[truong] === 'string') {
+          const sach = thamSoChinhSua[truong].trim();
+          ketQua[truong] = sach || undefined;
+        } else {
+          throw new LoiUngDung(400, `Trường ${truong} không hợp lệ`);
+        }
+      }
+    }
+    return ketQua;
+  }
+  return ketQua;
+}
+
+async function xacNhanBanNhap(nguoiDung, banNhapId, diaChiIP, thamSoChinhSua) {
   canHoSoNhanVien(nguoiDung);
   const banNhap = await layBanNhapCuaMinh(nguoiDung, banNhapId);
   if (banNhap.trangThai !== 'CHO_XAC_NHAN') throw loiTrangThaiBanNhap(banNhap);
+  const thamSoHopLe = gopThamSoChinhSua(banNhap.loai, banNhap.thamSo, thamSoChinhSua);
   // Giữ chỗ nguyên tử: hai lần bấm đồng thời chỉ một lần qua được → chỉ một đơn được tạo
   if (!(await chuyenTrangThai(nguoiDung, banNhapId, 'CHO_XAC_NHAN', 'DANG_TAO'))) {
     throw loiTrangThaiBanNhap(await layBanNhapCuaMinh(nguoiDung, banNhapId));
@@ -294,7 +348,7 @@ async function xacNhanBanNhap(nguoiDung, banNhapId, diaChiIP) {
 
   let ketQua;
   try {
-    ketQua = await taoDonTuBanNhap(nguoiDung, banNhap);
+    ketQua = await taoDonTuBanNhap(nguoiDung, { ...banNhap, thamSo: thamSoHopLe });
   } catch (loi) {
     const thongBao = loi instanceof LoiUngDung ? loi.message : 'Lỗi hệ thống';
     try {
@@ -307,7 +361,8 @@ async function xacNhanBanNhap(nguoiDung, banNhapId, diaChiIP) {
 
   // Đơn đã nằm trong MySQL: lỗi cập nhật bản nháp chỉ ghi log (sau 2 phút bản nháp tự coi là LOI,
   // tạo lại sẽ bị service chặn trùng nhờ kiểm tra chồng lấn / yêu cầu chờ duyệt cùng ngày)
-  const { thongBao, ...ketQuaLuu } = ketQua;
+  const { thongBao, ...ketQuaCoBan } = ketQua;
+  const ketQuaLuu = thamSoChinhSua ? { ...ketQuaCoBan, thamSoDaGui: thamSoHopLe } : ketQuaCoBan;
   // Thử lại tối đa 3 lần: ai-service chập chờn không được để thẻ kẹt ở "đang tạo" trong khi đơn đã có
   for (let lan = 1; lan <= SO_LAN_GHI_DA_TAO; lan += 1) {
     try {

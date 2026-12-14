@@ -48,3 +48,24 @@ def test_rag_giu_trich_dan_khi_neu_ro_dieu_khoan():
     vanBan, nguon = hoiDap.hauKiemTrichDan(traLoi, doan)
     assert "[1]" in vanBan
     assert len(nguon) == 1
+
+
+def test_moTaSchema_co_join_hints_chong_nhan_ban_dong():
+    from textToSql import moTaSchema
+
+    toanCongTy = moTaSchema.moTaChoLlm(moTaSchema.TOAN_CONG_TY)
+    assert "Quy tắc JOIN chuẩn" in toanCongTy
+    assert "KHÔNG JOIN hopdonglaodong cùng phieuluongnhanvien" in toanCongTy
+
+    phongBan = moTaSchema.moTaChoLlm(moTaSchema.PHONG_BAN)
+    assert "Quy tắc JOIN chuẩn" in phongBan
+    assert "lichsuhopdong" not in phongBan
+
+    caNhan = moTaSchema.moTaChoLlm(moTaSchema.CA_NHAN)
+    assert "Quy tắc JOIN chuẩn" in caNhan
+    assert "lichsuhopdong" not in caNhan
+
+    heThong = moTaSchema.moTaChoLlm(moTaSchema.HE_THONG)
+    assert "phieuluongnhanvien" not in heThong
+    assert "Quy tắc JOIN chuẩn" not in heThong
+    assert moTaSchema.moTaChoLlm("KHONG_HOP_LE") == ""
