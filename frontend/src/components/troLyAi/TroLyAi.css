@@ -438,6 +438,17 @@
   font-size: 13px;
   margin-left: auto;
 }
+.oNhapXemTruoc {
+  width: 100%;
+  max-width: 280px;
+  padding: 4px 8px;
+  border: 1px solid var(--mauVien);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--mauNen, #fff);
+  color: var(--mauChu);
+}
 @media (max-width: 600px) {
   .dongXemTruoc {
     grid-template-columns: 1fr;

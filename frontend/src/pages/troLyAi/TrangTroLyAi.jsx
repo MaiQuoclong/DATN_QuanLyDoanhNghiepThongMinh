@@ -21,7 +21,7 @@ function TrangTroLyAi() {
   useEffect(() => {
     goiApi
       .get('/sucKhoe')
-      .then((kq) => setAiKhaDung(kq.data?.aiService !== false))
+      .then((kq) => setAiKhaDung(kq.data?.ai === 'HOAT_DONG'))
       .catch(() => {});
   }, []);
 

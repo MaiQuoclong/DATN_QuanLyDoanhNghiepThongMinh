@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, X } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 import NutBam from '../NutBam';
 import ChipTrangThai from '../ChipTrangThai';
 import { dinhDangNgay, layThu } from '../../utils/dinhDang';
@@ -28,18 +28,79 @@ function DongThongTin({ nhan, children }) {
 }
 
 // Thẻ xem trước đơn do Trợ lý AI soạn. Đơn chỉ được tạo (CHO_DUYET) khi người dùng bấm Xác nhận.
+// Hỗ trợ chỉnh sửa trực tiếp (inline edit) các trường chính trước khi gửi mà không cần gọi lại LLM.
 function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
   const [dangXuLy, setDangXuLy] = useState(false);
+  const [dangSua, setDangSua] = useState(false);
+  const [banSua, setBanSua] = useState(null);
   const [loi, setLoi] = useState('');
   const { loai, thamSo, trangThai, ketQua } = banNhap;
   const laNghiPhep = loai === 'NGHI_PHEP';
   const [nhanTrangThai, maMau] = NHAN_TRANG_THAI[trangThai] ?? [trangThai, 'BAN_NHAP'];
 
-  const thucHien = async (hanhDong) => {
+  const moSua = () => {
+    setLoi('');
+    setBanSua(
+      laNghiPhep
+        ? {
+            ngayBatDau: thamSo.ngayBatDau ?? '',
+            ngayKetThuc: thamSo.ngayKetThuc ?? '',
+            nuaNgay: Boolean(thamSo.nuaNgay),
+            lyDo: thamSo.lyDo ?? '',
+          }
+        : {
+            ngayCanDieuChinh: thamSo.ngayCanDieuChinh ?? '',
+            gioVaoDeXuat: (thamSo.gioVaoDeXuat ?? '').slice(0, 5),
+            gioRaDeXuat: (thamSo.gioRaDeXuat ?? '').slice(0, 5),
+            lyDoGiaiTrinh: thamSo.lyDoGiaiTrinh ?? '',
+          },
+    );
+    setDangSua(true);
+  };
+
+  const xacNhanGui = async () => {
+    setLoi('');
+    let thamSoChinhSua;
+    if (dangSua && banSua) {
+      if (laNghiPhep) {
+        if (!banSua.ngayBatDau || !banSua.ngayKetThuc) return setLoi('Vui lòng chọn đầy đủ từ ngày và đến ngày');
+        if (!banSua.nuaNgay && banSua.ngayKetThuc < banSua.ngayBatDau) return setLoi('Đến ngày không được trước từ ngày');
+        if (banSua.lyDo.trim().length < 5) return setLoi('Lý do cần tối thiểu 5 ký tự');
+        thamSoChinhSua = {
+          ngayBatDau: banSua.ngayBatDau,
+          ngayKetThuc: banSua.nuaNgay ? banSua.ngayBatDau : banSua.ngayKetThuc,
+          nuaNgay: Boolean(banSua.nuaNgay),
+          lyDo: banSua.lyDo.trim(),
+        };
+      } else {
+        if (!banSua.ngayCanDieuChinh) return setLoi('Vui lòng chọn ngày cần điều chỉnh');
+        if (!banSua.gioVaoDeXuat && !banSua.gioRaDeXuat) return setLoi('Cần nhập ít nhất giờ vào hoặc giờ ra đề xuất');
+        if (banSua.lyDoGiaiTrinh.trim().length < 5) return setLoi('Lý do giải trình cần tối thiểu 5 ký tự');
+        thamSoChinhSua = {
+          ngayCanDieuChinh: banSua.ngayCanDieuChinh,
+          gioVaoDeXuat: banSua.gioVaoDeXuat || '',
+          gioRaDeXuat: banSua.gioRaDeXuat || '',
+          lyDoGiaiTrinh: banSua.lyDoGiaiTrinh.trim(),
+        };
+      }
+    }
+    setDangXuLy(true);
+    try {
+      await onXacNhan(banNhap, thamSoChinhSua);
+      setDangSua(false);
+    } catch (e) {
+      setLoi(e.message);
+    } finally {
+      setDangXuLy(false);
+    }
+  };
+
+  const thucHienHuy = async () => {
     setDangXuLy(true);
     setLoi('');
     try {
-      await hanhDong(banNhap);
+      await onHuy(banNhap);
+      setDangSua(false);
     } catch (e) {
       setLoi(e.message);
     } finally {
@@ -53,7 +114,91 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
         <strong>{laNghiPhep ? 'Đơn nghỉ phép' : 'Yêu cầu điều chỉnh công'}</strong>
         <ChipTrangThai trangThai={maMau} nhan={nhanTrangThai} kieu="chip" />
       </div>
-      {laNghiPhep ? (
+      {dangSua && banSua && trangThai === 'CHO_XAC_NHAN' ? (
+        laNghiPhep ? (
+          <>
+            <DongThongTin nhan="Loại nghỉ">{banNhap.tenLoai ?? thamSo.maLoaiNghiPhep}</DongThongTin>
+            <DongThongTin nhan="Từ ngày">
+              <input
+                type="date"
+                className="oNhapXemTruoc"
+                value={banSua.ngayBatDau}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setBanSua((s) => ({ ...s, ngayBatDau: v, ...(s.nuaNgay || s.ngayKetThuc < v ? { ngayKetThuc: v } : {}) }));
+                }}
+              />
+            </DongThongTin>
+            <DongThongTin nhan="Đến ngày">
+              <input
+                type="date"
+                className="oNhapXemTruoc"
+                value={banSua.nuaNgay ? banSua.ngayBatDau : banSua.ngayKetThuc}
+                min={banSua.ngayBatDau}
+                disabled={banSua.nuaNgay}
+                onChange={(e) => setBanSua((s) => ({ ...s, ngayKetThuc: e.target.value }))}
+              />
+            </DongThongTin>
+            <DongThongTin nhan="Hình thức">
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={banSua.nuaNgay}
+                  onChange={(e) =>
+                    setBanSua((s) => ({ ...s, nuaNgay: e.target.checked, ...(e.target.checked ? { ngayKetThuc: s.ngayBatDau } : {}) }))
+                  }
+                />
+                Nghỉ nửa ngày
+              </label>
+            </DongThongTin>
+            <DongThongTin nhan="Lý do">
+              <input
+                type="text"
+                className="oNhapXemTruoc"
+                maxLength={500}
+                value={banSua.lyDo}
+                onChange={(e) => setBanSua((s) => ({ ...s, lyDo: e.target.value }))}
+              />
+            </DongThongTin>
+          </>
+        ) : (
+          <>
+            <DongThongTin nhan="Ngày">
+              <input
+                type="date"
+                className="oNhapXemTruoc"
+                value={banSua.ngayCanDieuChinh}
+                onChange={(e) => setBanSua((s) => ({ ...s, ngayCanDieuChinh: e.target.value }))}
+              />
+            </DongThongTin>
+            <DongThongTin nhan="Giờ vào">
+              <input
+                type="time"
+                className="oNhapXemTruoc"
+                value={banSua.gioVaoDeXuat}
+                onChange={(e) => setBanSua((s) => ({ ...s, gioVaoDeXuat: e.target.value }))}
+              />
+            </DongThongTin>
+            <DongThongTin nhan="Giờ ra">
+              <input
+                type="time"
+                className="oNhapXemTruoc"
+                value={banSua.gioRaDeXuat}
+                onChange={(e) => setBanSua((s) => ({ ...s, gioRaDeXuat: e.target.value }))}
+              />
+            </DongThongTin>
+            <DongThongTin nhan="Lý do">
+              <input
+                type="text"
+                className="oNhapXemTruoc"
+                maxLength={500}
+                value={banSua.lyDoGiaiTrinh}
+                onChange={(e) => setBanSua((s) => ({ ...s, lyDoGiaiTrinh: e.target.value }))}
+              />
+            </DongThongTin>
+          </>
+        )
+      ) : laNghiPhep ? (
         <>
           <DongThongTin nhan="Loại nghỉ">{banNhap.tenLoai ?? thamSo.maLoaiNghiPhep}</DongThongTin>
           <DongThongTin nhan="Thời gian">
@@ -72,9 +217,9 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
           <DongThongTin nhan="Lý do">{thamSo.lyDoGiaiTrinh}</DongThongTin>
         </>
       )}
-      {laNghiPhep && banNhap.soNgayNghi === 0 && trangThai === 'CHO_XAC_NHAN' && (
+      {!dangSua && laNghiPhep && banNhap.soNgayNghi === 0 && trangThai === 'CHO_XAC_NHAN' && (
         <div className="loiXemTruoc">
-          Khoảng ngày chọn rơi vào cuối tuần hoặc ngày lễ (0 ngày làm việc). Hãy sửa lại ngày bằng chat hoặc mở form.
+          Khoảng ngày chọn rơi vào cuối tuần hoặc ngày lễ (0 ngày làm việc). Hãy bấm Chỉnh sửa ngay trên thẻ hoặc mở form.
         </div>
       )}
       {trangThai === 'DA_TAO' && ketQua?.maDon && <DongThongTin nhan="Mã đơn">{ketQua.maDon}</DongThongTin>}
@@ -83,10 +228,26 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
       <div className="thaoTacXemTruoc">
         {trangThai === 'CHO_XAC_NHAN' && (
           <>
-            <NutBam bieuTuong={Check} onClick={() => thucHien(onXacNhan)} disabled={dangXuLy || (laNghiPhep && banNhap.soNgayNghi === 0)}>
+            <NutBam bieuTuong={Check} onClick={xacNhanGui} disabled={dangXuLy || (!dangSua && laNghiPhep && banNhap.soNgayNghi === 0)}>
               Xác nhận gửi
             </NutBam>
-            <NutBam bieuTuong={X} bienThe="phu" onClick={() => thucHien(onHuy)} disabled={dangXuLy}>
+            {dangSua ? (
+              <NutBam
+                bienThe="phu"
+                onClick={() => {
+                  setDangSua(false);
+                  setLoi('');
+                }}
+                disabled={dangXuLy}
+              >
+                Hủy sửa
+              </NutBam>
+            ) : (
+              <NutBam bieuTuong={Pencil} bienThe="phu" onClick={moSua} disabled={dangXuLy}>
+                Chỉnh sửa
+              </NutBam>
+            )}
+            <NutBam bieuTuong={X} bienThe="phu" onClick={thucHienHuy} disabled={dangXuLy}>
               Hủy
             </NutBam>
           </>
@@ -96,8 +257,12 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
             Xem đơn của tôi
           </Link>
         ) : (
-          // Mở form tạo đơn (?tao=1) và điền sẵn tham số AI đã soạn để người dùng tự sửa rồi gửi
-          <Link className="lienKetXemTruoc" to={laNghiPhep ? '/nghiPhep?tao=1' : '/chamCong/dieuChinh?tao=1'} state={{ mauDon: thamSo }}>
+          // Mở form tạo đơn (?tao=1) và điền sẵn tham số AI đã soạn (giữ phần đang sửa dở nếu có)
+          <Link
+            className="lienKetXemTruoc"
+            to={laNghiPhep ? '/nghiPhep?tao=1' : '/chamCong/dieuChinh?tao=1'}
+            state={{ mauDon: dangSua && banSua ? { ...thamSo, ...banSua } : thamSo }}
+          >
             Tự tạo bằng form
           </Link>
         )}

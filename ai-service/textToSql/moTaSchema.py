@@ -363,12 +363,26 @@ def cotCuaBang(tenBang: str, cheDoPhamVi: str = TOAN_CONG_TY) -> list[str]:
 
 
 def moTaChoLlm(cheDoPhamVi: str) -> str:
+    bangPhep = bangDuocPhep(cheDoPhamVi)
     dong = []
-    for ten in sorted(bangDuocPhep(cheDoPhamVi)):
+    for ten in sorted(bangPhep):
         moTa, cotDayDu = BANG_HE_THONG_BAO_CAO[ten] if ten in BANG_HE_THONG_BAO_CAO else BANG[ten]
         cot = {c: cotDayDu.get(c, "") for c in cotCuaBang(ten, cheDoPhamVi)}
         if ten in BANG_BAN_THAN_PHONG_BAN and cheDoPhamVi in (PHONG_BAN, CA_NHAN):
             moTa += " (CHỈ dữ liệu của chính người hỏi; bảng lương chỉ kỳ đã duyệt)"
         phanCot = ", ".join(f"{c} ({m})" if m else c for c, m in cot.items())
         dong.append(f"- {ten}: {moTa}. Cột: {phanCot}")
+    if bangPhep and cheDoPhamVi in (TOAN_CONG_TY, PHONG_BAN, CA_NHAN):
+        goiY = [
+            "\nQuy tắc JOIN chuẩn (tránh nhân bản dòng khi tính SUM/COUNT):",
+            "- Nhân viên thuộc phòng ban/chức danh qua: nhanvien.chucDanhPhongBanId = chucdanhphongban.id -> phongban / chucdanh.",
+            "- Thống kê công/OT/đi muộn lấy từ banghichamcong (không JOIN đồng thời với hopdonglaodong hay dondexuatnghiphep).",
+            "- Thống kê nghỉ phép đã duyệt lấy từ dondexuatnghiphep (trangThai = 'DA_DUYET') JOIN loainghiphep; quỹ phép lấy từ quyngayphep.",
+        ]
+        if "phieuluongnhanvien" in bangPhep:
+            goiY.append(
+                "- Thống kê quỹ lương / thực lĩnh: lấy từ phieuluongnhanvien JOIN bangtonghopluong (trangThai = 'DA_DUYET'); "
+                "KHÔNG JOIN hopdonglaodong cùng phieuluongnhanvien vì 1 nhân viên có thể có nhiều hợp đồng gây nhân đôi số tiền."
+            )
+        dong.extend(goiY)
     return "\n".join(dong)
