@@ -25,13 +25,13 @@ class RanhGioiLoi extends Component {
           maxWidth: 460,
           margin: '72px auto',
           padding: 28,
-          background: 'var(--nenThe)',
-          border: '1px solid var(--vien)',
+          background: 'var(--mauThe)',
+          border: '1px solid var(--mauVien)',
           borderRadius: 12,
           textAlign: 'center',
         }}
       >
-        <AlertTriangle size={36} color="var(--chuCanhBao)" style={{ marginBottom: 10 }} />
+        <AlertTriangle size={36} color="var(--mauCanhBao)" style={{ marginBottom: 10 }} />
         <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>Đã xảy ra sự cố hiển thị</h2>
         <p className="chuPhu" style={{ margin: '0 0 18px', fontSize: 13 }}>
           Trang hiện tại gặp lỗi ngoài ý muốn. Bạn có thể tải lại trang hoặc quay về Tổng quan để tiếp tục làm việc.

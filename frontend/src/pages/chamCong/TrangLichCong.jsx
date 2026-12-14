@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LogIn, LogOut, FilePen } from 'lucide-react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import useThongBao from '../../hooks/useThongBao';
 import NutBam from '../../components/NutBam';
 import TheThongKe from '../../components/TheThongKe';
@@ -81,6 +82,8 @@ function TheChamCongHomNay({ homNay, onDaChamCong }) {
 
 // Lịch công của tôi (mọi vai trò có hồ sơ nhân viên)
 function TrangLichCong() {
+  const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const [thang, setThang] = useState(thangHienTai());
   const [homNay, setHomNay] = useState(null);
   const [cong, setCong] = useState(null);
@@ -91,6 +94,7 @@ function TrangLichCong() {
   // conHieuLuc: bỏ qua phản hồi cũ khi đã đổi tháng (response về không theo thứ tự)
   const tai = useCallback(
     (conHieuLuc = () => true) => {
+      if (!coHoSo) return;
       Promise.allSettled([goiApi.get('/chamCong/homNay'), goiApi.get('/chamCong/cuaToi', { params: { thang } })]).then(
         ([kqHomNay, kqCong]) => {
           if (!conHieuLuc()) return;
@@ -102,7 +106,7 @@ function TrangLichCong() {
         },
       );
     },
-    [thang, baoLoi],
+    [coHoSo, thang, baoLoi],
   );
 
   useEffect(() => {
@@ -112,6 +116,8 @@ function TrangLichCong() {
       daHuy = true;
     };
   }, [tai]);
+
+  if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
 
   const tongHop = cong?.tongHop;
   return (

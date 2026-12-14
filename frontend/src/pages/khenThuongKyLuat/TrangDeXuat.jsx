@@ -60,9 +60,10 @@ const khacGoc = (goc) => (k, v) => (k === 'soTienDeXuat' ? Number(v || 0) !== Nu
 // -> Giám đốc được trình ký (quyết định sinh lúc ký) / trả lại / từ chối. HR lập trực tiếp = đề xuất vào thẳng chờ ký.
 function TrangDeXuat() {
   const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const laHR = nguoiDung.vaiTro.includes('HR');
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
-  const duocTao = laHR || nguoiDung.vaiTro.some((v) => ['quanLy', 'giamDoc'].includes(v));
+  const duocTao = coHoSo && (laHR || nguoiDung.vaiTro.some((v) => ['quanLy', 'giamDoc'].includes(v)));
   const [kq, setKq] = useState(null);
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState({ trangThai: laGiamDoc && !laHR ? 'CHO_KY' : 'CHO_DUYET' });

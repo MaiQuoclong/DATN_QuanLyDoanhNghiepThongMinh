@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import goiApi from '../../services/goiApi';
+import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiPhieuKpi from '../../components/kpi/HopThoaiPhieuKpi';
@@ -7,12 +8,15 @@ import { dinhDangNgay } from '../../utils/dinhDang';
 
 // Tab Phiếu của tôi (mọi vai trò): tự chấm phiếu nháp, gửi nghiệm thu, xem kết quả
 function TrangPhieuKpiCuaToi() {
+  const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const [dsPhieu, setDsPhieu] = useState([]);
-  const [dangTai, setDangTai] = useState(true);
+  const [dangTai, setDangTai] = useState(coHoSo);
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
 
   const tai = useCallback(() => {
+    if (!coHoSo) return;
     goiApi
       .get('/phieuDanhGiaKPI/cuaToi')
       .then((kq) => {
@@ -21,8 +25,10 @@ function TrangPhieuKpiCuaToi() {
       })
       .catch((e) => setLoi(e.message))
       .finally(() => setDangTai(false));
-  }, []);
+  }, [coHoSo]);
   useEffect(tai, [tai]);
+
+  if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
 
   const cot = [
     { khoa: 'tenKyDanhGia', tieuDe: 'Kỳ đánh giá' },

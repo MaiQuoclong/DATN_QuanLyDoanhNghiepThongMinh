@@ -12,6 +12,7 @@ import HopThoaiTaoDon from '../../components/nghiPhep/HopThoaiTaoDon';
 // Đơn của tôi: quỹ phép năm nay + danh sách đơn, tạo / hủy đơn
 function TrangDonCuaToi() {
   const { nguoiDung } = useXacThuc();
+  const coHoSo = Boolean(nguoiDung?.nhanVienId);
   const [quy, setQuy] = useState(null);
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangTao, setDangTao] = useState(false);
@@ -22,10 +23,11 @@ function TrangDonCuaToi() {
       setMauDon(trangThaiDieuHuong?.mauDon ?? null);
       setDangTao(true);
     }, []),
-    Boolean(nguoiDung.nhanVienId),
+    coHoSo,
   );
 
   const taiQuy = useCallback(() => {
+    if (!coHoSo) return;
     goiApi
       .get('/quyPhep/cuaToi')
       .then((kq) => {
@@ -33,8 +35,10 @@ function TrangDonCuaToi() {
         baoLoi('');
       })
       .catch((e) => baoLoi(e.message));
-  }, [baoLoi]);
+  }, [coHoSo, baoLoi]);
   useEffect(taiQuy, [taiQuy]);
+
+  if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
 
   const coQuy = quy?.quy;
   return (

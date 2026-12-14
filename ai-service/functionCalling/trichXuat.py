@@ -263,6 +263,8 @@ def xuLy(
     # Thoát ngữ cảnh soạn dở (cả HOI_LAI lẫn BAN_NHAP) khi người dùng nói hủy/thôi/bỏ qua (B2)
     if dangDo and dangDo["nguon"] in ("HOI_LAI", "BAN_NHAP") and laYeuCauHuyDangDo(cauHoi):
         ragHoiDap._kiemTraHanChot(hanChot)
+        if dangDo["nguon"] == "BAN_NHAP" and dangDo.get("banNhapId"):
+            khoLichSu.chuyenTrangThaiBanNhap(dangDo["banNhapId"], nguoiDungId, "CHO_XAC_NHAN", "HUY")
         traLoi = "Đã hủy soạn đơn. Bạn cần hỗ trợ thêm gì cứ nhắn mình nhé."
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], {"loaiPhanHoi": "TRA_LOI"})
         return _ketQua(phienId, traLoi, "LLM", "TRA_LOI", luot)
