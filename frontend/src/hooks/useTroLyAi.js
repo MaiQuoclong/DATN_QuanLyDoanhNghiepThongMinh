@@ -149,10 +149,16 @@ export default function useTroLyAi() {
 
   // Lỗi ném ra để thẻ xem trước hiện ngay dưới thẻ; 409 (đã tạo/hết hạn/lỗi nghiệp vụ) tải lại phiên để thẻ đúng trạng thái
   const xacNhanBanNhap = useCallback(
-    async (banNhap) => {
+    async (banNhap, thamSoChinhSua) => {
       try {
-        const kq = await goiApi.post(`/troLyAi/banNhap/${banNhap.id}/xacNhan`);
-        capNhatBanNhap(banNhap.id, { trangThai: 'DA_TAO', ketQua: kq.data });
+        const body = thamSoChinhSua ? { thamSoChinhSua } : undefined;
+        const kq = await goiApi.post(`/troLyAi/banNhap/${banNhap.id}/xacNhan`, body);
+        capNhatBanNhap(banNhap.id, {
+          trangThai: 'DA_TAO',
+          ketQua: kq.data,
+          ...(kq.data?.soNgayNghi !== undefined ? { soNgayNghi: kq.data.soNgayNghi } : {}),
+          ...(thamSoChinhSua ? { thamSo: { ...banNhap.thamSo, ...thamSoChinhSua } } : {}),
+        });
       } catch (e) {
         if (e.code === 409) {
           if (phienDangChon) chonPhien(phienDangChon);

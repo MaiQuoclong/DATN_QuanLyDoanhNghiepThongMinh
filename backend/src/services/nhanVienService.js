@@ -426,6 +426,13 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
           },
           ketNoi,
         );
+        await themNhatKy(
+          nguoiDung.nguoiDungId,
+          'CHAM_DUT_HOP_DONG',
+          diaChiIP ?? null,
+          `${hd.maHopDong} (${hoSo.maNhanVien}): Tự động chấm dứt khi nghỉ việc (${ngayChamDut})`,
+          ketNoi,
+        );
       }
       // D1: Tự động hủy các đơn nghỉ phép CHO_DUYET
       const [kqHuyNghi] = await ketNoi.execute(

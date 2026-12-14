@@ -43,7 +43,8 @@ function layBanNhapId(req) {
 }
 
 async function xacNhanBanNhap(req, res) {
-  const { ketQua, thongBao } = await troLyAiService.xacNhanBanNhap(req.nguoiDung, layBanNhapId(req), req.ip);
+  const thamSoChinhSua = req.body?.thamSoChinhSua;
+  const { ketQua, thongBao } = await troLyAiService.xacNhanBanNhap(req.nguoiDung, layBanNhapId(req), req.ip, thamSoChinhSua);
   return thanhCong(res, ketQua, thongBao, 201);
 }
 

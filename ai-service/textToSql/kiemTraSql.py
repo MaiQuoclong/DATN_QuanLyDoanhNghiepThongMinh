@@ -208,7 +208,7 @@ def _kiemTraCauTruc(goc: exp.Expression) -> None:
             kieu = str(node.args.get("kind") or "").upper()
             phuongThuc = str(node.args.get("method") or "").upper()
             khongDieuKien = node.args.get("on") is None and node.args.get("using") is None
-            if kieu == "CROSS" or phuongThuc == "NATURAL" or (khongDieuKien and kieu in {"INNER", "STRAIGHT", "STRAIGHT_JOIN"}):
+            if kieu == "CROSS" or phuongThuc == "NATURAL" or (khongDieuKien and kieu in {"INNER", "LEFT", "RIGHT", "OUTER", "STRAIGHT", "STRAIGHT_JOIN"}):
                 raise LoiSqlKhongHopLe("Không hỗ trợ phép ghép tích Đề-các hoặc NATURAL JOIN")
         if isinstance(node, exp.RegexpLike) or type(node).__name__.startswith("Regexp"):
             raise LoiSqlKhongHopLe("Không được dùng biểu thức chính quy (REGEXP/RLIKE)")

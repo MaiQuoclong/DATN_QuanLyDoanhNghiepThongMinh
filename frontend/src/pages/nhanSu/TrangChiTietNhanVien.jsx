@@ -139,8 +139,8 @@ function ChiTietNhanVien({ id }) {
   }, [id]);
 
   const laMinh = hoSo && hoSo.id === nguoiDung.nhanVienId;
-  // HR không tự sửa hồ sơ/hợp đồng của chính mình (docs/phan-quyen.md quy tắc 1)
-  const laHR = nguoiDung.vaiTro.includes('HR') && !laMinh;
+  // HR không tự sửa hồ sơ/hợp đồng của chính mình (docs/phan-quyen.md quy tắc 1) và cần có hồ sơ nhân viên để ghi nhận người thực hiện
+  const laHR = nguoiDung.vaiTro.includes('HR') && Boolean(nguoiDung?.nhanVienId) && !laMinh;
   // HR chỉ cấp mật khẩu tạm cho tài khoản không có vai trò cấp cao (Admin dùng trang Tài khoản)
   const duocCapMatKhauTam = nguoiDung.vaiTro.includes('Admin') || !(hoSo?.vaiTroTaiKhoan ?? []).some((vt) => VAI_TRO_CAP_CAO.includes(vt));
   const xemHopDongToanCongTy = nguoiDung.vaiTro.some((vt) => ['HR', 'giamDoc'].includes(vt));

@@ -63,7 +63,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
   }, [hopDongId]);
   useEffect(tai, [tai]);
 
-  const laHR = nguoiDung.vaiTro.includes('HR') && hopDong && hopDong.nhanVienId !== nguoiDung.nhanVienId;
+  const laHR = nguoiDung.vaiTro.includes('HR') && Boolean(nguoiDung?.nhanVienId) && hopDong && hopDong.nhanVienId !== nguoiDung.nhanVienId;
   const thucHien = (duongDan) => async (giaTri) => {
     const kq = await goiApi.post(`/hopDong/${hopDongId}/${duongDan}`, giaTri);
     setHopDong(kq.data);

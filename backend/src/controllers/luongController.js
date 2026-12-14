@@ -77,9 +77,10 @@ async function layBaoCao(req, res) {
 }
 
 async function xuatExcel(req, res) {
-  const { tenFile, noiDung } = await luongService.xuatExcel(layId(req, 'Mã bảng lương'));
+  const { tenFile, noiDung } = await luongService.xuatExcel(layId(req, 'Mã bảng lương'), req.nguoiDung, req.ip);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${tenFile}"`);
+  res.setHeader('Cache-Control', 'no-store');
   return res.status(200).send(noiDung);
 }
 

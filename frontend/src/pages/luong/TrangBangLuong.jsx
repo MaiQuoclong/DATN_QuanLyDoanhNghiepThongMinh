@@ -78,10 +78,14 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   };
 
   const taiExcel = async () => {
+    if (dangGui) return;
+    setDangGui(true);
     try {
       await taiTepTuApi(`/bangLuong/${bangId}/xuatExcel`, undefined, `${bang.maBangLuong}_${bang.thangNam}.csv`);
     } catch (e) {
       baoLoi(e.message);
+    } finally {
+      setDangGui(false);
     }
   };
 
@@ -140,7 +144,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
         </div>
         {bang && (
           <div className="hangNutPhai">
-            <NutBam bienThe="phu" bieuTuong={Download} onClick={taiExcel}>
+            <NutBam bienThe="phu" bieuTuong={Download} disabled={dangGui} onClick={taiExcel}>
               Xuất Excel
             </NutBam>
             {laHR && laNhap && (
@@ -238,8 +242,8 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
           noiDung="Tính lại sẽ tính lại toàn bộ phiếu từ dữ liệu gốc và bỏ mọi chỉnh sửa tay trên phiếu lương. Bạn có muốn tiếp tục?"
           nhanXacNhan="Tính lại"
           onXacNhan={async () => {
-            setDangTinhLai(false);
             await thucHien('tinhLai');
+            setDangTinhLai(false);
           }}
           onDong={() => setDangTinhLai(false)}
         />
@@ -314,12 +318,13 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
               </NutBam>
               <NutBam
                 bieuTuong={Check}
-                onClick={() => {
+                disabled={dangGui}
+                onClick={async () => {
+                  await thucHien('duyet');
                   setDangDuyet(false);
-                  thucHien('duyet');
                 }}
               >
-                Duyệt
+                {dangGui ? 'Đang duyệt...' : 'Duyệt'}
               </NutBam>
             </>
           }

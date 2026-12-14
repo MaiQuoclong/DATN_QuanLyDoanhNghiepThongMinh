@@ -88,7 +88,7 @@ function TrangBaoCaoAi() {
       .catch(() => {});
     goiApi
       .get('/sucKhoe')
-      .then((kq) => conGan && setAiKhaDung(kq.data?.aiService !== false))
+      .then((kq) => conGan && setAiKhaDung(kq.data?.ai === 'HOAT_DONG'))
       .catch(() => {});
     return () => {
       conGan = false;
@@ -252,13 +252,14 @@ function TrangBaoCaoAi() {
                 key={muc.cauHoi}
                 type="button"
                 className="nutMa"
+                disabled={dangGui}
                 style={{
                   border: '1px solid var(--mauVien)',
                   background: cauHoiDaGui === muc.cauHoi ? 'var(--mauChinhNhat)' : 'transparent',
                   borderRadius: 999,
                   padding: '3px 10px',
                   fontSize: 12,
-                  cursor: 'pointer',
+                  cursor: dangGui ? 'not-allowed' : 'pointer',
                   color: 'var(--mauChu)',
                 }}
                 onClick={() => {
@@ -303,6 +304,10 @@ function TrangBaoCaoAi() {
           </div>
           <BieuDoKetQua bieuDo={ketQua.bieuDo} cot={ketQua.cot} dong={ketQua.dong} />
           <BangDuLieu cot={cot} duLieu={duLieu} khoaDong="_stt" thongBaoRong="Không có dữ liệu phù hợp" />
+          <div className="chuPhu" style={{ marginTop: 8, fontSize: 12 }}>
+            Lưu ý: Số liệu thống kê do AI tổng hợp tự động để tham khảo nhanh; với các quyết định tài chính/lương, vui lòng đối chiếu tại
+            màn hình Bảng lương chính thức.
+          </div>
         </>
       )}
     </div>

@@ -17,6 +17,8 @@ const choMs = (ms) => new Promise((r) => setTimeout(r, ms));
 let banSaoNguoiDung;
 let banSaoVaiTro;
 let banSaoNhanVien;
+let banSaoHopDong;
+let idLichSuHopDongMoc;
 let idNhatKyMoc;
 let idNguoiDungMoc;
 
@@ -68,6 +70,9 @@ beforeEach(async () => {
   [banSaoNguoiDung] = await pool.execute('SELECT id, matKhauMaHoa, trangThai, lanDangNhapCuoi FROM nguoidung');
   [banSaoVaiTro] = await pool.execute('SELECT nguoiDungId, vaiTroId FROM nguoidungvaitro');
   [banSaoNhanVien] = await pool.execute('SELECT id, trangThaiLamViec FROM nhanvien');
+  [banSaoHopDong] = await pool.execute('SELECT id, trangThai, ngayKetThuc FROM hopdonglaodong');
+  const [[lshd]] = await pool.execute('SELECT COALESCE(MAX(id), 0) AS moc FROM lichsuhopdong');
+  idLichSuHopDongMoc = lshd.moc;
   const [[nk]] = await pool.execute('SELECT COALESCE(MAX(id), 0) AS moc FROM nhatkyhethong');
   idNhatKyMoc = nk.moc;
   const [[nd]] = await pool.execute('SELECT COALESCE(MAX(id), 0) AS moc FROM nguoidung');
@@ -76,6 +81,11 @@ beforeEach(async () => {
 
 afterEach(async () => {
   jest.restoreAllMocks();
+  await pool.execute('DELETE FROM lichsuhopdong WHERE id > ?', [idLichSuHopDongMoc]);
+  await pool.query('ALTER TABLE lichsuhopdong AUTO_INCREMENT = 1');
+  for (const hd of banSaoHopDong) {
+    await pool.execute('UPDATE hopdonglaodong SET trangThai = ?, ngayKetThuc = ? WHERE id = ?', [hd.trangThai, hd.ngayKetThuc, hd.id]);
+  }
   await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [idNhatKyMoc]);
   await pool.query('ALTER TABLE nhatkyhethong AUTO_INCREMENT = 1');
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId > ?', [idNguoiDungMoc]);

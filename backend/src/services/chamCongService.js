@@ -355,7 +355,10 @@ async function duyetOt(nguoiDung, id, { chapNhan, lyDo }, diaChiIP) {
     const hoSo = await khoaNhanVienTonTai(banGhiBanDau.nhanVienId, ketNoi);
     const banGhi = await chamCongRepository.layBanGhiTheoId(id, ketNoi);
     if (!banGhi) throw new LoiUngDung(404, 'Không tìm thấy bản ghi chấm công');
-    const phamVi = await layPhamVi(nguoiDung, ketNoi);
+    // Chỉ giamDoc có phạm vi toàn công ty khi duyệt OT; tài khoản kiêm HR + quanLy vẫn chỉ duyệt trong phòng ban mình phụ trách
+    const phamVi = nguoiDung.vaiTro.includes('giamDoc')
+      ? null
+      : await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId ?? 0, ketNoi);
     if (phamVi && !phamVi.includes(hoSo.phongBanId)) {
       throw new LoiUngDung(403, 'Bạn chỉ được duyệt OT cho nhân viên thuộc phòng ban mình phụ trách');
     }

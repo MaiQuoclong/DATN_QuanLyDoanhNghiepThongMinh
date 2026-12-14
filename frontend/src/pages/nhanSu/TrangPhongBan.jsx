@@ -138,6 +138,7 @@ function TrangPhongBan() {
   const [dangChon, setDangChon] = useState(null);
   const [chiTiet, setChiTiet] = useState(null);
   const [loi, setLoi] = useState('');
+  const [dangGui, setDangGui] = useState(false);
   const [thaoTac, setThaoTac] = useState(null); // { loai, duLieu }
   const [tab, setTab] = useState('phongBan');
 
@@ -186,12 +187,16 @@ function TrangPhongBan() {
     xong();
   };
   const doiTrangThai = async (duongDan, trangThai) => {
+    if (dangGui) return;
+    setDangGui(true);
     try {
       setLoi('');
       await goiApi.post(duongDan, { trangThai });
       xong();
     } catch (e) {
       setLoi(e.message);
+    } finally {
+      setDangGui(false);
     }
   };
 
@@ -292,6 +297,7 @@ function TrangPhongBan() {
                         <NutBam
                           bienThe="phu"
                           bieuTuong={Power}
+                          disabled={dangGui}
                           onClick={() => {
                             const seNgung = chiTiet.trangThai === 'DANG_HOAT_DONG';
                             if (seNgung) {
@@ -362,8 +368,8 @@ function TrangPhongBan() {
           noiDung={`Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`}
           nhanXacNhan="Ngừng hoạt động"
           onXacNhan={async () => {
-            setThaoTac(null);
             await doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'NGUNG_HOAT_DONG');
+            setThaoTac(null);
           }}
           onDong={() => setThaoTac(null)}
         />
@@ -374,7 +380,6 @@ function TrangPhongBan() {
           noiDung={`Miễn nhiệm trưởng bộ phận ${chiTiet.tenTruongBoPhan ?? ''} của ${chiTiet.tenPhongBan}?`}
           nhanXacNhan="Miễn nhiệm"
           onXacNhan={async () => {
-            setThaoTac(null);
             try {
               await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
               xong();

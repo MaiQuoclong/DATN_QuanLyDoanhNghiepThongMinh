@@ -346,6 +346,124 @@ function TrangTongQuan() {
     tongThucLinh: pb.tongThucLinh,
   }));
 
+  // Khối Chấm công hôm nay & 4 Thẻ chỉ số cá nhân: với Giám đốc đẩy xuống dưới khối Điều hành toàn công ty
+  const khoiCaNhan = coHoSo && (
+    <section className="khoiTongQuan">
+      {homNay && (
+        <div className="the theChamCongNhanh">
+          <div className="cumThongTinCa">
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Clock size={18} color="var(--mauChinh)" />
+                Chấm công hôm nay · {layThu(homNay.ngay)}, {dinhDangNgay(homNay.ngay)}
+              </div>
+              <div className="chuPhu" style={{ marginTop: 4 }}>
+                Ca hành chính {dinhDangGio(homNay.thamSo.gioVaoCa)} – {dinhDangGio(homNay.thamSo.gioRaCa)} · Nghỉ trưa{' '}
+                {dinhDangGio(homNay.thamSo.batDauNghiTrua)} – {dinhDangGio(homNay.thamSo.ketThucNghiTrua)}
+              </div>
+            </div>
+            <div className="mocGioCa">
+              <span>Giờ vào</span>
+              <strong>{dinhDangGio(banGhiHomNay?.gioVao)}</strong>
+            </div>
+            <div className="mocGioCa">
+              <span>Giờ ra</span>
+              <strong>{dinhDangGio(banGhiHomNay?.gioRa)}</strong>
+            </div>
+            <div className="mocGioCa">
+              <span>Giờ công hôm nay</span>
+              <strong>{banGhiHomNay?.gioRa ? `${banGhiHomNay.soGioLamThucTe} giờ` : '—'}</strong>
+            </div>
+          </div>
+
+          <div className="hangNutPhai" style={{ alignItems: 'center' }}>
+            {!banGhiHomNay && (
+              <NutBam bieuTuong={LogIn} disabled={dangChamCong} onClick={() => xuLyChamCong('checkIn')}>
+                Check-in
+              </NutBam>
+            )}
+            {banGhiHomNay && !banGhiHomNay.gioRa && (
+              <NutBam bieuTuong={LogOut} bienThe="vang" disabled={dangChamCong} onClick={() => xuLyChamCong('checkOut')}>
+                Check-out
+              </NutBam>
+            )}
+            {banGhiHomNay?.gioRa && <ChipTrangThai trangThai="DA_DUYET" nhan="Đã hoàn thành ca" kieu="chip" />}
+            <Link to="/chamCong" className="lienKet" style={{ fontSize: 13 }}>
+              Lịch công <ArrowRight size={13} style={{ verticalAlign: '-2px' }} />
+            </Link>
+          </div>
+        </div>
+      )}
+      {thongBaoChamCong && <div className={`thongBao ${thongBaoChamCong.loai}`}>{thongBaoChamCong.noiDung}</div>}
+
+      <div className="tieuDeKhoi">
+        <h2>Cá nhân của tôi</h2>
+      </div>
+      <div className="luoiBonCot">
+        <TheChiSo
+          tieuDe={`Công tháng ${thangHienTai().slice(5)}/${thangHienTai().slice(0, 4)}`}
+          giaTri={tongHopCong ? `${tongHopCong.soNgayChamCong}/${congThang.soNgayCongChuan} ngày` : '—'}
+          moTa={
+            tongHopCong
+              ? `${tongHopCong.tongGioLamThucTe} giờ · Đi muộn ${tongHopCong.soLanDiMuon} · Thiếu check-out ${tongHopCong.soNgayThieuCheckOut}`
+              : 'Đang tải lịch công...'
+          }
+          bieuTuong={Clock}
+          mauIcon={tongHopCong?.soNgayThieuCheckOut ? 'cam' : 'xanh'}
+          trangThai={!tongHopCong ? undefined : tongHopCong.soNgayThieuCheckOut ? 'canhBao' : 'thanhCong'}
+          tienDo={tyLeCong}
+          duongDan="/chamCong"
+        />
+        <TheChiSo
+          tieuDe={`Quỹ phép năm ${quyPhep?.nam ?? new Date().getFullYear()}`}
+          giaTri={quyPhep?.quy ? `${quyPhep.soNgayConLai} ngày` : '—'}
+          moTa={
+            quyPhep?.quy
+              ? `Tổng ${quyPhep.quy.tongSoNgayPhep} · Đã nghỉ ${quyPhep.quy.soNgayDaNghi} · Chờ duyệt ${quyPhep.soNgayChoDuyet}`
+              : 'Chưa cấp quỹ phép năm'
+          }
+          bieuTuong={CalendarDays}
+          mauIcon="la"
+          trangThai={!quyPhep?.quy ? undefined : quyPhep.soNgayConLai > 0 ? 'thanhCong' : 'canhBao'}
+          tienDo={tyLePhep}
+          duongDan="/nghiPhep"
+        />
+        <TheChiSo
+          tieuDe="Lương thực lĩnh gần nhất"
+          giaTri={phieuLuong ? dinhDangTien(phieuLuong.thucLinh) : '—'}
+          moTa={
+            phieuLuong
+              ? `Kỳ tháng ${String(phieuLuong.thang).padStart(2, '0')}/${phieuLuong.nam} · Công ${phieuLuong.soNgayCongThucTe}/${phieuLuong.ngayCongChuan}`
+              : 'Chưa có kỳ lương đã duyệt'
+          }
+          bieuTuong={Wallet}
+          mauIcon="vang"
+          trangThai={phieuLuong ? 'thanhCong' : undefined}
+          duongDan="/luong"
+        />
+        <TheChiSo
+          tieuDe="Đánh giá KPI gần nhất"
+          giaTri={
+            !kpiGanNhat
+              ? '—'
+              : kpiGanNhat.diemTong !== null
+                ? `${kpiGanNhat.diemTong}/10`
+                : kpiGanNhat.trangThai === 'BAN_NHAP'
+                  ? 'Cần tự chấm'
+                  : 'Chờ nghiệm thu'
+          }
+          moTa={kpiGanNhat ? kpiGanNhat.tenKyDanhGia : 'Chưa có phiếu KPI'}
+          bieuTuong={Target}
+          mauIcon={kpiGanNhat?.trangThai === 'BAN_NHAP' && kpiGanNhat?.trangThaiKy === 'DANG_MO' ? 'cam' : 'xanh'}
+          trangThai={
+            !kpiGanNhat ? undefined : kpiGanNhat.trangThai === 'BAN_NHAP' && kpiGanNhat.trangThaiKy === 'DANG_MO' ? 'canhBao' : 'thanhCong'
+          }
+          duongDan="/kpi"
+        />
+      </div>
+    </section>
+  );
+
   return (
     <div>
       <div className="dauTrang">
@@ -390,127 +508,8 @@ function TrangTongQuan() {
         </div>
       </div>
 
-      {/* 1. Banner Chấm công hôm nay & 4 Thẻ chỉ số cá nhân */}
-      {coHoSo && (
-        <section className="khoiTongQuan">
-          {homNay && (
-            <div className="the theChamCongNhanh">
-              <div className="cumThongTinCa">
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Clock size={18} color="var(--mauChinh)" />
-                    Chấm công hôm nay · {layThu(homNay.ngay)}, {dinhDangNgay(homNay.ngay)}
-                  </div>
-                  <div className="chuPhu" style={{ marginTop: 4 }}>
-                    Ca hành chính {dinhDangGio(homNay.thamSo.gioVaoCa)} – {dinhDangGio(homNay.thamSo.gioRaCa)} · Nghỉ trưa{' '}
-                    {dinhDangGio(homNay.thamSo.batDauNghiTrua)} – {dinhDangGio(homNay.thamSo.ketThucNghiTrua)}
-                  </div>
-                </div>
-                <div className="mocGioCa">
-                  <span>Giờ vào</span>
-                  <strong>{dinhDangGio(banGhiHomNay?.gioVao)}</strong>
-                </div>
-                <div className="mocGioCa">
-                  <span>Giờ ra</span>
-                  <strong>{dinhDangGio(banGhiHomNay?.gioRa)}</strong>
-                </div>
-                <div className="mocGioCa">
-                  <span>Giờ công hôm nay</span>
-                  <strong>{banGhiHomNay?.gioRa ? `${banGhiHomNay.soGioLamThucTe} giờ` : '—'}</strong>
-                </div>
-              </div>
-
-              <div className="hangNutPhai" style={{ alignItems: 'center' }}>
-                {!banGhiHomNay && (
-                  <NutBam bieuTuong={LogIn} disabled={dangChamCong} onClick={() => xuLyChamCong('checkIn')}>
-                    Check-in
-                  </NutBam>
-                )}
-                {banGhiHomNay && !banGhiHomNay.gioRa && (
-                  <NutBam bieuTuong={LogOut} bienThe="vang" disabled={dangChamCong} onClick={() => xuLyChamCong('checkOut')}>
-                    Check-out
-                  </NutBam>
-                )}
-                {banGhiHomNay?.gioRa && <ChipTrangThai trangThai="DA_DUYET" nhan="Đã hoàn thành ca" kieu="chip" />}
-                <Link to="/chamCong" className="lienKet" style={{ fontSize: 13 }}>
-                  Lịch công <ArrowRight size={13} style={{ verticalAlign: '-2px' }} />
-                </Link>
-              </div>
-            </div>
-          )}
-          {thongBaoChamCong && <div className={`thongBao ${thongBaoChamCong.loai}`}>{thongBaoChamCong.noiDung}</div>}
-
-          <div className="tieuDeKhoi">
-            <h2>Cá nhân của tôi</h2>
-          </div>
-          <div className="luoiBonCot">
-            <TheChiSo
-              tieuDe={`Công tháng ${thangHienTai().slice(5)}/${thangHienTai().slice(0, 4)}`}
-              giaTri={tongHopCong ? `${tongHopCong.soNgayChamCong}/${congThang.soNgayCongChuan} ngày` : '—'}
-              moTa={
-                tongHopCong
-                  ? `${tongHopCong.tongGioLamThucTe} giờ · Đi muộn ${tongHopCong.soLanDiMuon} · Thiếu check-out ${tongHopCong.soNgayThieuCheckOut}`
-                  : 'Đang tải lịch công...'
-              }
-              bieuTuong={Clock}
-              mauIcon={tongHopCong?.soNgayThieuCheckOut ? 'cam' : 'xanh'}
-              trangThai={!tongHopCong ? undefined : tongHopCong.soNgayThieuCheckOut ? 'canhBao' : 'thanhCong'}
-              tienDo={tyLeCong}
-              duongDan="/chamCong"
-            />
-            <TheChiSo
-              tieuDe={`Quỹ phép năm ${quyPhep?.nam ?? new Date().getFullYear()}`}
-              giaTri={quyPhep?.quy ? `${quyPhep.soNgayConLai} ngày` : '—'}
-              moTa={
-                quyPhep?.quy
-                  ? `Tổng ${quyPhep.quy.tongSoNgayPhep} · Đã nghỉ ${quyPhep.quy.soNgayDaNghi} · Chờ duyệt ${quyPhep.soNgayChoDuyet}`
-                  : 'Chưa cấp quỹ phép năm'
-              }
-              bieuTuong={CalendarDays}
-              mauIcon="la"
-              trangThai={!quyPhep?.quy ? undefined : quyPhep.soNgayConLai > 0 ? 'thanhCong' : 'canhBao'}
-              tienDo={tyLePhep}
-              duongDan="/nghiPhep"
-            />
-            <TheChiSo
-              tieuDe="Lương thực lĩnh gần nhất"
-              giaTri={phieuLuong ? dinhDangTien(phieuLuong.thucLinh) : '—'}
-              moTa={
-                phieuLuong
-                  ? `Kỳ tháng ${String(phieuLuong.thang).padStart(2, '0')}/${phieuLuong.nam} · Công ${phieuLuong.soNgayCongThucTe}/${phieuLuong.ngayCongChuan}`
-                  : 'Chưa có kỳ lương đã duyệt'
-              }
-              bieuTuong={Wallet}
-              mauIcon="vang"
-              trangThai={phieuLuong ? 'thanhCong' : undefined}
-              duongDan="/luong"
-            />
-            <TheChiSo
-              tieuDe="Đánh giá KPI gần nhất"
-              giaTri={
-                !kpiGanNhat
-                  ? '—'
-                  : kpiGanNhat.diemTong !== null
-                    ? `${kpiGanNhat.diemTong}/10`
-                    : kpiGanNhat.trangThai === 'BAN_NHAP'
-                      ? 'Cần tự chấm'
-                      : 'Chờ nghiệm thu'
-              }
-              moTa={kpiGanNhat ? kpiGanNhat.tenKyDanhGia : 'Chưa có phiếu KPI'}
-              bieuTuong={Target}
-              mauIcon={kpiGanNhat?.trangThai === 'BAN_NHAP' && kpiGanNhat?.trangThaiKy === 'DANG_MO' ? 'cam' : 'xanh'}
-              trangThai={
-                !kpiGanNhat
-                  ? undefined
-                  : kpiGanNhat.trangThai === 'BAN_NHAP' && kpiGanNhat.trangThaiKy === 'DANG_MO'
-                    ? 'canhBao'
-                    : 'thanhCong'
-              }
-              duongDan="/kpi"
-            />
-          </div>
-        </section>
-      )}
+      {/* 1. Banner Chấm công hôm nay & 4 Thẻ chỉ số cá nhân (Giám đốc ưu tiên hiển thị khối Điều hành ở trên) */}
+      {!laGiamDoc && khoiCaNhan}
 
       {/* 2. Quản lý bộ phận & Điều hành toàn công ty (giamDoc, HR, quanLy) */}
       {xemQuanTri && (
@@ -689,6 +688,9 @@ function TrangTongQuan() {
           </div>
         </section>
       )}
+
+      {/* 2b. Với Giám đốc: hiển thị khối Chấm công & Cá nhân sau khối Điều hành toàn công ty */}
+      {laGiamDoc && khoiCaNhan}
 
       {/* 3. Hoạt động gần đây của cá nhân (Chấm công 5 ngày gần nhất & Đơn nghỉ phép của tôi — hiển thị cho nhân viên không kiêm quản trị để trang đầy đặn) */}
       {coHoSo && !xemQuanTri && !laAdmin && (

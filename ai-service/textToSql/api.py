@@ -23,6 +23,8 @@ class YeuCauTruyVan(BaseModel):
 
 @router.post("/truyVan")
 def truyVan(yeuCau: YeuCauTruyVan):
+    if not yeuCau.cauHoi.strip():
+        raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
     try:
         data = xuLyBaoCao(
             yeuCau.cauHoi,

@@ -20,7 +20,7 @@ async function layPhongBanQuanLy(nhanVienId, ketNoi = pool) {
 // khoaChiaSe: trong transaction duyệt đơn, LOCK IN SHARE MODE để HR không đổi trưởng/cây phòng ban giữa lúc duyệt
 async function layCayPhongBan(ketNoi = pool, khoaChiaSe = false) {
   const [dong] = await ketNoi.query(
-    `SELECT pb.id, pb.phongBanChaId, pb.trangThai, pb.truongBoPhanId, t.maNhanVien AS maTruong, t.hoVaTen AS tenTruong,
+    `SELECT pb.id, pb.tenPhongBan, pb.phongBanChaId, pb.trangThai, pb.truongBoPhanId, t.maNhanVien AS maTruong, t.hoVaTen AS tenTruong,
             t.trangThaiLamViec AS trangThaiTruong,
             EXISTS (SELECT 1 FROM nguoidungvaitro ndvt
                       JOIN vaitro vt ON vt.id = ndvt.vaiTroId

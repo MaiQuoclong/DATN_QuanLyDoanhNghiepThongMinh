@@ -570,3 +570,53 @@ describe('Tài khoản chưa gắn hồ sơ nhân viên', () => {
     expect(await lay('dondexuatnghiphep')).toBe(truoc);
   });
 });
+
+describe('Chỉnh sửa trực tiếp trên thẻ bản nháp (Inline Edit)', () => {
+  test('xác nhận bản nháp nghỉ phép kèm thamSoChinhSua áp dụng giá trị mới và bỏ qua nhanVienId/trangThai giả mạo', async () => {
+    await capQuy(NGUOI_DUNG.nhanvien);
+    const id = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', NGHI);
+    const res = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({
+      thamSoChinhSua: {
+        ngayBatDau: NGAY_NGHI_KE,
+        ngayKetThuc: NGAY_NGHI_KE,
+        nuaNgay: true,
+        lyDo: 'Đổi sang nghỉ sáng việc riêng',
+        nhanVienId: 2,
+        trangThai: 'DA_DUYET',
+      },
+    });
+    expect(res.status).toBe(201);
+    const [[don]] = await pool.execute('SELECT * FROM dondexuatnghiphep WHERE id = ?', [res.body.data.id]);
+    expect(don.nhanVienId).toBe(NGUOI_DUNG.nhanvien);
+    expect(don.trangThai).toBe('CHO_DUYET');
+    expect(Number(don.soNgayNghi)).toBe(0.5);
+    expect(don.lyDo).toBe('Đổi sang nghỉ sáng việc riêng');
+  });
+
+  test('thamSoChinhSua sai kiểu (mảng hoặc lý do số) trả 400 và giữ bản nháp ở CHO_XAC_NHAN', async () => {
+    const id = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', NGHI);
+    const r1 = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({ thamSoChinhSua: ['invalid'] });
+    expect(r1.status).toBe(400);
+    expect(kho.get(id)?.trangThai).toBe('CHO_XAC_NHAN');
+    const r2 = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({ thamSoChinhSua: { lyDo: 12345 } });
+    expect(r2.status).toBe(400);
+    expect(kho.get(id)?.trangThai).toBe('CHO_XAC_NHAN');
+  });
+
+  test('chỉnh sửa inline yêu cầu điều chỉnh công (xóa trống giờ ra và sửa lý do)', async () => {
+    const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', DIEU_CHINH);
+    const res = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({
+      thamSoChinhSua: {
+        ngayCanDieuChinh: NGAY_DIEU_CHINH,
+        gioVaoDeXuat: '08:15',
+        gioRaDeXuat: '   ',
+        lyDoGiaiTrinh: 'Bổ sung giờ vào sáng do kẹt xe',
+      },
+    });
+    expect(res.status).toBe(201);
+    const [[yc]] = await pool.execute('SELECT * FROM yeucaudieuchinhchamcong WHERE id = ?', [res.body.data.id]);
+    expect(yc.gioVaoDeXuat).toBe('08:15:00');
+    expect(yc.gioRaDeXuat).toBeNull();
+    expect(yc.lyDoGiaiTrinh).toBe('Bổ sung giờ vào sáng do kẹt xe');
+  });
+});

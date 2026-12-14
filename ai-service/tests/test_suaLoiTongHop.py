@@ -48,3 +48,60 @@ def test_rag_giu_trich_dan_khi_neu_ro_dieu_khoan():
     vanBan, nguon = hoiDap.hauKiemTrichDan(traLoi, doan)
     assert "[1]" in vanBan
     assert len(nguon) == 1
+
+
+def test_moTaSchema_co_join_hints_chong_nhan_ban_dong():
+    from textToSql import moTaSchema
+
+    toanCongTy = moTaSchema.moTaChoLlm(moTaSchema.TOAN_CONG_TY)
+    assert "Quy tắc JOIN chuẩn" in toanCongTy
+    assert "KHÔNG JOIN hopdonglaodong cùng phieuluongnhanvien" in toanCongTy
+
+    phongBan = moTaSchema.moTaChoLlm(moTaSchema.PHONG_BAN)
+    assert "Quy tắc JOIN chuẩn" in phongBan
+    assert "lichsuhopdong" not in phongBan
+
+    caNhan = moTaSchema.moTaChoLlm(moTaSchema.CA_NHAN)
+    assert "Quy tắc JOIN chuẩn" in caNhan
+    assert "lichsuhopdong" not in caNhan
+
+    heThong = moTaSchema.moTaChoLlm(moTaSchema.HE_THONG)
+    assert "phieuluongnhanvien" not in heThong
+    assert "Quy tắc JOIN chuẩn" not in heThong
+    assert moTaSchema.moTaChoLlm("KHONG_HOP_LE") == ""
+
+
+def test_baoCao_tu_choi_cau_hoi_chi_khoang_trang(monkeypatch):
+    khoaTest = "khoa-test-ci-du-32-ky-tu-an-toan-2026"
+    monkeypatch.setenv("AI_SERVICE_KEY", khoaTest)
+    client = TestClient(main.app)
+    res = client.post(
+        "/noiBo/baoCao/truyVan",
+        json={"cauHoi": "     ", "cheDoPhamVi": "TOAN_CONG_TY", "ngayHienTai": "2026-12-14"},
+        headers={"X-Khoa-Noi-Bo": khoaTest},
+    )
+    assert res.status_code == 400
+
+
+def test_huy_ban_nhap_bang_chat_chuyen_trang_thai_huy():
+    from functionCalling import trichXuat
+
+    dangDo = {"nguon": "BAN_NHAP", "banNhapId": 99, "loaiDon": "NGHI_PHEP", "thamSo": {}}
+    with (
+        patch("functionCalling.trichXuat._ngocCanhDangDo", return_value=dangDo),
+        patch("lichSu.khoLichSu.chuyenTrangThaiBanNhap") as mockChuyen,
+        patch(
+            "lichSu.khoLichSu.themLuotHoiDap",
+            return_value={"tinNhanId": 11, "thoiGian": "2026-12-14T00:00:00Z"},
+        ),
+    ):
+        kq = trichXuat.xuLy(
+            phienId=1,
+            dauPhien="dau-phien",
+            nguoiDungId=1,
+            cauHoi="thôi không tạo nữa",
+            ngayHienTai="2026-12-14",
+            loaiNghiPhep=[],
+        )
+    assert kq["loaiPhanHoi"] == "TRA_LOI"
+    mockChuyen.assert_called_once_with(99, 1, "CHO_XAC_NHAN", "HUY")
