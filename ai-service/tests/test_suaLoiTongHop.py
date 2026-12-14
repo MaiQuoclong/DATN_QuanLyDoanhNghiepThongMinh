@@ -71,14 +71,14 @@ def test_moTaSchema_co_join_hints_chong_nhan_ban_dong():
     assert moTaSchema.moTaChoLlm("KHONG_HOP_LE") == ""
 
 
-def test_baoCao_tu_choi_cau_hoi_chi_khoang_trang():
-    import cauHinh
-
+def test_baoCao_tu_choi_cau_hoi_chi_khoang_trang(monkeypatch):
+    khoaTest = "khoa-test-ci-du-32-ky-tu-an-toan-2026"
+    monkeypatch.setenv("AI_SERVICE_KEY", khoaTest)
     client = TestClient(main.app)
     res = client.post(
         "/noiBo/baoCao/truyVan",
         json={"cauHoi": "     ", "cheDoPhamVi": "TOAN_CONG_TY", "ngayHienTai": "2026-12-14"},
-        headers={"X-Khoa-Noi-Bo": cauHinh.layCauHinh().khoaNoiBo},
+        headers={"X-Khoa-Noi-Bo": khoaTest},
     )
     assert res.status_code == 400
 
