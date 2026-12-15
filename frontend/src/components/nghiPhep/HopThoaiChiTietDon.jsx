@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import goiApi from '../../services/goiApi';
-import { useXacThuc } from '../../context/NguCanhXacThuc';
 import ChipTrangThai from '../ChipTrangThai';
 import HopThoai from '../HopThoai';
 import HopThoaiBieuMau from '../HopThoaiBieuMau';
@@ -13,17 +12,13 @@ import { dinhDangNgay, dinhDangThoiGian, moTaNguoiDuyetDuKien } from '../../util
 // 'duyet': người có quyền theo chuỗi duyệt (don.duocDuyet do backend tính) thấy Duyệt / Từ chối;
 // HR / Giám đốc / Quản lý được hủy đơn đã duyệt khi công tháng chưa chốt (hoàn quỹ phép năm).
 function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
-  const { nguoiDung } = useXacThuc();
   const [loi, setLoi] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [dangTuChoi, setDangTuChoi] = useState(false);
   const [dangHuyDaDuyet, setDangHuyDaDuyet] = useState(false);
   const [dangXacNhanHuy, setDangXacNhanHuy] = useState(false);
-  const coQuyenHuyDaDuyet =
-    cheDo === 'duyet' &&
-    don.trangThai === 'DA_DUYET' &&
-    don.nhanVienId !== nguoiDung?.nhanVienId &&
-    (nguoiDung?.vaiTro ?? []).some((vt) => ['HR', 'giamDoc', 'quanLy'].includes(vt));
+  // Cờ duocHuyDaDuyet do backend tính (rà soát A3: quanLy chỉ hủy đơn do chính mình duyệt)
+  const coQuyenHuyDaDuyet = cheDo === 'duyet' && don.trangThai === 'DA_DUYET' && Boolean(don.duocHuyDaDuyet);
 
   const thucHien = async (hanhDong) => {
     setDangGui(true);

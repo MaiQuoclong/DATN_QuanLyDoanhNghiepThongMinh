@@ -27,7 +27,7 @@ import { locPhongBanTrongPhamVi } from '../utils/phongBan';
 import ChipTrangThai from '../components/ChipTrangThai';
 import NutBam from '../components/NutBam';
 import BangDuLieu from '../components/BangDuLieu';
-import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, dinhDangTien, layThu, thangHienTai } from '../utils/dinhDang';
+import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, dinhDangTien, layThu, namHienTai, thangHienTai } from '../utils/dinhDang';
 import { tenHanhDong } from '../utils/nhanHanhDong';
 import './TrangTongQuan.css';
 
@@ -209,7 +209,7 @@ function TrangTongQuan() {
   useEffect(() => {
     taiChamCongCaNhan();
     if (!coHoSo) return;
-    const namNay = new Date().getFullYear();
+    const namNay = namHienTai();
     goiApi
       .get('/quyPhep/cuaToi')
       .then((kq) => setQuyPhep(kq.data))
@@ -235,7 +235,7 @@ function TrangTongQuan() {
   useEffect(() => {
     if (!xemQuanTri) return;
     const thang = thangHienTai();
-    const namNay = new Date().getFullYear();
+    const namNay = namHienTai();
 
     goiApi
       .get('/phongBan')
@@ -246,14 +246,15 @@ function TrangTongQuan() {
       .then((kq) => setBangCongQuanLy(kq.data))
       .catch(() => {});
     goiApi
-      .get('/dieuChinhCong', { params: { trangThai: 'CHO_DUYET', trang: 1, kichThuoc: 20 } })
-      .then((kq) => setDieuChinhCho((kq.data?.items ?? []).filter((yc) => yc.duocDuyet)))
+      // Rà soát B5: backend lọc chiDuocDuyet trước khi phân trang → khung không rỗng khi thẻ báo > 0
+      .get('/dieuChinhCong', { params: { trangThai: 'CHO_DUYET', chiDuocDuyet: 1, trang: 1, kichThuoc: 20 } })
+      .then((kq) => setDieuChinhCho(kq.data?.items ?? []))
       .catch(() => {});
 
     if (laGiamDoc || laQuanLy) {
       goiApi
-        .get('/donNghiPhep', { params: { trangThai: 'CHO_DUYET', trang: 1, kichThuoc: 20 } })
-        .then((kq) => setDonChoDuyet((kq.data?.items ?? []).filter((d) => d.duocDuyet)))
+        .get('/donNghiPhep', { params: { trangThai: 'CHO_DUYET', chiDuocDuyet: 1, trang: 1, kichThuoc: 20 } })
+        .then((kq) => setDonChoDuyet(kq.data?.items ?? []))
         .catch(() => {});
     }
 
@@ -274,9 +275,13 @@ function TrangTongQuan() {
   const chiLaQuanLy = laQuanLy && !laHR && !laGiamDoc;
   useEffect(() => {
     if (!chiLaQuanLy) return;
-    goiApi
-      .get('/deXuatKhenThuongKyLuat', { params: { trangThai: 'CHO_DUYET', trang: 1, kichThuoc: 1 } })
-      .then((kq) => setSoDeXuatDaGui(kq.data?.phanTrang?.tongSo ?? 0))
+    // Rà soát B6: "chờ xử lý" gồm cả chờ HR xem xét (CHO_DUYET) lẫn đã trình chờ Giám đốc ký (CHO_KY)
+    const dem = (trangThai) =>
+      goiApi
+        .get('/deXuatKhenThuongKyLuat', { params: { trangThai, trang: 1, kichThuoc: 1 } })
+        .then((kq) => kq.data?.phanTrang?.tongSo ?? 0);
+    Promise.all([dem('CHO_DUYET'), dem('CHO_KY')])
+      .then(([choDuyet, choKy]) => setSoDeXuatDaGui(choDuyet + choKy))
       .catch(() => {});
   }, [chiLaQuanLy, viec?.theoLoai]);
 
@@ -415,7 +420,7 @@ function TrangTongQuan() {
           duongDan="/chamCong"
         />
         <TheChiSo
-          tieuDe={`Quỹ phép năm ${quyPhep?.nam ?? new Date().getFullYear()}`}
+          tieuDe={`Quỹ phép năm ${quyPhep?.nam ?? namHienTai()}`}
           giaTri={quyPhep?.quy ? `${quyPhep.soNgayConLai} ngày` : '—'}
           moTa={
             quyPhep?.quy

@@ -67,20 +67,32 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
         // E3: Tự động tách đơn vắt qua 2 năm thành 2 đơn hợp lệ (năm đầu → 31/12, 01/01 → năm sau)
         const namDau = giaTri.ngayBatDau.slice(0, 4);
         const namSau = giaTri.ngayKetThuc.slice(0, 4);
-        await goiApi.post('/donNghiPhep', {
+        const kq1 = await goiApi.post('/donNghiPhep', {
           loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
           ngayBatDau: giaTri.ngayBatDau,
           ngayKetThuc: `${namDau}-12-31`,
           nuaNgay: false,
           lyDo: giaTri.lyDo,
         });
-        const kq2 = await goiApi.post('/donNghiPhep', {
-          loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
-          ngayBatDau: `${namSau}-01-01`,
-          ngayKetThuc: giaTri.ngayKetThuc,
-          nuaNgay: false,
-          lyDo: giaTri.lyDo,
-        });
+        let kq2;
+        try {
+          kq2 = await goiApi.post('/donNghiPhep', {
+            loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
+            ngayBatDau: `${namSau}-01-01`,
+            ngayKetThuc: giaTri.ngayKetThuc,
+            nuaNgay: false,
+            lyDo: giaTri.lyDo,
+          });
+        } catch (loiDon2) {
+          // Rà soát A5: đơn năm đầu đã tạo → đóng form và báo rõ, tránh gửi lại bị 409 chồng lấn với đơn 1
+          onDaGui({
+            ...kq1,
+            message:
+              `Đã tạo đơn ${kq1.data?.maDon ?? ''} cho năm ${namDau}, nhưng đơn năm ${namSau} lỗi: ${loiDon2.message}. ` +
+              `Vui lòng tạo lại đơn từ 01/01/${namSau}.`,
+          });
+          return;
+        }
         onDaGui({ ...kq2, message: `Đã tự động tách và gửi 2 đơn nghỉ phép cho năm ${namDau} và năm ${namSau}` });
         return;
       }

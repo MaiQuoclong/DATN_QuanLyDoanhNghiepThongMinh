@@ -224,7 +224,9 @@ function TrangDanhSachNhanVien() {
               <NutBam bienThe="phu" onClick={() => dieuHuong(`/nhanSu/danhSach/${taiKhoanMoi.nhanVien.id}`)}>
                 Xem hồ sơ
               </NutBam>
-              <NutBam onClick={() => dieuHuong(`/nhanSu/hopDong?tao=1`)}>Lập hợp đồng ngay</NutBam>
+              <NutBam onClick={() => dieuHuong('/nhanSu/hopDong?tao=1', { state: { nhanVien: taiKhoanMoi.nhanVien } })}>
+                Lập hợp đồng ngay
+              </NutBam>
             </>
           }
         >

@@ -175,6 +175,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
       )}
       {dangLap && (
         <HopThoaiLapHopDong
+          nhanVien={dangLap?.nhanVien}
           onDong={() => setDangLap(false)}
           onDaTao={(hd) => {
             setDangLap(false);
@@ -225,9 +226,10 @@ function TrangHopDong() {
   const [dangLap, setDangLap] = useState(false);
 
   useMoKhiCoThamSo(
-    useCallback(() => {
+    useCallback((state) => {
       setTab('congTy');
-      setDangLap(true);
+      // Rà soát B3: mở từ "Lập hợp đồng ngay" sau khi thêm nhân viên → chọn sẵn nhân viên vừa tạo
+      setDangLap(state?.nhanVien ? { nhanVien: state.nhanVien } : true);
     }, []),
     laHR && coHoSo,
   );

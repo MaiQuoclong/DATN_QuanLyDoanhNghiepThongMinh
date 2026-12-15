@@ -59,14 +59,33 @@ export function locThamSo(thamSo) {
   return Object.fromEntries(Object.entries(thamSo).filter(([, giaTri]) => giaTri !== '' && giaTri !== undefined && giaTri !== null));
 }
 
+// Chữ cái đầu của họ và tên (avatar chữ): "Lê Văn Quản" -> "LQ"
+export function layChuCaiDau(hoVaTen = '') {
+  const tu = hoVaTen.trim().split(/\s+/);
+  return ((tu[0]?.[0] ?? '') + (tu.length > 1 ? tu.at(-1)[0] : '')).toUpperCase() || '?';
+}
+
 // 'HH:MM:SS' -> 'HH:MM'
 export function dinhDangGio(giaTri) {
   return giaTri ? String(giaTri).slice(0, 5) : '—';
 }
 
-// Tháng hiện tại 'YYYY-MM' theo giờ máy người dùng
+// Rà soát E: "hôm nay" theo múi giờ công ty (Asia/Ho_Chi_Minh, khớp máy chủ), không theo múi giờ trình duyệt
+const MUI_GIO_CONG_TY = 'Asia/Ho_Chi_Minh';
+
+// Ngày hôm nay 'YYYY-MM-DD' theo giờ Việt Nam
+export function ngayHomNay() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: MUI_GIO_CONG_TY });
+}
+
+// Năm hiện tại theo giờ Việt Nam
+export function namHienTai() {
+  return Number(ngayHomNay().slice(0, 4));
+}
+
+// Tháng hiện tại 'YYYY-MM' theo giờ Việt Nam
 export function thangHienTai() {
-  return new Date().toLocaleDateString('sv-SE').slice(0, 7);
+  return ngayHomNay().slice(0, 7);
 }
 
 const THU_TRONG_TUAN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];

@@ -110,7 +110,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
               try {
                 await luuTuCham();
               } catch (e) {
-                if (e?.code !== 400 || !String(e?.message || '').includes('Không có thông tin nào thay đổi')) throw e;
+                if (e?.code !== 400 || e?.maLoi !== 'KHONG_CO_THAY_DOI') throw e;
               }
               return goiApi.post(`/phieuDanhGiaKPI/${phieu.id}/guiDuyet`);
             })

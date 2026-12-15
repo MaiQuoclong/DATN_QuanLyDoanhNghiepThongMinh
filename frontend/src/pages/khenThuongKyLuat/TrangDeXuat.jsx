@@ -11,7 +11,7 @@ import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
-import { dinhDangThoiGian, dinhDangTien, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
+import { dinhDangThoiGian, dinhDangTien, locThamSo, ngayHomNay, thanhLuaChon } from '../../utils/dinhDang';
 import { NHAN_LOAI_KTKL } from './TrangQuyetDinh';
 import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
 
@@ -338,8 +338,8 @@ function TrangDeXuat() {
         <HopThoaiBieuMau
           tieuDe={`Ký quyết định từ đề xuất #${dangXem.id}`}
           moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}.`}
-          giaTriBanDau={{ ngayBanHanh: new Date().toLocaleDateString('en-CA') }}
-          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || new Date().toLocaleDateString('en-CA'), thongTinThang)}
+          giaTriBanDau={{ ngayBanHanh: ngayHomNay() }}
+          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || ngayHomNay(), thongTinThang)}
           truong={[
             { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true },
             { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN', rongHet: true },

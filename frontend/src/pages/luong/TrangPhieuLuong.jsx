@@ -4,9 +4,9 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import HopThoai from '../../components/HopThoai';
 import ChiTietPhieuLuong from '../../components/luong/ChiTietPhieuLuong';
-import { dinhDangTien } from '../../utils/dinhDang';
+import { dinhDangTien, namHienTai as layNamHienTai } from '../../utils/dinhDang';
 
-const namHienTai = new Date().getFullYear();
+const namHienTai = layNamHienTai();
 
 // Tab Phiếu lương (mọi vai trò): phiếu của chính mình, chỉ hiện khi bảng lương đã được giám đốc duyệt
 function TrangPhieuLuong() {

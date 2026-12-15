@@ -14,7 +14,7 @@ import ThanhLoc from '../../components/ThanhLoc';
 import TheThongKe from '../../components/TheThongKe';
 import BangCongNgay from '../../components/chamCong/BangCongNgay';
 import { ChuThichThoiGian } from '../../components/chamCong/ThanhThoiGianCong';
-import { dinhDangThoiGian, locThamSo, thangHienTai } from '../../utils/dinhDang';
+import { dinhDangThoiGian, locThamSo, ngayHomNay, thangHienTai } from '../../utils/dinhDang';
 
 const COT_BANG_CONG = [
   {
@@ -69,7 +69,8 @@ function HopThoaiCongNhanVien({ nhanVienId, thang, daChot, laHR, laNguoiDuyetOt,
 
   const chonBanGhi = (banGhi) => {
     if (daChot) return;
-    if (laHR && !banGhi.gioRa) {
+    // Rà soát B4: dòng hôm nay đang trong ca (chưa check-out) chưa phải thiếu check-out
+    if (laHR && !banGhi.gioRa && banGhi.ngayChamCong < ngayHomNay()) {
       setBanGhiXuLy({ loai: 'thieuCheckOut', banGhi });
     } else if (laNguoiDuyetOt && banGhi.trangThai === 'CHO_DUYET_OT') {
       setBanGhiXuLy({ loai: 'duyetOt', banGhi });

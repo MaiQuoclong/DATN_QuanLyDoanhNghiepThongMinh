@@ -148,6 +148,7 @@ function TrangTaiLieuQuyChe() {
           <NutBam bienThe="ma" bieuTuong={Download} onClick={() => taiVe(d)} disabled={d.kichThuocTep === null} title="Tải về">
             Tải về
           </NutBam>
+          {/* Rà soát B7 (chủ đích): tải lên/cập nhật ghi nguoiTaiLenId nên cần hồ sơ; lập chỉ mục/xóa không ghi người tải lên */}
           {laHR && Boolean(nguoiDung.nhanVienId) && (
             <NutBam bienThe="ma" bieuTuong={RefreshCw} onClick={() => setDangCapNhat(d)} title="Cập nhật phiên bản tệp mới">
               Cập nhật tệp

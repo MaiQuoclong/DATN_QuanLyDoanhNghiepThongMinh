@@ -1,10 +1,5 @@
 import ChipTrangThai from './ChipTrangThai';
-import { dinhDangNgay, NHAN_GIOI_TINH } from '../utils/dinhDang';
-
-export function layChuCaiDau(hoVaTen = '') {
-  const tu = hoVaTen.trim().split(/\s+/);
-  return ((tu[0]?.[0] ?? '') + (tu.length > 1 ? tu.at(-1)[0] : '')).toUpperCase() || '?';
-}
+import { dinhDangNgay, layChuCaiDau, NHAN_GIOI_TINH } from '../utils/dinhDang';
 
 // Đầu hồ sơ: avatar chữ cái, tên, chip trạng thái lao động, mã NV - vị trí
 export function DauHoSo({ hoSo }) {

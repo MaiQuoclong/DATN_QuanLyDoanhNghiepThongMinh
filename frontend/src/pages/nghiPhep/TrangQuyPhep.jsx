@@ -10,13 +10,13 @@ import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
-import { locThamSo } from '../../utils/dinhDang';
+import { locThamSo, namHienTai as layNamHienTai } from '../../utils/dinhDang';
 
 const CO_KHONG = [
   { giaTri: 'true', nhan: 'Có' },
   { giaTri: 'false', nhan: 'Không' },
 ];
-const namHienTai = new Date().getFullYear();
+const namHienTai = layNamHienTai();
 
 // ===================== Quỹ phép =====================
 
