@@ -43,7 +43,11 @@ const truongDeXuat = ({ coNhanVien, dsNguoiKy, boQuaNhanVienId }) => [
           nhan: 'Nhân viên',
           kieu: 'nhanVien',
           batBuoc: true,
-          locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+          locNhanVien: (g) => ({
+            // E6: Khen thưởng cho phép chọn cả NV TAM_NGHI (thành tích kỳ trước); Kỷ luật chỉ THU_VIEC/CHINH_THUC
+            trangThai: g.loaiDeXuat === 'KY_LUAT' ? ['THU_VIEC', 'CHINH_THUC'] : ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'],
+            ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}),
+          }),
         },
       ]
     : []),
@@ -61,8 +65,8 @@ const khacGoc = (goc) => (k, v) => (k === 'soTienDeXuat' ? Number(v || 0) !== Nu
 function TrangDeXuat() {
   const { nguoiDung } = useXacThuc();
   const coHoSo = Boolean(nguoiDung?.nhanVienId);
-  const laHR = nguoiDung.vaiTro.includes('HR');
-  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const laHR = nguoiDung.vaiTro.includes('HR') && coHoSo;
+  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc') && coHoSo;
   const duocTao = coHoSo && (laHR || nguoiDung.vaiTro.some((v) => ['quanLy', 'giamDoc'].includes(v)));
   const [kq, setKq] = useState(null);
   const [tuKhoa, setTuKhoa] = useState('');

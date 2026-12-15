@@ -65,6 +65,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   // Khóa nút khi đang gửi để bấm đúp không gửi 2 lần (lần 2 bị 409 che mất thông báo thành công)
   const [dangGui, setDangGui] = useState(false);
   const thucHien = async (hanhDong) => {
+    if (dangGui) return;
     setDangGui(true);
     try {
       const kq = await goiApi.post(`/bangLuong/${bangId}/${hanhDong}`);

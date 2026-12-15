@@ -308,7 +308,7 @@ function TrangTaiKhoan() {
         <HopThoaiBieuMau
           tieuDe={`Sửa email của ${dangChon.tenDangNhap}`}
           giaTriBanDau={{ email: dangChon.email ?? '' }}
-          truong={[{ ten: 'email', nhan: 'Email mới', batBuoc: true, rongHet: true }]}
+          truong={[{ ten: 'email', nhan: 'Email mới', kieu: 'email', batBuoc: true, rongHet: true }]}
           nhanNutGui="Lưu email"
           onGui={async (g) => {
             await goiApi.patch(`/nguoiDung/${dangChon.nguoiDungId}`, g);

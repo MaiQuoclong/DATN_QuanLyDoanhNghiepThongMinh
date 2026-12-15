@@ -352,7 +352,7 @@ function BangLoaiNghiPhep({ laHR }) {
           moTa={
             <>
               Trạng thái: {dangSua.trangThai === 'DANG_AP_DUNG' ? 'đang áp dụng' : 'ngừng áp dụng'}.{' '}
-              <button type="button" className="lienKet" onClick={() => doiTrangThai(dangSua)}>
+              <button type="button" className="lienKet" disabled={dangDoiTrangThai} onClick={() => doiTrangThai(dangSua)}>
                 {dangSua.trangThai === 'DANG_AP_DUNG' ? 'Ngừng áp dụng' : 'Áp dụng lại'}
               </button>
             </>

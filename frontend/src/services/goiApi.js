@@ -19,6 +19,9 @@ const MA_LOI_CAN_DOI_MAT_KHAU = 'CAN_DOI_MAT_KHAU';
 goiApi.interceptors.response.use(
   (phanHoi) => phanHoi.data,
   async (loi) => {
+    if (axios.isCancel(loi)) {
+      return Promise.reject(loi);
+    }
     let body = loi.response?.data;
     // Request responseType 'blob' (tải tệp): body lỗi là Blob JSON -> đọc lại để xét thông báo và trả message
     if (body instanceof Blob) {

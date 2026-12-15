@@ -17,6 +17,7 @@ function TheChamCongHomNay({ homNay, onDaChamCong }) {
   const banGhi = homNay?.banGhi;
 
   const cham = async (loai) => {
+    if (dangGui) return;
     setDangGui(true);
     setThongBao(null);
     try {

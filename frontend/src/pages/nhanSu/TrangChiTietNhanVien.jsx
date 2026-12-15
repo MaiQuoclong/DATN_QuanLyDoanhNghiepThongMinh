@@ -267,7 +267,7 @@ function ChiTietNhanVien({ id }) {
               kieu: 'select',
               batBuoc: true,
               rongHet: true,
-              luaChon: CHUYEN_TRANG_THAI[hoSo.trangThaiLamViec].map((tt) => ({ giaTri: tt, nhan: NHAN_TRANG_THAI_LAM_VIEC[tt] })),
+              luaChon: (CHUYEN_TRANG_THAI[hoSo.trangThaiLamViec] ?? []).map((tt) => ({ giaTri: tt, nhan: NHAN_TRANG_THAI_LAM_VIEC[tt] })),
             },
             { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea' },
           ]}
