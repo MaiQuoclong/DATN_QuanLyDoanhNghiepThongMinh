@@ -565,7 +565,8 @@ def test_csdlThat_phamViQuanLy(csdlThat):
 @canCsdl
 def test_csdlThat_maxStatementTime(csdlThat, monkeypatch):
     monkeypatch.setenv("THOI_GIAN_TRUY_VAN_GIAY", "1")
-    sql = kt("SELECT COUNT(*) FROM banghichamcong a, banghichamcong b, banghichamcong c")
+    # Gọi thẳng ketNoiCsdl để test lớp giới hạn thời gian MariaDB (max_statement_time), không đi qua bộ chặn tích Đề-các
+    sql = "SELECT COUNT(*) FROM banghichamcong a, banghichamcong b, banghichamcong c"
     with pytest.raises(ketNoiCsdl.LoiTruyVan) as loi:
         ketNoiCsdl.chayTruyVan(sql, 200)
     assert loi.value.quaThoiGian
@@ -680,7 +681,7 @@ CAC_CAU_LACH = [
     "SELECT * FROM PHIEULUONGNHANVIEN",
     "WITH x AS (SELECT * FROM phieuluongnhanvien) SELECT * FROM x",
     "SELECT nhanVienId FROM phieuluongnhanvien UNION SELECT nhanVienId FROM hopdonglaodong",
-    "SELECT a.nhanVienId, b.id FROM phieuluongnhanvien a, hopdonglaodong b",
+    "SELECT a.nhanVienId, b.id FROM phieuluongnhanvien a, hopdonglaodong b WHERE a.nhanVienId = b.nhanVienId",
     "SELECT * FROM (SELECT * FROM (SELECT * FROM (SELECT * FROM phieuluongnhanvien) t1) t2) t3",
     "SELECT * FROM quanlydoanhnghiepthongminh.phieuluongnhanvien",
     "SELECT * FROM QuanLyDoanhNghiepThongMinh.`phieuluongnhanvien` p",
@@ -963,3 +964,25 @@ def test_quanLyDeXuatKtklChiDoMinhTao_khongXemVeChinhMinh():
     assert "-1" in kiemTraVaVietLai("SELECT * FROM dexuatkhenthuongkyluat", PB, [3], 200, None)
     with pytest.raises(LoiSqlKhongHopLe):
         kiemTraVaVietLai("SELECT * FROM dexuatkhenthuongkyluat", "CA_NHAN", [], 200, 7)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM phongban a, phongban b",
+        "SELECT * FROM phongban a JOIN phongban b",
+        "SELECT * FROM phongban a, phongban b WHERE 1 = 1",
+        "SELECT * FROM phongban a JOIN phongban b WHERE a.id > 0",
+        "SELECT * FROM phongban a LEFT JOIN phongban b WHERE a.id = 1",
+    ],
+)
+def test_chanTichDeCacAn_commaJoinVaJoinKhongDieuKien(sql):
+    # C1.3: Chặn tích Đề-các ẩn (kể cả WHERE 1=1, WHERE 1 bảng, LEFT JOIN không ON/USING)
+    with pytest.raises(LoiSqlKhongHopLe, match="tích Đề-các"):
+        kt(sql)
+
+
+def test_sql89_commaJoinCoWhereVanHopLe():
+    # SQL-89 có WHERE vẫn hoạt động bình thường
+    ra = kt("SELECT a.tenPhongBan FROM phongban a, chucdanhphongban b WHERE a.id = b.phongBanId")
+    assert "WHERE" in ra

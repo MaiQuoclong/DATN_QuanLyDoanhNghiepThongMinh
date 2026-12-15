@@ -233,7 +233,7 @@ def test_quanLy_bangCotCam_quaBacktickHoaThuong_tuChoi(sql):
 @pytest.mark.parametrize(
     "sql",
     [
-        "SELECT b.* FROM banghichamcong b, chucdanh c",
+        "SELECT b.* FROM banghichamcong b, chucdanh c WHERE b.nhanVienId = c.id",
         "SELECT * FROM chucdanh WHERE id IN (SELECT chucDanhPhongBanId FROM nhanvien)",
         "SELECT (SELECT COUNT(*) FROM dondexuatnghiphep) AS soDon FROM chucdanh",
         "SELECT phongBanId FROM chucdanhphongban GROUP BY phongBanId HAVING COUNT(*) < (SELECT COUNT(*) FROM quyngayphep)",

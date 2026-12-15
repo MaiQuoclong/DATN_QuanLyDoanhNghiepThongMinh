@@ -24,11 +24,19 @@ async function layDanhSach(boLoc) {
   return { items: dong, tongSo: Number(tong[0].tongSo) };
 }
 
-async function layTheoId(id) {
-  const [dong] = await pool.execute(
+async function layTheoId(id, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
     `SELECT ${COT_DANH_SACH}
        FROM tailieuquyche t JOIN nhanvien nv ON nv.id = t.nguoiTaiLenId
       WHERE t.id = ?`,
+    [id],
+  );
+  return dong[0] ?? null;
+}
+
+async function khoaTheoId(id, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    'SELECT id, maTaiLieu, tieuDe, duongDanTep, nguoiTaiLenId, ngayTao FROM tailieuquyche WHERE id = ? FOR UPDATE',
     [id],
   );
   return dong[0] ?? null;
@@ -49,8 +57,8 @@ async function them({ maTaiLieu, tieuDe, duongDanTep, nguoiTaiLenId }) {
   return kq.insertId;
 }
 
-async function capNhat(id, { tieuDe, duongDanTep, nguoiTaiLenId }) {
-  const [kq] = await pool.execute('UPDATE tailieuquyche SET tieuDe = ?, duongDanTep = ?, nguoiTaiLenId = ? WHERE id = ?', [
+async function capNhat(id, { tieuDe, duongDanTep, nguoiTaiLenId }, ketNoi = pool) {
+  const [kq] = await ketNoi.execute('UPDATE tailieuquyche SET tieuDe = ?, duongDanTep = ?, nguoiTaiLenId = ? WHERE id = ?', [
     tieuDe,
     duongDanTep,
     nguoiTaiLenId,
@@ -59,8 +67,8 @@ async function capNhat(id, { tieuDe, duongDanTep, nguoiTaiLenId }) {
   return kq.affectedRows;
 }
 
-async function xoa(id) {
-  const [kq] = await pool.execute('DELETE FROM tailieuquyche WHERE id = ?', [id]);
+async function xoa(id, ketNoi = pool) {
+  const [kq] = await ketNoi.execute('DELETE FROM tailieuquyche WHERE id = ?', [id]);
   return kq.affectedRows;
 }
 
@@ -82,4 +90,15 @@ async function layTatCaDeLapChiMuc() {
   return dong;
 }
 
-module.exports = { layDanhSach, layTheoId, layTheoMa, them, capNhat, xoa, layTatCaId, layTatCaIdVaMa, layTatCaDeLapChiMuc };
+module.exports = {
+  layDanhSach,
+  layTheoId,
+  khoaTheoId,
+  layTheoMa,
+  them,
+  capNhat,
+  xoa,
+  layTatCaId,
+  layTatCaIdVaMa,
+  layTatCaDeLapChiMuc,
+};

@@ -102,12 +102,8 @@ async function kiemTraPhien(token) {
     throw new LoiUngDung(401, 'Phiên đăng nhập đã đăng xuất, vui lòng đăng nhập lại');
   }
   // Token phát hành trước lần đổi/reset mật khẩu hoặc khóa tài khoản gần nhất -> thu hồi ngay lập tức theo mocNhatKy
-  // (không phụ thuộc đồng hồ hay dung sai 1 giây; giữ thêm kiểm tra tuổi token làm lớp dự phòng)
-  const tuoiToken = Math.floor(Date.now() / 1000) - noiDung.iat;
-  if (
-    (matKhauTam.idThayDoiGanNhat !== null && mocNhatKy < matKhauTam.idThayDoiGanNhat) ||
-    (matKhauTam.giayTuThayDoiGanNhat !== null && tuoiToken > matKhauTam.giayTuThayDoiGanNhat + 1)
-  ) {
+  // (so sánh khóa chính đơn điệu trong cùng MariaDB, không phụ thuộc đồng hồ giữa Node.js và DB)
+  if (matKhauTam.idThayDoiGanNhat !== null && mocNhatKy < matKhauTam.idThayDoiGanNhat) {
     throw new LoiUngDung(401, 'Mật khẩu đã thay đổi, vui lòng đăng nhập lại');
   }
   if (matKhauTam.hetHan) {
