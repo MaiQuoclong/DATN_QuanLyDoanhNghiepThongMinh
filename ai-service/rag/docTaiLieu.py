@@ -22,15 +22,20 @@ class LoiDocTaiLieu(Exception):
 
 def giaiDuongDan(thuMucGoc: Path, duongDanTep: str) -> Path:
     """Đường dẫn tuyệt đối của tệp; giá trị trỏ ra ngoài thư mục gốc (../, tuyệt đối) bị từ chối."""
-    goc = thuMucGoc.resolve()
-    tuongDoi = Path(duongDanTep.replace("\\", "/"))
-    # PureWindowsPath: chặn "C:/..." cả khi chạy Linux (Path Linux coi "C:" là tên thư mục thường)
-    if not duongDanTep or tuongDoi.is_absolute() or PureWindowsPath(duongDanTep).drive:
-        raise LoiDocTaiLieu(400, "Đường dẫn tệp tài liệu không hợp lệ")
-    tuyetDoi = (goc / tuongDoi).resolve()
-    if tuyetDoi == goc or not tuyetDoi.is_relative_to(goc):
-        raise LoiDocTaiLieu(400, "Đường dẫn tệp tài liệu không hợp lệ")
-    return tuyetDoi
+    try:
+        goc = thuMucGoc.resolve()
+        tuongDoi = Path(duongDanTep.replace("\\", "/"))
+        # PureWindowsPath: chặn "C:/..." cả khi chạy Linux (Path Linux coi "C:" là tên thư mục thường)
+        if not duongDanTep or "\x00" in duongDanTep or tuongDoi.is_absolute() or PureWindowsPath(duongDanTep).drive:
+            raise LoiDocTaiLieu(400, "Đường dẫn tệp tài liệu không hợp lệ")
+        tuyetDoi = (goc / tuongDoi).resolve()
+        if tuyetDoi == goc or not tuyetDoi.is_relative_to(goc):
+            raise LoiDocTaiLieu(400, "Đường dẫn tệp tài liệu không hợp lệ")
+        return tuyetDoi
+    except LoiDocTaiLieu:
+        raise
+    except (ValueError, OSError) as loi:
+        raise LoiDocTaiLieu(400, "Đường dẫn tệp tài liệu không hợp lệ") from loi
 
 
 def _docPdf(duongDan: Path) -> str:
@@ -84,6 +89,8 @@ def docVanBan(duongDan: Path) -> str:
         raise LoiDocTaiLieu(404, "Không tìm thấy tệp tài liệu trên máy chủ")
     try:
         if duoi == ".md":
+            if duongDan.stat().st_size > DO_DAI_VAN_BAN_TOI_DA * 4:
+                raise LoiDocTaiLieu(400, "Nội dung tài liệu quá dài so với giới hạn lập chỉ mục")
             vanBan = duongDan.read_text(encoding="utf-8")
         elif duoi == ".pdf":
             vanBan = _docPdf(duongDan)

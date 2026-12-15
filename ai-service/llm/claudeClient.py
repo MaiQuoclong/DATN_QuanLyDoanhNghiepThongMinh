@@ -3,6 +3,8 @@
 Điểm vào chung của tầng LLM: NHA_CUNG_CAP_LLM=openai_tuong_thich thì chuyển sang openaiTuongThichClient
 (Gemini/Groq/OpenRouter/Ollama), mặc định anthropic."""
 
+import threading
+
 import anthropic
 
 from cauHinh import layCauHinh
@@ -18,6 +20,7 @@ def _dungOpenaiTuongThich() -> bool:
 
 _client: anthropic.Anthropic | None = None
 _cauHinhClient: tuple[str, float] | None = None
+_khoaClient = threading.Lock()
 
 
 def _layClient() -> anthropic.Anthropic:
@@ -26,10 +29,11 @@ def _layClient() -> anthropic.Anthropic:
     if not cauHinh.anthropicApiKey:
         raise LoiLlm("Chưa cấu hình ANTHROPIC_API_KEY")
     khoaCauHinh = (cauHinh.anthropicApiKey, cauHinh.thoiGianChoLlm)
-    if _client is None or _cauHinhClient != khoaCauHinh:
-        _client = anthropic.Anthropic(api_key=cauHinh.anthropicApiKey, timeout=cauHinh.thoiGianChoLlm, max_retries=0)
-        _cauHinhClient = khoaCauHinh
-    return _client
+    with _khoaClient:
+        if _client is None or _cauHinhClient != khoaCauHinh:
+            _client = anthropic.Anthropic(api_key=cauHinh.anthropicApiKey, timeout=cauHinh.thoiGianChoLlm, max_retries=0)
+            _cauHinhClient = khoaCauHinh
+        return _client
 
 
 def daCauHinhLlm() -> bool:
@@ -55,9 +59,9 @@ def goiLlm(
     try:
         try:
             phanHoi = client.messages.create(**thamSoGoi, output_config={"effort": mucNoLuc})
-        except anthropic.BadRequestError as loi:
+        except (anthropic.BadRequestError, TypeError) as loi:
             # Rà soát A7: model/SDK không nhận output_config.effort → gọi lại một lần không kèm effort thay vì rơi về DU_PHONG
-            if "effort" not in str(loi).lower() and "output_config" not in str(loi).lower():
+            if isinstance(loi, anthropic.BadRequestError) and "effort" not in str(loi).lower() and "output_config" not in str(loi).lower():
                 raise
             phanHoi = client.messages.create(**thamSoGoi)
     except anthropic.APITimeoutError as loi:
@@ -68,6 +72,8 @@ def goiLlm(
         raise LoiLlm(f"LLM trả lỗi HTTP {loi.status_code}") from loi
     except anthropic.APIConnectionError as loi:
         raise LoiLlm("Không kết nối được LLM") from loi
+    except anthropic.APIError as loi:
+        raise LoiLlm("Lỗi gọi LLM") from loi
 
     # Haiku không có fallback phía server: bị từ chối thì để tầng trên trả lời dự phòng
     if phanHoi.stop_reason == "refusal":

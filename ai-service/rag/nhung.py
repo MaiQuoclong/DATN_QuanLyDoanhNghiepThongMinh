@@ -54,7 +54,11 @@ def _nhung(danhSach: list[str], tienTo: str) -> list[list[float]]:
     if ten == MO_HINH_GIA:
         return [_nhungGia(v) for v in danhSach]
     moHinh = _layMoHinh(ten)
-    vectors = moHinh.encode([f"{tienTo}{v}" for v in danhSach], normalize_embeddings=True, batch_size=16)
+    try:
+        with _khoa:
+            vectors = moHinh.encode([f"{tienTo}{v}" for v in danhSach], normalize_embeddings=True, batch_size=16)
+    except Exception as loi:
+        raise LoiNhung("Lỗi tạo vector nhúng cho văn bản") from loi
     return [list(map(float, v)) for v in vectors]
 
 

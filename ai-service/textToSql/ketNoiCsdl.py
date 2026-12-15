@@ -93,6 +93,8 @@ def chayTruyVan(sql: str, gioiHanDong: int, thoiGianToiDa: float | None = None) 
         if ma in (2006, 2013, 2003):
             raise LoiCsdl("Mất kết nối CSDL") from loi
         raise LoiTruyVan(str(loi.args[1] if len(loi.args) > 1 else loi)) from loi
+    except TimeoutError as loi:
+        raise LoiTruyVan("Truy vấn quá lâu, hãy thu hẹp câu hỏi", quaThoiGian=True) from loi
     except pymysql.MySQLError as loi:
         raise LoiTruyVan(str(loi.args[1] if len(loi.args) > 1 else loi)) from loi
     finally:

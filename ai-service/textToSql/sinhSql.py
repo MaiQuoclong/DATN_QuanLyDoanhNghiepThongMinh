@@ -195,6 +195,10 @@ def xuLyBaoCao(
     lyDoNhanh = lyDoTuChoiNhanh(cauHoi)
     if lyDoNhanh:
         return _phanHoi(TU_CHOI, lyDo=lyDoNhanh)
+    if cheDoPhamVi == "PHONG_BAN" and not phongBanIds:
+        return _phanHoi(TU_CHOI, lyDo="Bạn chưa phụ trách phòng ban nào để lập báo cáo phạm vi phòng ban.")
+    if cheDoPhamVi == "CA_NHAN" and not nhanVienIdNguoiHoi:
+        return _phanHoi(TU_CHOI, lyDo="Tài khoản chưa liên kết hồ sơ nhân viên nên không có dữ liệu cá nhân để truy vấn.")
     cauHinh = layCauHinh()
     heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
     # Khử thẻ: câu hỏi không đóng/mở được <cau_hoi> để giả làm chỉ dẫn hệ thống (giống rag/hoiDap._khuThe)

@@ -347,7 +347,11 @@ def xuLy(
         thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSoMoi}
         if loai == "NGHI_PHEP":
             if "ngayBatDau" in thamSoMoi and "ngayKetThuc" not in thamSoMoi:
-                if thamSo.get("ngayKetThuc") and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]:
+                if (
+                    isinstance(thamSo.get("ngayKetThuc"), str)
+                    and isinstance(thamSo.get("ngayBatDau"), str)
+                    and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]
+                ):
                     thamSo["ngayKetThuc"] = thamSo["ngayBatDau"]
             if thamSo.get("ngayBatDau") and thamSo.get("ngayKetThuc") and thamSo["ngayBatDau"] != thamSo["ngayKetThuc"]:
                 thamSo["nuaNgay"] = False
@@ -360,6 +364,9 @@ def xuLy(
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], duLieu)
         return _ketQua(phienId, traLoi, "LLM", "HOI_LAI", luot)
 
+    # Nếu đang có bản nháp CHO_XAC_NHAN trước đó mà người dùng chỉnh sửa tạo bản nháp mới -> hủy bản nháp cũ
+    if dangDo and dangDo["nguon"] == "BAN_NHAP" and dangDo.get("banNhapId"):
+        khoLichSu.chuyenTrangThaiBanNhap(dangDo["banNhapId"], nguoiDungId, "CHO_XAC_NHAN", "HUY")
     traLoi = _moTaBanNhap(loai, thamSo, cacLoai)
     luot = khoLichSu.themLuotHoiDap(
         phienId,
