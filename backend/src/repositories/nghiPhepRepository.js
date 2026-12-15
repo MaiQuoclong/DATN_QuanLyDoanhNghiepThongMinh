@@ -102,7 +102,7 @@ async function congNgayDaNghi(id, soNgay, ketNoi) {
 // LOCK IN SHARE MODE: không cho HR đổi ngày vào làm/trạng thái giữa lúc tính số ngày phép.
 async function layNhanVienChuaCoQuy(nam, ketNoi) {
   const [dong] = await ketNoi.execute(
-    `SELECT nv.id, DATE_FORMAT(nv.ngayVaoLam, '%Y-%m-%d') AS ngayVaoLam FROM nhanvien nv
+    `SELECT nv.id, nv.trangThaiLamViec, DATE_FORMAT(nv.ngayVaoLam, '%Y-%m-%d') AS ngayVaoLam FROM nhanvien nv
       WHERE nv.trangThaiLamViec <> 'DA_NGHI_VIEC' AND nv.ngayVaoLam <= ?
         AND NOT EXISTS (SELECT 1 FROM quyngayphep q WHERE q.nhanVienId = nv.id AND q.namHieuLuc = ?)
       ORDER BY nv.id LOCK IN SHARE MODE`,

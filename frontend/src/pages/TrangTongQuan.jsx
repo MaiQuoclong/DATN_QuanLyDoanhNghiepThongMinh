@@ -311,7 +311,7 @@ function TrangTongQuan() {
     setThongBaoChamCong(null);
     try {
       const kq = await goiApi.post(`/chamCong/${loai}`);
-      setThongBaoChamCong({ loai: 'thanhCong', noiDung: kq.message });
+      setThongBaoChamCong({ loai: 'thanhCong', noiDung: kq.data?.canhBao || kq.message });
       taiChamCongCaNhan();
     } catch (loi) {
       setThongBaoChamCong({ loai: 'loi', noiDung: loi.message });
@@ -384,6 +384,11 @@ function TrangTongQuan() {
           </div>
 
           <div className="hangNutPhai" style={{ alignItems: 'center' }}>
+            {!banGhiHomNay && homNay?.caQuaDemChuaChot && (
+              <NutBam bieuTuong={LogOut} bienThe="vang" disabled={dangChamCong} onClick={() => xuLyChamCong('checkOut')}>
+                Chốt ca hôm qua ({dinhDangGio(homNay.caQuaDemChuaChot.gioVao)})
+              </NutBam>
+            )}
             {!banGhiHomNay && (
               <NutBam bieuTuong={LogIn} disabled={dangChamCong} onClick={() => xuLyChamCong('checkIn')}>
                 Check-in

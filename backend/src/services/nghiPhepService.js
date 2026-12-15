@@ -6,7 +6,7 @@ const chamCongRepository = require('../repositories/chamCongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
-const { congNgay, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
+const { congNgay, layNgayLamViec, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
@@ -289,9 +289,10 @@ async function capQuyNam(nguoiDung, body, diaChiIP) {
   const theoLuat = body.tongSoNgayPhep === undefined || body.tongSoNgayPhep === '' || body.tongSoNgayPhep === null;
   const tongSoNgayPhep = theoLuat ? null : laySoNgay(body.tongSoNgayPhep, 'Số ngày phép');
   // INSERT ... SELECT khóa chia sẻ nhiều dòng nhanvien, có thể deadlock với tạo đơn -> thử lại
-  const soNhanVien = await chayVoiThuLai(() =>
+  const { soNhanVien, soNhanVienTamNghi } = await chayVoiThuLai(() =>
     chayTransaction(async (ketNoi) => {
       const cacNhanVien = await nghiPhepRepository.layNhanVienChuaCoQuy(nam, ketNoi);
+      const soTamNghi = cacNhanVien.filter((nv) => nv.trangThaiLamViec === 'TAM_NGHI').length;
       const cacQuy = cacNhanVien.map((nv) => ({
         nhanVienId: nv.id,
         tongSoNgayPhep: theoLuat ? tinhSoNgayPhepNam(nv.ngayVaoLam, nam) : tongSoNgayPhep,
@@ -302,14 +303,14 @@ async function capQuyNam(nguoiDung, body, diaChiIP) {
           nguoiDung.nguoiDungId,
           'CAP_QUY_PHEP_NAM',
           diaChiIP ?? null,
-          `Năm ${nam}: ${soLuong} nhân viên x ${theoLuat ? 'theo Bộ luật Lao động (thâm niên, tỷ lệ tháng làm việc)' : `${tongSoNgayPhep} ngày`}`,
+          `Năm ${nam}: ${soLuong} nhân viên x ${theoLuat ? 'theo Bộ luật Lao động (thâm niên, tỷ lệ tháng làm việc)' : `${tongSoNgayPhep} ngày`}${soTamNghi > 0 ? ` (${soTamNghi} tạm nghỉ)` : ''}`,
           ketNoi,
         );
       }
-      return soLuong;
+      return { soNhanVien: soLuong, soNhanVienTamNghi: soTamNghi };
     }),
   );
-  return { nam, tongSoNgayPhep, theoLuat, soNhanVien };
+  return { nam, tongSoNgayPhep, theoLuat, soNhanVien, soNhanVienTamNghi };
 }
 
 // HR sửa tổng số ngày phép của một người (trừ quỹ của mình); không được thấp hơn số đã nghỉ + đang chờ duyệt
@@ -441,9 +442,16 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
             : `Khoảng ngày nghỉ trùng với đơn ${donTrung.maDon} đang chờ duyệt hoặc đã duyệt`,
         );
       }
-      // C4 & A4: đơn cả ngày hoặc ghép đủ 2 đơn nửa ngày (= 1 ngày) không được trùng ngày đã có chấm công
+      // C4, A4 & C4.2: đơn cả ngày hoặc ghép đủ 2 đơn nửa ngày (= 1 ngày) không được trùng ngày làm việc đã có chấm công (không chặn OT T7/CN/Lễ)
       if (!nuaNgay || ghepNuaNgay) {
-        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
+        const cacNgayLamViec = layNgayLamViec(ngayBatDau, ngayKetThuc);
+        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
+          hoSo.id,
+          ngayBatDau,
+          ngayKetThuc,
+          ketNoi,
+          cacNgayLamViec,
+        );
         if (ngayDaChamCong) {
           throw new LoiUngDung(409, `Ngày ${ngayDaChamCong} đã có bản ghi chấm công, không thể tạo đơn nghỉ cả ngày`);
         }
@@ -634,11 +642,13 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
         }
       }
       if (ghepDuCaNgay) {
+        const cacNgayLamViec = layNgayLamViec(donKhoa.ngayBatDau, donKhoa.ngayKetThuc);
         const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
           hoSo.id,
           donKhoa.ngayBatDau,
           donKhoa.ngayKetThuc,
           ketNoi,
+          cacNgayLamViec,
         );
         if (ngayDaChamCong) {
           throw new LoiUngDung(409, `Nhân viên đã chấm công ngày ${ngayDaChamCong}, không thể duyệt đơn nghỉ cả ngày trùng ngày này`);

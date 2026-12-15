@@ -46,7 +46,11 @@ async function layDanhSachQuy(req, res) {
 
 async function capQuyNam(req, res) {
   const ketQua = await nghiPhepService.capQuyNam(req.nguoiDung, req.body, req.ip);
-  return thanhCong(res, ketQua, `Đã cấp quỹ phép năm ${ketQua.nam} cho ${ketQua.soNhanVien} nhân viên`);
+  const ghiChuTamNghi =
+    ketQua.soNhanVienTamNghi > 0
+      ? ` (trong đó có ${ketQua.soNhanVienTamNghi} nhân viên đang tạm nghỉ — HR vui lòng rà soát điều chỉnh nếu cần)`
+      : '';
+  return thanhCong(res, ketQua, `Đã cấp quỹ phép năm ${ketQua.nam} cho ${ketQua.soNhanVien} nhân viên${ghiChuTamNghi}`);
 }
 
 async function suaQuy(req, res) {

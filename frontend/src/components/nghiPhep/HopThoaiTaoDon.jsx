@@ -54,23 +54,49 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
   // Loại không trừ quỹ (ốm, kết hôn, tang): hạn mức năm của chính mình, backend kiểm tra lại khi gửi
   const hanMuc = loai && !loai.truVaoQuyPhepNam ? quyCungNam?.hanMucTheoLoai?.find((h) => h.loaiNghiPhepId === loai.id) : null;
 
-  const khongCoNgayLamViec = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && soNgay === 0 && !loiNgayLe);
-  const vatQuaHaiNam = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && giaTri.ngayBatDau.slice(0, 4) !== giaTri.ngayKetThuc.slice(0, 4));
+  const khongCoNgayLamViec = Boolean(giaTri.ngayBatDau && giaTri.ngayKetThuc && soNgay === 0);
+  const namBatDau = giaTri.ngayBatDau ? Number(giaTri.ngayBatDau.slice(0, 4)) : null;
+  const namKetThuc = giaTri.ngayKetThuc ? Number(giaTri.ngayKetThuc.slice(0, 4)) : null;
+  // C4.3: chặn đơn trải quá 2 năm liên tiếp và chỉ tách 2 đơn khi cả 2 đoạn năm đều có ngày làm việc > 0
+  const vuotQuaHaiNam = Boolean(namBatDau && namKetThuc && namKetThuc - namBatDau > 1);
+  const vatQuaHaiNam = Boolean(namBatDau && namKetThuc && namKetThuc - namBatDau === 1);
+  const soNgayNamDau = vatQuaHaiNam ? demNgayLamViec(giaTri.ngayBatDau, `${namBatDau}-12-31`, ngayLe) : 0;
+  const soNgayNamSau = vatQuaHaiNam ? demNgayLamViec(`${namKetThuc}-01-01`, giaTri.ngayKetThuc, ngayLe) : 0;
+  const canTachHaiDon = vatQuaHaiNam && soNgayNamDau > 0 && soNgayNamSau > 0;
 
   const gui = async (e) => {
     e.preventDefault();
-    if (dangGui || khongCoNgayLamViec) return;
+    if (dangGui || khongCoNgayLamViec || vuotQuaHaiNam) return;
     setDangGui(true);
     setLoi('');
     try {
       if (vatQuaHaiNam) {
-        // E3: Tự động tách đơn vắt qua 2 năm thành 2 đơn hợp lệ (năm đầu → 31/12, 01/01 → năm sau)
-        const namDau = giaTri.ngayBatDau.slice(0, 4);
-        const namSau = giaTri.ngayKetThuc.slice(0, 4);
+        // E3 & C4.3: chỉ gửi các đoạn năm thực sự có ngày làm việc > 0 (tránh tạo đơn 0 ngày khi 01/01 là lễ/cuối tuần)
+        const cacDoan = [];
+        if (soNgayNamDau > 0) cacDoan.push({ nam: namBatDau, ngayBatDau: giaTri.ngayBatDau, ngayKetThuc: `${namBatDau}-12-31` });
+        if (soNgayNamSau > 0) cacDoan.push({ nam: namKetThuc, ngayBatDau: `${namKetThuc}-01-01`, ngayKetThuc: giaTri.ngayKetThuc });
+        if (cacDoan.length === 0) {
+          setLoi('Khoảng ngày đã chọn không có ngày làm việc nào');
+          setDangGui(false);
+          return;
+        }
+        if (cacDoan.length === 1) {
+          const doan = cacDoan[0];
+          const kq = await goiApi.post('/donNghiPhep', {
+            loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
+            ngayBatDau: doan.ngayBatDau,
+            ngayKetThuc: doan.ngayKetThuc,
+            nuaNgay: false,
+            lyDo: giaTri.lyDo,
+          });
+          onDaGui(kq);
+          return;
+        }
+        const [doan1, doan2] = cacDoan;
         const kq1 = await goiApi.post('/donNghiPhep', {
           loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
-          ngayBatDau: giaTri.ngayBatDau,
-          ngayKetThuc: `${namDau}-12-31`,
+          ngayBatDau: doan1.ngayBatDau,
+          ngayKetThuc: doan1.ngayKetThuc,
           nuaNgay: false,
           lyDo: giaTri.lyDo,
         });
@@ -78,8 +104,8 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
         try {
           kq2 = await goiApi.post('/donNghiPhep', {
             loaiNghiPhepId: Number(giaTri.loaiNghiPhepId),
-            ngayBatDau: `${namSau}-01-01`,
-            ngayKetThuc: giaTri.ngayKetThuc,
+            ngayBatDau: doan2.ngayBatDau,
+            ngayKetThuc: doan2.ngayKetThuc,
             nuaNgay: false,
             lyDo: giaTri.lyDo,
           });
@@ -88,12 +114,12 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
           onDaGui({
             ...kq1,
             message:
-              `Đã tạo đơn ${kq1.data?.maDon ?? ''} cho năm ${namDau}, nhưng đơn năm ${namSau} lỗi: ${loiDon2.message}. ` +
-              `Vui lòng tạo lại đơn từ 01/01/${namSau}.`,
+              `Đã tạo đơn ${kq1.data?.maDon ?? ''} cho năm ${doan1.nam}, nhưng đơn năm ${doan2.nam} lỗi: ${loiDon2.message}. ` +
+              `Vui lòng tạo lại đơn từ 01/01/${doan2.nam}.`,
           });
           return;
         }
-        onDaGui({ ...kq2, message: `Đã tự động tách và gửi 2 đơn nghỉ phép cho năm ${namDau} và năm ${namSau}` });
+        onDaGui({ ...kq2, message: `Đã tự động tách và gửi 2 đơn nghỉ phép cho năm ${doan1.nam} và năm ${doan2.nam}` });
         return;
       }
       const kq = await goiApi.post('/donNghiPhep', {
@@ -119,17 +145,28 @@ function HopThoaiTaoDon({ quy, mauDon = null, onDong, onDaGui }) {
           <NutBam bienThe="phu" type="button" onClick={onDong}>
             Hủy
           </NutBam>
-          <NutBam type="submit" form="formTaoDon" disabled={dangGui || khongCoNgayLamViec}>
-            {dangGui ? 'Đang gửi...' : vatQuaHaiNam ? 'Tách & gửi 2 đơn' : 'Gửi đơn'}
+          <NutBam type="submit" form="formTaoDon" disabled={dangGui || khongCoNgayLamViec || vuotQuaHaiNam}>
+            {dangGui ? 'Đang gửi...' : canTachHaiDon ? 'Tách & gửi 2 đơn' : 'Gửi đơn'}
           </NutBam>
         </>
       }
     >
       {loi && <div className="thongBao loi">{loi}</div>}
-      {vatQuaHaiNam && (
+      {vuotQuaHaiNam && (
+        <div className="thongBao loi">
+          Đơn nghỉ phép chỉ hỗ trợ tối đa trong 2 năm liên tiếp ({namBatDau} → {namBatDau + 1}). Vui lòng tách riêng từng năm.
+        </div>
+      )}
+      {canTachHaiDon && (
         <div className="thongBao canhBao">
-          Khoảng ngày nghỉ vắt qua 2 năm ({giaTri.ngayBatDau.slice(0, 4)} → {giaTri.ngayKetThuc.slice(0, 4)}). Hệ thống sẽ tự động tách
+          Khoảng ngày nghỉ vắt qua 2 năm ({namBatDau}: {soNgayNamDau} ngày · {namKetThuc}: {soNgayNamSau} ngày). Hệ thống sẽ tự động tách
           thành 2 đơn riêng theo từng năm khi bạn bấm gửi.
+        </div>
+      )}
+      {vatQuaHaiNam && !canTachHaiDon && soNgayNamDau + soNgayNamSau > 0 && (
+        <div className="thongBao canhBao">
+          Đoạn {soNgayNamDau === 0 ? `năm ${namBatDau}` : `năm ${namKetThuc}`} không có ngày làm việc (cuối tuần/ngày lễ). Hệ thống sẽ chỉ
+          gửi 1 đơn cho phần có ngày làm việc ({soNgayNamDau > 0 ? `năm ${namBatDau}` : `năm ${namKetThuc}`}).
         </div>
       )}
       <form id="formTaoDon" className="bieuMau" onSubmit={gui}>
