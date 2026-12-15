@@ -108,7 +108,7 @@ def _ngocCanhDangDo(phienId: int, dauPhien: str) -> dict | None:
         return {"loai": duLieu["loai"], "thamSo": duLieu.get("thamSo") or {}, "nguon": "HOI_LAI", "thieu": duLieu.get("thieu") or []}
     banNhap = khoLichSu.layBanNhapDangCho(phienId, dauPhien)
     if banNhap and duLieu.get("banNhapId") == banNhap["id"]:
-        return {"loai": banNhap["loai"], "thamSo": banNhap["thamSo"], "nguon": "BAN_NHAP", "thieu": []}
+        return {"loai": banNhap["loai"], "thamSo": banNhap["thamSo"], "nguon": "BAN_NHAP", "thieu": [], "banNhapId": banNhap["id"]}
     return None
 
 
