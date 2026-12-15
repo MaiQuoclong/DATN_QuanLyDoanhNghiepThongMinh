@@ -11,9 +11,9 @@ function TrangKhongTimThay() {
       style={{ maxWidth: 480, margin: '64px auto', padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}
     >
       <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <FileQuestion size={42} color="var(--mauChuDao)" />
+        <FileQuestion size={42} color="var(--mauChinh)" />
       </div>
-      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--mauChuDao)', letterSpacing: '0.06em' }}>LỖI 404</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--mauChinh)', letterSpacing: '0.06em' }}>LỖI 404</div>
       <h1 style={{ margin: 0, fontSize: 20 }}>Không tìm thấy trang yêu cầu</h1>
       <p className="chuPhu" style={{ margin: 0, fontSize: 13 }}>
         Đường dẫn có thể đã thay đổi hoặc bạn không có quyền truy cập chức năng này.

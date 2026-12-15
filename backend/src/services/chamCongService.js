@@ -100,7 +100,7 @@ async function checkIn(nguoiDung) {
     if (daCo) throw new LoiUngDung(409, `Hôm nay bạn đã check-in lúc ${daCo.gioVao.slice(0, 5)}`);
     const gioVao = gioHienTai();
     const chiSo = tinhChiSoCong(ngay, gioVao, null);
-    if (donNghiHomNay.some((d) => d.soNgayNghi === 0.5)) chiSo.diMuon = false;
+    if (donNghiHomNay.some((d) => Number(d.soNgayNghi) === 0.5)) chiSo.diMuon = false;
     const id = await chamCongRepository.themBanGhi(
       {
         nhanVienId: hoSo.id,
@@ -144,7 +144,7 @@ async function checkOut(nguoiDung) {
       throw new LoiUngDung(409, `Hôm nay bạn đã check-out lúc ${banGhi.gioRa.slice(0, 5)}, cần sửa giờ thì gửi yêu cầu điều chỉnh`);
     const chiSo = tinhChiSoCong(ngayChot, banGhi.gioVao, gioRa);
     const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, ngayChot, ketNoi);
-    if (donNghiNgay.some((d) => d.soNgayNghi === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
+    if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
       chiSo.diMuon = false;
       chiSo.veSom = false;
     }
@@ -313,7 +313,7 @@ async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyD
       if (gioRaChuan <= khoa.gioVao) throw new LoiUngDung(400, 'Giờ ra phải sau giờ vào');
       const chiSo = tinhChiSoCong(khoa.ngayChamCong, khoa.gioVao, gioRaChuan);
       const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(khoa.nhanVienId, khoa.ngayChamCong, ketNoi);
-      if (donNghiNgay.some((d) => d.soNgayNghi === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
+      if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
         chiSo.diMuon = false;
         chiSo.veSom = false;
       }
@@ -437,7 +437,10 @@ async function taoYeuCau(nguoiDung, duLieu) {
 }
 
 function themQuyenDuyet(nguoiDung, yeuCau) {
-  return { ...yeuCau, duocDuyet: yeuCau.trangThai === 'CHO_DUYET' && yeuCau.nhanVienId !== nguoiDung.nhanVienId };
+  return {
+    ...yeuCau,
+    duocDuyet: Boolean(nguoiDung.nhanVienId) && yeuCau.trangThai === 'CHO_DUYET' && yeuCau.nhanVienId !== nguoiDung.nhanVienId,
+  };
 }
 
 async function layYeuCauCuaToi(nguoiDung, boLoc) {
@@ -446,6 +449,9 @@ async function layYeuCauCuaToi(nguoiDung, boLoc) {
 }
 
 async function layDanhSachYeuCau(nguoiDung, { chiDuocDuyet, ...boLoc }) {
+  if (chiDuocDuyet && !nguoiDung.nhanVienId) {
+    return { items: [], phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo: 0 } };
+  }
   const phamViPhongBanIds = await layPhamVi(nguoiDung);
   // Rà soát B5: chỉ yêu cầu CHO_DUYET duyệt được (cùng quy tắc duocDuyet: không phải của mình), lọc bằng SQL
   const locDuyet = chiDuocDuyet ? { trangThai: 'CHO_DUYET', boQuaNhanVienId: nguoiDung.nhanVienId } : {};
@@ -454,6 +460,7 @@ async function layDanhSachYeuCau(nguoiDung, { chiDuocDuyet, ...boLoc }) {
 
 // Đếm yêu cầu CHO_DUYET người dùng duyệt được (cùng phạm vi + quy tắc duocDuyet: không phải của mình) bằng COUNT
 async function demYeuCauChoDuyet(nguoiDung) {
+  if (!nguoiDung.nhanVienId) return 0;
   const phamViPhongBanIds = await layPhamVi(nguoiDung);
   return chamCongRepository.demYeuCau({ trangThai: 'CHO_DUYET', boQuaNhanVienId: nguoiDung.nhanVienId, phamViPhongBanIds });
 }
@@ -519,7 +526,7 @@ async function duyetYeuCau(nguoiDung, id, diaChiIP) {
     if (!gioVao) throw new LoiUngDung(409, 'Ngày này không có giờ vào, không thể duyệt yêu cầu chỉ sửa giờ ra');
     if (gioRa && gioRa <= gioVao) throw new LoiUngDung(409, 'Sau khi điều chỉnh giờ ra không sau giờ vào, không thể duyệt');
     const chiSo = tinhChiSoCong(yeuCau.ngayCanDieuChinh, gioVao, gioRa);
-    if (donNghiNgay.some((d) => d.soNgayNghi === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
+    if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
       chiSo.diMuon = false;
       chiSo.veSom = false;
     }

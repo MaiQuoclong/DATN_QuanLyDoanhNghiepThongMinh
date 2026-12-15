@@ -75,7 +75,9 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
     let thamSoChinhSua;
     if (dangSua && banSua) {
       if (laNghiPhep) {
-        if (!banSua.ngayBatDau || !banSua.ngayKetThuc) return setLoi('Vui lòng chọn đầy đủ từ ngày và đến ngày');
+        if (!banSua.ngayBatDau || (!banSua.nuaNgay && !banSua.ngayKetThuc)) {
+          return setLoi('Vui lòng chọn đầy đủ từ ngày và đến ngày');
+        }
         if (!banSua.nuaNgay && banSua.ngayKetThuc < banSua.ngayBatDau) return setLoi('Đến ngày không được trước từ ngày');
         if (banSua.lyDo.trim().length < 5) return setLoi('Lý do cần tối thiểu 5 ký tự');
         thamSoChinhSua = {

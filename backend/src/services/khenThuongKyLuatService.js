@@ -50,10 +50,12 @@ function layChuoi(giaTri, nhan, { batBuoc = false, toiThieu = 0, toiDa = 255 } =
 
 function laySoTien(giaTri, nhan, macDinh = 0) {
   if (giaTri === undefined || giaTri === null || giaTri === '') return macDinh;
-  if ((typeof giaTri !== 'number' && typeof giaTri !== 'string') || !/^\d{1,13}(\.\d{1,2})?$/.test(String(giaTri))) {
+  const chuoi = typeof giaTri === 'string' ? giaTri.trim() : String(giaTri);
+  if (chuoi === '') return macDinh;
+  if ((typeof giaTri !== 'number' && typeof giaTri !== 'string') || !/^\d{1,13}(\.\d{1,2})?$/.test(chuoi)) {
     throw new LoiUngDung(400, `${nhan} phải là số tiền không âm, tối đa 2 chữ số thập phân`);
   }
-  const so = Number(giaTri);
+  const so = Number(chuoi);
   if (so > SO_TIEN_TOI_DA) throw new LoiUngDung(400, `${nhan} vượt quá giới hạn`);
   return so;
 }
@@ -534,7 +536,15 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
 async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
   canHoSo(nguoiDung);
   const lyDo = layChuoi(body?.lyDo, 'Lý do hủy quyết định', { batBuoc: true, toiThieu: 3, toiDa: 500 });
+  // Đọc ngayBanHanh trước transaction để khóa bangtonghopluong TRƯỚC quyetdinhkhenthuongkyluat (khớp thứ tự khóa của luongService.tinhLaiBang, tránh deadlock)
+  const qdBanDau = await ktklRepository.layQuyetDinhTheoId(id);
+  if (!qdBanDau) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
   return chayTransaction(async (ketNoi) => {
+    const bangNhap = await khoaThangLuong(
+      qdBanDau.ngayBanHanh,
+      ketNoi,
+      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
+    );
     const qd = await ktklRepository.khoaQuyetDinh(id, ketNoi);
     if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
     if (qd.nhanVienId === nguoiDung.nhanVienId) {
@@ -549,11 +559,6 @@ async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
         throw new LoiUngDung(403, 'Chỉ Giám đốc đã ký quyết định này mới được hủy');
       }
     }
-    const bangNhap = await khoaThangLuong(
-      qd.ngayBanHanh,
-      ketNoi,
-      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
-    );
     // Xóa quyết định & gỡ liên kết đề xuất TRƯỚC khi gọi congThuongPhatVaoPhieuNhap để layThuongPhatTrongThang thấy trạng thái sau xóa
     await ktklRepository.goLienKetDeXuatTheoQuyetDinh(id, `Hủy quyết định ${qd.soQuyetDinh}: ${lyDo}`.slice(0, 500), ketNoi);
     await ktklRepository.xoaQuyetDinh(id, ketNoi);

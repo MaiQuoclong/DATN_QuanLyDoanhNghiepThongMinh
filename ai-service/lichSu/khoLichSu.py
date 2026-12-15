@@ -78,6 +78,7 @@ def _khoiTaoBang(ketNoi: sqlite3.Connection) -> None:
 def _ketNoi() -> sqlite3.Connection:
     duongDan = Path(layCauHinh().duongDanLichSu)
     khoaDb = str(duongDan.resolve())
+    ketNoi = None
     try:
         duongDan.parent.mkdir(parents=True, exist_ok=True)
         tonTaiTruoc = duongDan.exists()
@@ -90,6 +91,8 @@ def _ketNoi() -> sqlite3.Connection:
                     _dbDaKhoiTao.add(khoaDb)
         return ketNoi
     except sqlite3.Error as loi:
+        if ketNoi is not None:
+            ketNoi.close()
         raise LoiLichSu("Không mở được kho lịch sử trò chuyện") from loi
 
 

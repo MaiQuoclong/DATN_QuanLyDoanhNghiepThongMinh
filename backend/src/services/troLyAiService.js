@@ -123,7 +123,7 @@ async function hoiDap(nguoiDung, { phienId, cauHoi }) {
         taiLieuHienCo,
         // ai-service bỏ (không gọi LLM, không ghi lịch sử) nếu xử lý xong sau lúc backend đã ngừng chờ:
         // tránh câu hỏi người dùng thấy là lỗi lại xuất hiện trong lịch sử. Trừ 2s dự phòng truyền mạng.
-        hanChot: Date.now() + layThoiGianChoAi() - 2000,
+        hanChot: Date.now() + Math.max(1000, layThoiGianChoAi() - 2000),
       },
     });
   } catch (loi) {

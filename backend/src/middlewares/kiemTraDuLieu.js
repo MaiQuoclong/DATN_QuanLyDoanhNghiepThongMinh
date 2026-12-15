@@ -25,7 +25,11 @@ function kiemTraDoiTuong(luat, body) {
       continue;
     }
     if (quyTac.kieu === 'soNguyenDuong') {
-      if (!/^[1-9]\d{0,9}$/.test(String(giaTri)) || (typeof giaTri !== 'number' && typeof giaTri !== 'string')) {
+      if (
+        !/^[1-9]\d{0,9}$/.test(String(giaTri)) ||
+        (typeof giaTri !== 'number' && typeof giaTri !== 'string') ||
+        Number(giaTri) > 2147483647
+      ) {
         throw new LoiUngDung(400, `${nhan} phải là số nguyên dương`);
       }
       continue;
@@ -77,6 +81,7 @@ function kiemTraDoiTuong(luat, body) {
 
 function kiemTraDuLieu(luat) {
   return (req, res, next) => {
+    if (Array.isArray(req.body)) throw new LoiUngDung(400, 'Dữ liệu gửi lên phải là đối tượng JSON');
     kiemTraDoiTuong(luat, req.body ?? {});
     next();
   };

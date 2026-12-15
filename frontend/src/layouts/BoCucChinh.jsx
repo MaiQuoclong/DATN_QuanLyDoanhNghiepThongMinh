@@ -160,7 +160,7 @@ function BoCucChinh() {
 
       <main className="noiDung">
         <NhaCungCapViecCanChuY giaTri={viec}>
-          <RanhGioiLoi>
+          <RanhGioiLoi key={pathname}>
             <Outlet />
           </RanhGioiLoi>
         </NhaCungCapViecCanChuY>

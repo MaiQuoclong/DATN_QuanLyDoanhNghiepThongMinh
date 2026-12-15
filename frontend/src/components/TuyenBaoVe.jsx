@@ -10,7 +10,13 @@ function TuyenBaoVe({ vaiTroChoPhep, children }) {
 
   if (dangTai) return <div className="manHinhCho">Đang tải phiên đăng nhập...</div>;
   if (!nguoiDung) {
-    return <Navigate to="/dangNhap" replace state={{ tu: viTri.pathname, ...(lyDoHetPhien ? { canhBao: lyDoHetPhien } : {}) }} />;
+    return (
+      <Navigate
+        to="/dangNhap"
+        replace
+        state={{ tu: `${viTri.pathname}${viTri.search}`, ...(lyDoHetPhien ? { canhBao: lyDoHetPhien } : {}) }}
+      />
+    );
   }
   if (nguoiDung.batBuocDoiMatKhau && viTri.pathname !== '/doiMatKhau') {
     return <Navigate to="/doiMatKhau" replace />;

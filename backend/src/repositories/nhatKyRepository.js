@@ -138,11 +138,12 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuKhoa, timChiTiet = t
 
 // Chi tiết của bản ghi nhật ký mới nhất theo hành động và tiền tố chi tiết (vd. tra trạng thái trước TAM_NGHI, lý do trả lại bảng lương)
 async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool) {
+  const tienToAnToan = String(tienToChiTiet).replace(/[\\%_]/g, '\\$&');
   const [dong] = await ketNoi.execute(
     `SELECT chiTiet, thoiGianTao FROM nhatkyhethong
       WHERE hanhDong = ? AND chiTiet LIKE ?
       ORDER BY id DESC LIMIT 1`,
-    [hanhDong, `${tienToChiTiet}%`],
+    [hanhDong, `${tienToAnToan}%`],
   );
   return dong[0] ?? null;
 }

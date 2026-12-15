@@ -709,7 +709,10 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
   if (phamVi && !phamVi.includes(donBanDau.phongBanId)) {
     throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
   }
-  if (nguoiDung.nhanVienId && donBanDau.nhanVienId === nguoiDung.nhanVienId) {
+  if (!nguoiDung.nhanVienId) {
+    throw new LoiUngDung(403, 'Tài khoản chưa liên kết hồ sơ nhân viên, không thể hủy đơn đã duyệt');
+  }
+  if (donBanDau.nhanVienId === nguoiDung.nhanVienId) {
     throw new LoiUngDung(403, 'Bạn không được tự hủy đơn đã duyệt của chính mình');
   }
   if (donBanDau.trangThai !== 'DA_DUYET') {

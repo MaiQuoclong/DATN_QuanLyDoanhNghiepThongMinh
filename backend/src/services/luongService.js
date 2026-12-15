@@ -102,17 +102,13 @@ async function sinhPhieu(bangId, thang, ketNoi) {
     hopDongTheoNv.get(hd.nhanVienId).push(hd);
   }
 
-  // Thưởng KPI cộng chung với khen thưởng − kỷ luật vào cột thuongKPI
-  const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map(cacNhanVien.map((nv) => [nv.nhanVienId, nv.luongCoBan])));
-  let tong = 0;
-  const biCat = [];
-  for (const nv of cacNhanVien) {
+  // D5: Tính trước soNgayCongThucTe, luongCoBanAp và mucPhuCapAp cho từng nhân viên để thưởng KPI dùng chung luongCoBanAp
+  const duLieuNv = cacNhanVien.map((nv) => {
     const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId);
     const donNghiNv = donNghi.filter((d) => d.nhanVienId === nv.nhanVienId);
     const soNgayCongThucTe = tinhNgayCong(thang, new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), donNghiNv);
     const tongGioLamThem = banGhi.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
 
-    // D5: Nếu NV đổi hợp đồng giữa tháng (>=2 HĐ nối tiếp), tính luongCoBan & mucPhuCap bình quân gia quyền theo từng khoảng hiệu lực
     let luongCoBanAp = nv.luongCoBan;
     let mucPhuCapAp = nv.mucPhuCap;
     const dsHd = hopDongTheoNv.get(nv.nhanVienId) ?? [];
@@ -142,7 +138,14 @@ async function sinhPhieu(bangId, thang, ketNoi) {
         mucPhuCapAp = Math.round(tongPhuCapPhanBo / tongCongDaPhanBo);
       }
     }
+    return { nv, banGhi, soNgayCongThucTe, tongGioLamThem, luongCoBanAp, mucPhuCapAp };
+  });
 
+  // Thưởng KPI cộng chung với khen thưởng − kỷ luật vào cột thuongKPI (dùng luongCoBanAp khớp với themTachThuong)
+  const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map(duLieuNv.map((d) => [d.nv.nhanVienId, d.luongCoBanAp])));
+  let tong = 0;
+  const biCat = [];
+  for (const { nv, banGhi, soNgayCongThucTe, tongGioLamThem, luongCoBanAp, mucPhuCapAp } of duLieuNv) {
     const phieu = lapPhieu(
       {
         luongCoBan: luongCoBanAp,

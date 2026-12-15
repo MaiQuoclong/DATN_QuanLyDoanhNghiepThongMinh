@@ -27,7 +27,11 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
             nhan: 'Nhân viên',
             kieu: 'nhanVien',
             batBuoc: true,
-            locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+            locNhanVien: (g) => ({
+              // E6: Khen thưởng cho phép chọn cả NV TAM_NGHI; Kỷ luật chỉ THU_VIEC/CHINH_THUC
+              trangThai: g.loaiQuyetDinh === 'KY_LUAT' ? ['THU_VIEC', 'CHINH_THUC'] : ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'],
+              ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}),
+            }),
           },
         ]
       : []),
@@ -142,7 +146,7 @@ function TrangQuyetDinh() {
           onDong={() => setChiTiet(null)}
           chanTrang={
             // Rà soát A2: chỉ người ký hủy; người ký không còn hiệu lực (nghỉ/khóa/mất vai trò) thì Giám đốc khác hủy thay
-            laGiamDoc &&
+            duocLap &&
             chiTiet.nhanVienId !== nguoiDung.nhanVienId &&
             (chiTiet.nguoiKyDuyetId === nguoiDung.nhanVienId || !chiTiet.nguoiKyConHieuLuc) ? (
               <>

@@ -75,6 +75,8 @@ export default function useTroLyAi() {
 
   const boHuy = useRef(null);
 
+  useEffect(() => () => boHuy.current?.abort(), []);
+
   const dungGui = useCallback(() => {
     boHuy.current?.abort();
   }, []);

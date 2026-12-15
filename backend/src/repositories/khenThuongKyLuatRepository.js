@@ -279,7 +279,7 @@ async function khoaQuyetDinh(id, ketNoi) {
 async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
   await ketNoi.execute(
     `UPDATE dexuatkhenthuongkyluat
-        SET trangThai = 'CHO_DUYET', quyetDinhId = NULL, ghiChuXuLy = ?
+        SET trangThai = 'CHO_DUYET', quyetDinhId = NULL, nguoiXuLyId = NULL, ghiChuXuLy = ?
       WHERE quyetDinhId = ?`,
     [ghiChuXuLy, quyetDinhId],
   );

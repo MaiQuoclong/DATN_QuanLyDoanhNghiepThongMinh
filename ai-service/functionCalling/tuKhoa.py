@@ -126,7 +126,7 @@ MAU_HUY_DANG_DO = re.compile(
 
 def laYeuCauHuyDangDo(cauHoi: str) -> bool:
     """Người dùng muốn thoát luồng đang hỏi lại/soạn đơn dở dang."""
-    chuan = boDau(cauHoi)
+    chuan = re.sub(r"[.!?,;:\s]+$", "", boDau(cauHoi))
     return bool(MAU_HUY_DANG_DO.search(chuan)) or chuan in {"thoi", "huy", "bo qua", "khong", "khong tao"}
 
 

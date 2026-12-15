@@ -43,7 +43,10 @@ function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
     [`Thuế TNCN${moTa.thue}`, `− ${dinhDangTien(phieu.khauTruThueTNCN)}`],
   ];
   const cacQuyetDinh = phieu.cacQuyetDinhKtkl ?? [];
-  const tongQuyetDinh = cacQuyetDinh.reduce((s, q) => s + (q.loaiQuyetDinh === 'KHEN_THUONG' ? q.soTien : -q.soTien), 0);
+  const tongQuyetDinh = cacQuyetDinh.reduce(
+    (s, q) => s + (q.loaiQuyetDinh === 'KHEN_THUONG' ? Number(q.soTien || 0) : -Number(q.soTien || 0)),
+    0,
+  );
   const chenhLech = phieu.thuongPhatKhac !== undefined ? Number(phieu.thuongPhatKhac) - tongQuyetDinh : 0;
 
   return (

@@ -198,7 +198,7 @@ function TrangDanhGiaKpi() {
               nhan: 'Nhân viên',
               kieu: 'nhanVien',
               batBuoc: true,
-              locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], boQuaIds: [nguoiDung.nhanVienId] },
+              locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], boQuaIds: [nguoiDung.nhanVienId].filter(Boolean) },
             },
           ]}
           nhanNutGui="Tạo phiếu"

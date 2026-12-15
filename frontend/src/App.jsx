@@ -6,7 +6,6 @@ import danhSachMenu, { layTabDuocXem } from './config/danhSachMenu';
 import TrangDangNhap from './pages/TrangDangNhap';
 import TrangDoiMatKhau from './pages/TrangDoiMatKhau';
 import TrangTongQuan from './pages/TrangTongQuan';
-import TrangDangPhatTrien from './pages/TrangDangPhatTrien';
 import TrangKhongTimThay from './pages/TrangKhongTimThay';
 import TrangHoSoCuaToi from './pages/nhanSu/TrangHoSoCuaToi';
 import TrangDanhSachNhanVien from './pages/nhanSu/TrangDanhSachNhanVien';
@@ -36,7 +35,6 @@ import TrangTroLyAi from './pages/troLyAi/TrangTroLyAi';
 import TrangBaoCaoAi from './pages/troLyAi/TrangBaoCaoAi';
 
 // Sinh route từ cấu hình menu (kèm tab con), giới hạn theo vai trò.
-// Tab đã làm lấy trang thật từ bảng dưới, tab chưa làm hiện TrangDangPhatTrien.
 const moduleTam = danhSachMenu.filter((m) => m.duongDan !== '/');
 const TRANG_DA_LAM = {
   '/nhanSu': TrangHoSoCuaToi,
@@ -68,17 +66,16 @@ const TRANG_DA_LAM = {
 // Trang con không có trên menu: [đường dẫn module, đường dẫn con, component, vai trò của tab cha]
 const TRANG_CON = [['/nhanSu', 'danhSach/:id', TrangChiTietNhanVien, 'danhSach']];
 
-function hienTrang(duongDan, tenModule) {
+function hienTrang(duongDan) {
   const Trang = TRANG_DA_LAM[duongDan];
-  return Trang ? <Trang /> : <TrangDangPhatTrien tenModule={tenModule} />;
+  return Trang ? <Trang /> : <TrangKhongTimThay />;
 }
 
 // Trang index của module: không có tab '' thì chuyển tới tab đầu tiên người dùng được xem
 function TrangChiMucModule({ module }) {
   const { nguoiDung } = useXacThuc();
   if (!module.tab || module.tab.some((tab) => tab.duongDan === '')) {
-    const tabChinh = module.tab?.find((tab) => tab.duongDan === '');
-    return hienTrang(module.duongDan, tabChinh ? `${module.ten} - ${tabChinh.ten}` : module.ten);
+    return hienTrang(module.duongDan);
   }
   const tabDau = layTabDuocXem(module, nguoiDung.vaiTro)[0];
   return tabDau ? <Navigate to={tabDau.duongDan} replace /> : <Navigate to="/" replace />;
@@ -109,11 +106,7 @@ function App() {
                   <Route
                     key={tab.duongDan}
                     path={tab.duongDan}
-                    element={
-                      <TuyenBaoVe vaiTroChoPhep={tab.vaiTro ?? m.vaiTro}>
-                        {hienTrang(`${m.duongDan}/${tab.duongDan}`, `${m.ten} - ${tab.ten}`)}
-                      </TuyenBaoVe>
-                    }
+                    element={<TuyenBaoVe vaiTroChoPhep={tab.vaiTro ?? m.vaiTro}>{hienTrang(`${m.duongDan}/${tab.duongDan}`)}</TuyenBaoVe>}
                   />
                 ))}
               {TRANG_CON.filter(([cha]) => cha === m.duongDan).map(([, duongDan, Trang, tabCha]) => {

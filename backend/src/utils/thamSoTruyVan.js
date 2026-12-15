@@ -7,7 +7,9 @@ const KICH_THUOC_TOI_DA = 100;
 // Đọc số nguyên dương từ query/params; sai định dạng trả 400
 function laySoNguyenDuong(giaTri, macDinh, nhan) {
   if (giaTri === undefined || giaTri === '') return macDinh;
-  if (!/^[1-9]\d{0,9}$/.test(String(giaTri))) throw new LoiUngDung(400, `${nhan} phải là số nguyên dương`);
+  if (!/^[1-9]\d{0,9}$/.test(String(giaTri)) || Number(giaTri) > 2147483647) {
+    throw new LoiUngDung(400, `${nhan} phải là số nguyên dương`);
+  }
   return Number(giaTri);
 }
 

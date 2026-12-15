@@ -41,6 +41,7 @@ function HopThoaiBieuMau({
       await onGui(giaTri);
     } catch (loiApi) {
       setLoi(loiApi.message ?? 'Có lỗi xảy ra');
+    } finally {
       setDangGui(false);
     }
   };
@@ -83,7 +84,14 @@ function HopThoaiBieuMau({
             <label key={ten} className={`truongForm ${rongHet || ['textarea', 'nhanVien', 'tep'].includes(kieu) ? 'rongHet' : ''}`}>
               {nhan}
               {batBuoc && ' *'}
-              {kieu === 'nhanVien' && <OChonNhanVien value={giaTri[ten]} onChange={doi(ten)} loc={locNhanVien} batBuoc={batBuoc} />}
+              {kieu === 'nhanVien' && (
+                <OChonNhanVien
+                  value={giaTri[ten]}
+                  onChange={doi(ten)}
+                  loc={typeof locNhanVien === 'function' ? locNhanVien(giaTri) : locNhanVien}
+                  batBuoc={batBuoc}
+                />
+              )}
               {kieu === 'select' && (
                 <select value={giaTri[ten]} onChange={doi(ten)} required={batBuoc}>
                   <option value="">-- Chọn --</option>

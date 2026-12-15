@@ -45,8 +45,10 @@ async function layDanhSachLoai({ trangThai }) {
 }
 
 // khoa: 'FOR UPDATE' khi sửa loại; 'LOCK IN SHARE MODE' khi tạo đơn (chặn đổi cờ trừ quỹ đúng lúc đơn đang tạo)
+const KHOA_HOP_LE = new Set(['', 'FOR UPDATE', 'LOCK IN SHARE MODE']);
 async function layLoaiTheoId(id, ketNoi = pool, khoa = '') {
-  const [dong] = await ketNoi.execute(`SELECT ${COT_LOAI} FROM loainghiphep WHERE id = ? ${khoa}`, [id]);
+  const khoaAnToan = KHOA_HOP_LE.has(khoa) ? khoa : '';
+  const [dong] = await ketNoi.execute(`SELECT ${COT_LOAI} FROM loainghiphep WHERE id = ? ${khoaAnToan}`, [id]);
   return chuanHoaLoai(dong[0]);
 }
 

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import goiApi, { SU_KIEN_CAN_DOI_MAT_KHAU, SU_KIEN_HET_PHIEN } from '../services/goiApi';
 
 const NguCanhXacThuc = createContext(null);
@@ -21,6 +21,10 @@ export function NhaCungCapXacThuc({ children }) {
   const [nguoiDung, setNguoiDung] = useState(null);
   const [dangTai, setDangTai] = useState(true);
   const [lyDoHetPhien, setLyDoHetPhien] = useState('');
+  const daDangNhapRef = useRef(false);
+  useEffect(() => {
+    daDangNhapRef.current = Boolean(nguoiDung);
+  }, [nguoiDung]);
 
   const xoaPhien = useCallback(() => {
     xoaDuLieuLuuPhien();
@@ -28,10 +32,10 @@ export function NhaCungCapXacThuc({ children }) {
   }, []);
   const xuLyHetPhien = useCallback(() => {
     xoaDuLieuLuuPhien();
-    setNguoiDung((cu) => {
-      if (cu) setLyDoHetPhien('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
-      return null;
-    });
+    if (daDangNhapRef.current) {
+      setLyDoHetPhien('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
+    }
+    setNguoiDung(null);
   }, []);
 
   const taiThongTin = useCallback(() => goiApi.get('/xacThuc/toi').then((ketQua) => setNguoiDung(ketQua.data)), []);
