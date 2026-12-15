@@ -67,6 +67,34 @@ def _taoNguon(doan: dict, soThuTu: int) -> dict:
     }
 
 
+_MAU_TIM_DIEU = re.compile(r"\bđiều\s+(\d{1,3})\b", re.IGNORECASE)
+_MAU_TIM_KHOAN = re.compile(r"\bkhoản\s+(\d{1,2})\b", re.IGNORECASE)
+_MAU_TU = re.compile(r"\w{2,}", re.UNICODE)
+
+
+def _tinhDiemKetHop(cauHoi: str, doan: dict) -> float:
+    """C7.2: Chấm điểm kết hợp (Dense Vector + Lexical Boost nhẹ) trên các đoạn đã đạt ngưỡng để ưu tiên khớp đúng số Điều/Khoản/mã tài liệu."""
+    diem = float(doan["diem"])
+    cauHoiThuong = cauHoi.lower()
+    cacDieuHoi = {int(x) for x in _MAU_TIM_DIEU.findall(cauHoi)}
+    cacKhoanHoi = {int(x) for x in _MAU_TIM_KHOAN.findall(cauHoi)}
+    dieuDoan = doan.get("dieu")
+    khoanDoan = doan.get("khoan")
+    if cacDieuHoi and dieuDoan in cacDieuHoi:
+        diem += 0.08
+    if cacKhoanHoi and khoanDoan in cacKhoanHoi and (not cacDieuHoi or dieuDoan in cacDieuHoi):
+        diem += 0.04
+    maTl = str(doan.get("maTaiLieu") or "").lower()
+    if maTl and maTl in cauHoiThuong:
+        diem += 0.06
+    tuCauHoi = set(_MAU_TU.findall(cauHoiThuong))
+    if tuCauHoi:
+        tuDoan = set(_MAU_TU.findall(str(doan.get("noiDung") or "").lower()))
+        tyLeKhop = len(tuCauHoi & tuDoan) / len(tuCauHoi)
+        diem += 0.05 * tyLeKhop
+    return diem
+
+
 def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict[int, str] | None = None) -> list[dict]:
     """Các đoạn đạt ngưỡng, bỏ đoạn của tài liệu không còn trong CSDL (vector mồ côi chưa dọn).
 
@@ -80,7 +108,9 @@ def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict
         hopLe = set(taiLieuIdsHienCo)
         ketQua = [k for k in ketQua if k["taiLieuId"] in hopLe]
     nguong = layCauHinh().nguongDiemRag
-    return [k for k in ketQua if k["diem"] >= nguong][:SO_DOAN_NGU_CANH]
+    datNguong = [k for k in ketQua if k["diem"] >= nguong]
+    datNguong.sort(key=lambda k: _tinhDiemKetHop(cauHoi, k), reverse=True)
+    return datNguong[:SO_DOAN_NGU_CANH]
 
 
 def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:

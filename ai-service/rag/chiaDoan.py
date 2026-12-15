@@ -2,16 +2,16 @@
 
 - Mỗi Khoản ("1. ...", "2) ...") của một Điều là một đoạn, kèm tiêu đề Điều ở đầu để giữ ngữ cảnh khi truy hồi.
 - Điều không chia khoản → cả Điều là một đoạn. Phần trước Điều đầu tiên (lời mở đầu) là đoạn không số điều.
-- Đoạn dài quá TOI_DA_KY_TU (~800 token) tách tiếp, các phần chồng nhau CHONG_KY_TU (~100 token).
+- Đoạn dài quá TOI_DA_KY_TU (~400 token, nằm gọn trong cửa sổ 512 token của multilingual-e5-base) tách tiếp, các phần chồng nhau CHONG_KY_TU (~60 token).
 - Văn bản không có "Điều n" → dự phòng chia theo đoạn văn ("đoạn k"), không có số điều/khoản.
 """
 
 import re
 from dataclasses import dataclass
 
-TOI_DA_KY_TU = 3200
-CHONG_KY_TU = 400
-DO_DAI_DOAN_DU_PHONG = 1600
+TOI_DA_KY_TU = 1600
+CHONG_KY_TU = 250
+DO_DAI_DOAN_DU_PHONG = 1400
 
 # "Điều 5. Tiêu đề", "### Điều 5: ...", "**Điều 5.**", "ĐIỀU 5 - ...", "Điều 5" (đứng một mình, đầu dòng).
 # Bắt buộc có dấu . : - sau số (hoặc dòng chỉ có "Điều n") để câu văn "Điều 35 Bộ luật ... quy định" bị ngắt dòng
