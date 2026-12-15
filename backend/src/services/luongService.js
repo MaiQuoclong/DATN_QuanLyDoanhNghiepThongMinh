@@ -4,9 +4,9 @@ const luongRepository = require('../repositories/luongRepository');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { khoangNgayCuaThang, thangHienTai } = require('../utils/ngayThang');
-const { daKhaiBaoNgayLe } = require('../utils/ngayLe');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
 const { THAM_SO_KPI } = require('../config/thamSoNghiepVu');
+const { HANH_DONG_BANG_LUONG, chiTietTinhBangLuong, chiTietSuaPhieuLuong, chiTietGuiDuyetBangLuong } = require('../utils/mauNhatKy');
 const {
   demNgayCongChuan,
   tinhNgayCong,
@@ -240,12 +240,6 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   canHoSo(nguoiDung);
   if (thang >= thangHienTai()) throw new LoiUngDung(409, 'Chỉ lập bảng lương cho tháng đã kết thúc');
   const [nam, soThang] = thang.split('-').map(Number);
-  if (nam >= 2028 && !daKhaiBaoNgayLe(nam)) {
-    throw new LoiUngDung(
-      409,
-      `Năm ${nam} chưa khai báo lịch ngày lễ âm lịch (Tết/Giỗ Tổ) trong thamSoNghiepVu.js, cần cập nhật trước khi lập bảng lương`,
-    );
-  }
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
   const id = await chayTransaction(async (ketNoi) => {
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
@@ -260,9 +254,9 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
     const soPhieu = await sinhPhieu(bangId, thang, ketNoi);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
-      'LAP_BANG_LUONG',
+      HANH_DONG_BANG_LUONG.LAP,
       diaChiIP ?? null,
-      `${maBangLuong}: ${soPhieu}`.slice(0, 1000),
+      chiTietTinhBangLuong(maBangLuong, soPhieu).slice(0, 1000),
       ketNoi,
     );
     return bangId;
@@ -282,9 +276,9 @@ async function tinhLaiBang(nguoiDung, id, diaChiIP) {
     const soPhieu = await sinhPhieu(id, maThang(bang.thang, bang.nam), ketNoi);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
-      'TINH_LAI_BANG_LUONG',
+      HANH_DONG_BANG_LUONG.TINH_LAI,
       diaChiIP ?? null,
-      `${bang.maBangLuong}: ${soPhieu}`.slice(0, 1000),
+      chiTietTinhBangLuong(bang.maBangLuong, soPhieu).slice(0, 1000),
       ketNoi,
     );
   });
@@ -393,7 +387,13 @@ async function guiDuyet(nguoiDung, id, diaChiIP) {
     chanKhacTrangThai(bang, 'BAN_NHAP', 'Chỉ gửi duyệt được bảng lương đang ở bản nháp');
     await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'CHO_DUYET', null, ketNoi);
-    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'GUI_DUYET_BANG_LUONG', diaChiIP ?? null, bang.maBangLuong, ketNoi);
+    await nhatKyRepository.themNhatKy(
+      nguoiDung.nguoiDungId,
+      HANH_DONG_BANG_LUONG.GUI_DUYET,
+      diaChiIP ?? null,
+      chiTietGuiDuyetBangLuong(bang.maBangLuong),
+      ketNoi,
+    );
   });
   return themChiTietBang(await luongRepository.layBangTheoId(id));
 }
@@ -506,9 +506,9 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
     await capNhatLaiTong(bang, ketNoi);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
-      'SUA_PHIEU_LUONG',
+      HANH_DONG_BANG_LUONG.SUA_PHIEU,
       diaChiIP ?? null,
-      `${phieu.maBangLuong} ${phieu.maNhanVien}: ${thayDoi.map((c) => `${c} ${phieu[c]} -> ${moi[c]}`).join(', ')}`,
+      chiTietSuaPhieuLuong(phieu.maBangLuong, phieu.maNhanVien, thayDoi.map((c) => `${c} ${phieu[c]} -> ${moi[c]}`).join(', ')),
       ketNoi,
     );
   });

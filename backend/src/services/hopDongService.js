@@ -6,17 +6,13 @@ const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const luongService = require('./luongService');
 const { LOAI_HOP_DONG } = require('../utils/trangThai');
+const { ngayHomNayCong } = require('../utils/ngayThang');
+const { HANH_DONG_HOP_DONG, chiTietHopDong } = require('../utils/mauNhatKy');
 
 // Bộ luật Lao động 2019: thử việc tối đa 180 ngày (Điều 25), hợp đồng xác định thời hạn tối đa 36 tháng (Điều 20)
 const SO_NGAY_THU_VIEC_TOI_DA = 180;
 const SO_THANG_XAC_DINH_TOI_DA = 36;
 const SO_NGAY_BAT_DAU_TRUOC_TOI_DA = 180; // ngày bắt đầu không quá nửa năm sau hôm nay
-
-function ngayHomNayCong(soNgay = 0) {
-  const ngay = new Date();
-  ngay.setDate(ngay.getDate() + soNgay);
-  return ngay.toLocaleDateString('sv-SE'); // YYYY-MM-DD theo giờ máy chủ
-}
 
 function congNgay(ngay, soNgay) {
   const d = new Date(`${ngay}T00:00:00Z`);
@@ -115,7 +111,7 @@ async function ghiDauVet(nguoiDung, { hopDongCu, hopDongMoi, hanhDongLichSu, han
     nguoiDung.nguoiDungId,
     hanhDongNhatKy,
     diaChiIP,
-    `${hopDongMoi.maHopDong} (${hopDongMoi.maNhanVien}): ${chiTiet}${lyDo ? `. Lý do: ${lyDo}` : ''}`,
+    chiTietHopDong(hopDongMoi.maHopDong, hopDongMoi.maNhanVien, `${chiTiet}${lyDo ? `. Lý do: ${lyDo}` : ''}`),
     ketNoi,
   );
 }
@@ -246,7 +242,7 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
           hopDongCu: null,
           hopDongMoi: { ...hopDong, id: idMoi, trangThai: 'HIEU_LUC', maNhanVien: nhanVien.maNhanVien },
           hanhDongLichSu: 'TAO_MOI',
-          hanhDongNhatKy: 'THEM_HOP_DONG',
+          hanhDongNhatKy: HANH_DONG_HOP_DONG.TAO_MOI,
           lyDo: body.lyDo?.trim() || null,
           chiTiet: `${loaiHopDong} ${ngayBatDau} -> ${ngayKetThuc ?? 'không thời hạn'}`,
         },
@@ -281,7 +277,7 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ngayKetThuc: ngayKetThucMoi, trangThai: 'HIEU_LUC' },
         hanhDongLichSu: 'GIA_HAN',
-        hanhDongNhatKy: 'GIA_HAN_HOP_DONG',
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.GIA_HAN,
         lyDo: lyDo?.trim() || null,
         chiTiet: `ngày kết thúc ${hopDong.ngayKetThuc} -> ${ngayKetThucMoi}`,
       },
@@ -327,7 +323,7 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ...truong },
         hanhDongLichSu: 'DIEU_CHINH',
-        hanhDongNhatKy: 'DIEU_CHINH_HOP_DONG',
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.DIEU_CHINH,
         lyDo: body.lyDo.trim(),
         chiTiet: moTa.join('; '),
       },
@@ -359,7 +355,7 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ngayKetThuc: ngayChamDut, trangThai: 'DA_CHAM_DUT' },
         hanhDongLichSu: 'CHAM_DUT',
-        hanhDongNhatKy: 'CHAM_DUT_HOP_DONG',
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.CHAM_DUT,
         lyDo: lyDo.trim(),
         chiTiet: `chấm dứt từ ${ngayChamDut}`,
       },

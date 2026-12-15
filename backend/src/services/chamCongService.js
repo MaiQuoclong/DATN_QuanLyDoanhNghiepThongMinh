@@ -1,13 +1,13 @@
 const LoiUngDung = require('../utils/LoiUngDung');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const { THAM_SO_CHAM_CONG } = require('../config/thamSoNghiepVu');
+const { HANH_DONG_CHOT_CONG, chiTietChotCong } = require('../utils/mauNhatKy');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const nghiPhepRepository = require('../repositories/nghiPhepRepository');
 const { tinhChiSoCong } = require('../utils/tinhCong');
-const { daKhaiBaoNgayLe } = require('../utils/ngayLe');
 const { congNgay } = require('../utils/tinhNgayNghi');
 // Công chuẩn dùng chung với lương (T2-T6 trừ ngày lễ)
 const { demNgayCongChuan } = require('../utils/tinhLuong');
@@ -228,13 +228,6 @@ async function chotCong(nguoiDung, thang, diaChiIP) {
   if (!ngayVaoLamSomNhat || thang < thangCua(ngayVaoLamSomNhat)) {
     throw new LoiUngDung(409, 'Tháng này trước khi công ty có nhân viên, không cần chốt công');
   }
-  const namChot = Number(thang.slice(0, 4));
-  if (namChot >= 2028 && !daKhaiBaoNgayLe(namChot)) {
-    throw new LoiUngDung(
-      409,
-      `Năm ${namChot} chưa khai báo lịch ngày lễ âm lịch (Tết/Giỗ Tổ) trong thamSoNghiepVu.js, cần cập nhật trước khi chốt công`,
-    );
-  }
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   await chayTransaction(async (ketNoi) => {
     await chamCongRepository.khoaTatCaNhanVien(ketNoi);
@@ -267,7 +260,7 @@ async function chotCong(nguoiDung, thang, diaChiIP) {
     if (soChoDuyetOt > 0) {
       throw new LoiUngDung(409, `Tháng ${thang} còn ${soChoDuyetOt} ngày làm thêm (OT) chờ duyệt, cần duyệt hoặc từ chối trước khi chốt`);
     }
-    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'CHOT_CONG_THANG', diaChiIP ?? null, thang, ketNoi);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, HANH_DONG_CHOT_CONG.CHOT, diaChiIP ?? null, chiTietChotCong(thang), ketNoi);
   });
   return { thang, chot: await chamCongRepository.layThongTinChot(thang) };
 }
@@ -285,8 +278,8 @@ async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
     if (bang) {
       throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong}, cần xóa bảng lương nháp trước khi mở chốt công`);
     }
-    const chiTiet = (lyDoSach ? `${thang} - ${lyDoSach}` : thang).slice(0, 1000);
-    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'MO_CHOT_CONG_THANG', diaChiIP ?? null, chiTiet, ketNoi);
+    const chiTiet = chiTietChotCong(thang, lyDoSach).slice(0, 1000);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, HANH_DONG_CHOT_CONG.MO_CHOT, diaChiIP ?? null, chiTiet, ketNoi);
   });
   return { thang, daChot: false };
 }

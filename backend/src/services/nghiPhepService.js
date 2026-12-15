@@ -522,11 +522,16 @@ async function layDanhSachDon(nguoiDung, { chiDuocDuyet, ...boLoc }) {
   const nguoiXem = await kemQuyenTuDuyet(nguoiDung);
   if (chiDuocDuyet) {
     // Rà soát B5: duocDuyet phụ thuộc chuỗi duyệt theo cây phòng ban (không lọc được bằng SQL) → lấy hết đơn
-    // CHO_DUYET trong phạm vi, lọc rồi mới phân trang để khung Tổng quan khớp số chuông
-    const { items } = await nghiPhepRepository.layDanhSachDon(
-      layBoLocKhoang({ ...boLoc, trangThai: 'CHO_DUYET', phamViPhongBanIds, trang: 1, kichThuoc: SO_DON_TOI_DA_LOC_DUYET }),
-    );
-    const duocDuyet = items.map((d) => themThongTinDuyet(nguoiXem, d, cay)).filter((d) => d.duocDuyet);
+    // CHO_DUYET trong phạm vi, lọc rồi mới phân trang để khung Tổng quan khớp số chuông.
+    // Rà soát N1: đọc theo lô SO_DON_TOI_DA_LOC_DUYET đến hết, không cắt ở lô đầu nên tongSo luôn đủ.
+    const duocDuyet = [];
+    for (let trangLo = 1; ; trangLo += 1) {
+      const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(
+        layBoLocKhoang({ ...boLoc, trangThai: 'CHO_DUYET', phamViPhongBanIds, trang: trangLo, kichThuoc: SO_DON_TOI_DA_LOC_DUYET }),
+      );
+      duocDuyet.push(...items.map((d) => themThongTinDuyet(nguoiXem, d, cay)).filter((d) => d.duocDuyet));
+      if (!items.length || trangLo * SO_DON_TOI_DA_LOC_DUYET >= tongSo) break;
+    }
     const viTri = (boLoc.trang - 1) * boLoc.kichThuoc;
     return {
       items: duocDuyet.slice(viTri, viTri + boLoc.kichThuoc),
@@ -565,6 +570,32 @@ async function kiemTraTruocKhiDuyet(nguoiDung, id) {
   if (phamVi && !phamVi.includes(don.phongBanId)) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
   kiemTraQuyenTrenDon(nguoiDung, don, await phongBanRepository.layCayPhongBan());
   return don;
+}
+
+// Hạn mức còn lại của người gửi trong năm của đơn, cho người duyệt xem trước khi quyết định (hạn chế "người duyệt
+// chưa xem hạn mức"). Chỉ người đang có quyền duyệt đơn CHO_DUYET này mới xem được (cùng kiểm tra như duyệt).
+async function layHanMucChoDuyet(nguoiDung, id) {
+  // Giám đốc duy nhất được tự duyệt: gắn tuDuyetDuoc như duyetDon
+  const don = await kiemTraTruocKhiDuyet(await kemQuyenTuDuyet(nguoiDung), id);
+  if (don.trangThai !== 'CHO_DUYET') throw new LoiUngDung(409, 'Chỉ xem hạn mức của đơn đang chờ duyệt');
+  const nam = Number(String(don.ngayBatDau).slice(0, 4));
+  const [quy, soNgayChoDuyet, hanMucTheoLoai] = await Promise.all([
+    nghiPhepRepository.layQuy(don.nhanVienId, nam),
+    nghiPhepRepository.demNgayChoDuyetTrongNam(don.nhanVienId, nam, null),
+    layHanMucTheoLoai(don.nhanVienId, nam),
+  ]);
+  return {
+    nam,
+    quyPhepNam: quy
+      ? {
+          tongSoNgayPhep: quy.tongSoNgayPhep,
+          soNgayDaNghi: quy.soNgayDaNghi,
+          soNgayChoDuyet,
+          soNgayConLai: quy.tongSoNgayPhep - quy.soNgayDaNghi - soNgayChoDuyet,
+        }
+      : null,
+    hanMucLoaiCuaDon: hanMucTheoLoai.find((h) => h.loaiNghiPhepId === don.loaiNghiPhepId) ?? null,
+  };
 }
 
 // Trong transaction: kiểm tra lại chuỗi duyệt trên hồ sơ đã khóa (người gửi có thể vừa bị điều chuyển,
@@ -747,4 +778,5 @@ module.exports = {
   duyetDon,
   tuChoiDon,
   huyDonDaDuyet,
+  layHanMucChoDuyet,
 };

@@ -194,8 +194,8 @@ function dieuKienQuyetDinh({ loaiQuyetDinh, nhanVienId, phongBanId, nam, tuKhoa,
     thamSo.push(phongBanId);
   }
   if (nam) {
-    dieuKien.push('YEAR(qd.ngayBanHanh) = ?');
-    thamSo.push(nam);
+    dieuKien.push('qd.ngayBanHanh BETWEEN ? AND ?'); // rà soát F3: không bọc YEAR() quanh cột
+    thamSo.push(`${nam}-01-01`, `${nam}-12-31`);
   }
   if (tuKhoa) {
     const mau = thoatLike(tuKhoa);
@@ -274,6 +274,8 @@ async function khoaQuyetDinh(id, ketNoi) {
   return chuanHoaQuyetDinh(dong[0]) ?? null;
 }
 
+// Hủy quyết định: đề xuất về CHO_DUYET (không phải CHO_KY) có chủ đích (rà soát F7) — quyết định đã bị người ký hủy,
+// HR phải xem xét lại nội dung và trình ký lại (chọn lại giamDoc), tránh đề xuất tự quay về hàng chờ ký của người vừa hủy.
 async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
   await ketNoi.execute(
     `UPDATE dexuatkhenthuongkyluat
@@ -285,6 +287,15 @@ async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
 
 async function xoaQuyetDinh(id, ketNoi) {
   await ketNoi.execute('DELETE FROM quyetdinhkhenthuongkyluat WHERE id = ?', [id]);
+}
+
+// Đề xuất về nhân viên còn chờ xử lý / chờ ký
+async function demDeXuatDangXuLyCuaNhanVien(nhanVienId, ketNoi = pool) {
+  const [[d]] = await ketNoi.execute(
+    "SELECT COUNT(*) AS so FROM dexuatkhenthuongkyluat WHERE nhanVienId = ? AND trangThai IN ('CHO_DUYET', 'CHO_KY')",
+    [nhanVienId],
+  );
+  return Number(d.so);
 }
 
 module.exports = {
@@ -305,4 +316,5 @@ module.exports = {
   xoaQuyetDinh,
   laySoQuyetDinhTiepTheo,
   themQuyetDinh,
+  demDeXuatDangXuLyCuaNhanVien,
 };

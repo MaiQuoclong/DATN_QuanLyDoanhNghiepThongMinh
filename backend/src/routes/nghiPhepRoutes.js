@@ -71,6 +71,7 @@ donNghiPhepRouter.post(
   batLoiBatDongBo(nghiPhepController.taoDon),
 );
 donNghiPhepRouter.post('/:id/huy', phanQuyen(MOI_VAI_TRO), batLoiBatDongBo(nghiPhepController.huyDon));
+donNghiPhepRouter.get('/:id/hanMuc', phanQuyen(DUYET_DON), batLoiBatDongBo(nghiPhepController.layHanMucChoDuyet));
 donNghiPhepRouter.post('/:id/duyet', phanQuyen(DUYET_DON), batLoiBatDongBo(nghiPhepController.duyetDon));
 donNghiPhepRouter.post(
   '/:id/tuChoi',

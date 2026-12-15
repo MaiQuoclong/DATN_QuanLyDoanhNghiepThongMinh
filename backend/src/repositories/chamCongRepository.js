@@ -1,4 +1,5 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { HANH_DONG_CHOT_CONG, DO_DAI_MA_THANG } = require('../utils/mauNhatKy');
 
 const COT_BAN_GHI = `id, nhanVienId, ngayChamCong, gioVao, gioRa, soGioLamThucTe, soGioLamThemOT,
        diMuon, veSom, trangThai`;
@@ -158,26 +159,28 @@ async function layThongTinChot(thang, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
     `SELECT nk.hanhDong, nk.thoiGianTao AS thoiGianChot, nd.tenDangNhap AS nguoiChot
        FROM nhatkyhethong nk LEFT JOIN nguoidung nd ON nd.id = nk.nguoiDungId
-      WHERE nk.hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG') AND LEFT(nk.chiTiet, 7) = ?
+      WHERE nk.hanhDong IN (?, ?) AND LEFT(nk.chiTiet, ?) = ?
       ORDER BY nk.id DESC LIMIT 1`,
-    [thang],
+    [HANH_DONG_CHOT_CONG.CHOT, HANH_DONG_CHOT_CONG.MO_CHOT, DO_DAI_MA_THANG, thang],
   );
-  if (!dong[0] || dong[0].hanhDong !== 'CHOT_CONG_THANG') return null;
+  if (!dong[0] || dong[0].hanhDong !== HANH_DONG_CHOT_CONG.CHOT) return null;
   return { thoiGianChot: dong[0].thoiGianChot, nguoiChot: dong[0].nguoiChot };
 }
 
 async function layDanhSachThangDaChot() {
+  const n = DO_DAI_MA_THANG; // hằng số nguyên trong mã, không phải dữ liệu người dùng
   const [dong] = await pool.query(
-    `SELECT LEFT(nk.chiTiet, 7) AS thang, nk.thoiGianTao AS thoiGianChot
+    `SELECT LEFT(nk.chiTiet, ${n}) AS thang, nk.thoiGianTao AS thoiGianChot
        FROM nhatkyhethong nk
        JOIN (
-         SELECT LEFT(chiTiet, 7) AS thangKey, MAX(id) AS idMoiNhat
+         SELECT LEFT(chiTiet, ${n}) AS thangKey, MAX(id) AS idMoiNhat
            FROM nhatkyhethong
-          WHERE hanhDong IN ('CHOT_CONG_THANG', 'MO_CHOT_CONG_THANG')
-          GROUP BY LEFT(chiTiet, 7)
+          WHERE hanhDong IN (?, ?)
+          GROUP BY LEFT(chiTiet, ${n})
        ) m ON m.idMoiNhat = nk.id
-      WHERE nk.hanhDong = 'CHOT_CONG_THANG'
+      WHERE nk.hanhDong = ?
       ORDER BY thang DESC`,
+    [HANH_DONG_CHOT_CONG.CHOT, HANH_DONG_CHOT_CONG.MO_CHOT, HANH_DONG_CHOT_CONG.CHOT],
   );
   return dong;
 }
@@ -216,7 +219,9 @@ async function coBanGhiChamCongTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi =
   return dong[0]?.ngayChamCong ?? null;
 }
 
-async function coBangLuongThang(thang, nam, ketNoi = pool) {
+// FOR UPDATE chỉ có tác dụng trong transaction (rà soát F4): bắt buộc truyền connection của transaction, không mặc định pool
+async function coBangLuongThang(thang, nam, ketNoi) {
+  if (!ketNoi || ketNoi === pool) throw new Error('coBangLuongThang cần connection của transaction');
   const [dong] = await ketNoi.execute('SELECT id, maBangLuong FROM bangtonghopluong WHERE thang = ? AND nam = ? LIMIT 1 FOR UPDATE', [
     thang,
     nam,
@@ -347,6 +352,14 @@ async function layDanhSachYeuCau({ viTri, soLuong, ...boLoc }) {
   return { items, tongSo: Number(dem.tongSo) };
 }
 
+async function demYeuCauChoDuyetCuaNhanVien(nhanVienId, ketNoi = pool) {
+  const [[d]] = await ketNoi.execute(
+    "SELECT COUNT(*) AS so FROM yeucaudieuchinhchamcong WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'",
+    [nhanVienId],
+  );
+  return Number(d.so);
+}
+
 module.exports = {
   layBanGhiTheoNgay,
   layBanGhiTheoId,
@@ -371,4 +384,5 @@ module.exports = {
   capNhatKetQuaDuyet,
   layDanhSachYeuCau,
   demYeuCau,
+  demYeuCauChoDuyetCuaNhanVien,
 };

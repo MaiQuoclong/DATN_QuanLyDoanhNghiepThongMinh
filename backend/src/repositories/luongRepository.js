@@ -1,5 +1,19 @@
 const { pool } = require('../config/ketNoiCsdl');
 const { layNgayLamViec } = require('../utils/tinhNgayNghi');
+const { chuanHoaSo } = require('../utils/chuanHoaSo');
+const {
+  HANH_DONG_HOP_DONG,
+  HANH_DONG_TINH_BANG_LUONG,
+  HANH_DONG_LAP_BANG_LUONG,
+  DUOI_TIM_HOP_DONG,
+  mauTimBangLuong,
+  mauTimLanTinhBang,
+} = require('../utils/mauNhatKy');
+
+const dauHoi = (mang) => mang.map(() => '?').join(', ');
+// CASE ánh xạ lichsuhopdong.hanhDong -> nhatkyhethong.hanhDong (tham số hóa từ mauNhatKy)
+const CAC_CAP_HOP_DONG = Object.entries(HANH_DONG_HOP_DONG);
+const CASE_HANH_DONG_HOP_DONG = `CASE ls.hanhDong ${CAC_CAP_HOP_DONG.map(() => 'WHEN ? THEN ?').join(' ')} END`;
 
 // ===================== Bảng tổng hợp lương =====================
 
@@ -213,7 +227,7 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
       ORDER BY nv.id`,
     [denNgay, tuNgay, denNgay, tuNgay, denNgay, denNgay, tuNgay, tuNgay, denNgay, tuNgay, denNgay, ...(nhanVienId ? [nhanVienId] : [])],
   );
-  return dong.map((d) => ({ ...d, luongCoBan: Number(d.luongCoBan), mucPhuCap: Number(d.mucPhuCap) }));
+  return dong.map((d) => chuanHoaSo(d, ['luongCoBan', 'mucPhuCap']));
 }
 
 // D5: Lấy toàn bộ hợp đồng giao với tháng (để tách lương khi nhân viên đổi hợp đồng giữa tháng)
@@ -229,7 +243,7 @@ async function layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi) {
       ORDER BY nhanVienId, ngayBatDau ASC, id ASC`,
     [denNgay, tuNgay],
   );
-  return dong.map((d) => ({ ...d, luongCoBan: Number(d.luongCoBan), mucPhuCap: Number(d.mucPhuCap) }));
+  return dong.map((d) => chuanHoaSo(d, ['luongCoBan', 'mucPhuCap']));
 }
 
 // E4: Chi tiết công & OT phục vụ minh bạch phiếu lương cá nhân
@@ -342,9 +356,9 @@ async function layKpiNghiemThuTrongThang(tuNgay, denNgay, { ketNoi = pool, khoa 
 async function daThamGiaLapBang(nguoiDungId, maBangLuong, ngayTaoBang, ketNoi) {
   const [dong] = await ketNoi.execute(
     `SELECT 1 FROM nhatkyhethong
-      WHERE nguoiDungId = ? AND hanhDong IN ('LAP_BANG_LUONG', 'TINH_LAI_BANG_LUONG', 'SUA_PHIEU_LUONG', 'GUI_DUYET_BANG_LUONG')
+      WHERE nguoiDungId = ? AND hanhDong IN (${dauHoi(HANH_DONG_LAP_BANG_LUONG)})
         AND chiTiet LIKE ? AND thoiGianTao >= ? LIMIT 1`,
-    [nguoiDungId, `${maBangLuong}%`, ngayTaoBang],
+    [nguoiDungId, ...HANH_DONG_LAP_BANG_LUONG, mauTimBangLuong(maBangLuong), ngayTaoBang],
   );
   return dong.length > 0;
 }
@@ -394,9 +408,9 @@ async function layNhanVienCoPhieu(bangId, ketNoi) {
 async function layMocTinhBangGanNhat(bang, ketNoi) {
   const [dong] = await ketNoi.execute(
     `SELECT id, thoiGianTao FROM nhatkyhethong
-      WHERE hanhDong IN ('LAP_BANG_LUONG', 'TINH_LAI_BANG_LUONG') AND chiTiet LIKE ? AND thoiGianTao >= ?
+      WHERE hanhDong IN (${dauHoi(HANH_DONG_TINH_BANG_LUONG)}) AND chiTiet LIKE ? AND thoiGianTao >= ?
       ORDER BY id DESC LIMIT 1`,
-    [`${bang.maBangLuong}:%`, bang.ngayTao],
+    [...HANH_DONG_TINH_BANG_LUONG, mauTimLanTinhBang(bang.maBangLuong), bang.ngayTao],
   );
   return dong[0] ? { nhatKyId: dong[0].id, thoiDiem: dong[0].thoiGianTao } : { nhatKyId: 0, thoiDiem: bang.ngayTao };
 }
@@ -415,9 +429,8 @@ async function layThayDoiHopDongSauMoc(moc, tuNgay, denNgay, ketNoi) {
       WHERE ls.ngayGhiNhan >= ? AND EXISTS (
               SELECT 1 FROM nhatkyhethong nk
                WHERE nk.id > ? AND nk.thoiGianTao BETWEEN ls.ngayGhiNhan AND ls.ngayGhiNhan + INTERVAL 1 SECOND
-                 AND nk.chiTiet LIKE CONCAT(hd.maHopDong, ' (%')
-                 AND nk.hanhDong = CASE ls.hanhDong WHEN 'TAO_MOI' THEN 'THEM_HOP_DONG' WHEN 'GIA_HAN' THEN 'GIA_HAN_HOP_DONG'
-                                   WHEN 'DIEU_CHINH' THEN 'DIEU_CHINH_HOP_DONG' WHEN 'CHAM_DUT' THEN 'CHAM_DUT_HOP_DONG' END)
+                 AND nk.chiTiet LIKE CONCAT(hd.maHopDong, ?)
+                 AND nk.hanhDong = ${CASE_HANH_DONG_HOP_DONG})
         AND ls.ngayBatDauMoi <= ?
         AND (
              (ls.hanhDong IN ('TAO_MOI', 'DIEU_CHINH') AND (ls.ngayKetThucMoi IS NULL OR ls.ngayKetThucMoi >= ?)
@@ -426,7 +439,7 @@ async function layThayDoiHopDongSauMoc(moc, tuNgay, denNgay, ketNoi) {
           OR (ls.hanhDong = 'CHAM_DUT' AND ls.ngayKetThucMoi < ? AND (ls.ngayKetThucCu IS NULL OR ls.ngayKetThucCu >= ?))
         )
       ORDER BY nv.maNhanVien`,
-    [moc.thoiDiem, moc.nhatKyId, denNgay, tuNgay, tuNgay, tuNgay, tuNgay, tuNgay],
+    [moc.thoiDiem, moc.nhatKyId, DUOI_TIM_HOP_DONG, ...CAC_CAP_HOP_DONG.flat(), denNgay, tuNgay, tuNgay, tuNgay, tuNgay, tuNgay],
   );
   return dong;
 }
