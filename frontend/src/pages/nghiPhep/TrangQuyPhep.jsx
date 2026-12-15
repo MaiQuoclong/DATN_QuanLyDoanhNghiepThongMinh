@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarPlus, Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
+import useThamSo from '../../hooks/useThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import BangDuLieu from '../../components/BangDuLieu';
@@ -247,6 +248,7 @@ function BangLoaiNghiPhep({ laHR }) {
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
   const [dangDoiTrangThai, setDangDoiTrangThai] = useState(false);
+  const nghiPhep = useThamSo()?.nghiPhep; // rà soát D3: mã loại theo sự kiện / ốm đau lấy từ backend
 
   const tai = useCallback(() => {
     goiApi
@@ -270,8 +272,8 @@ function BangLoaiNghiPhep({ laHR }) {
       hienThi: (d) => {
         if (d.soNgayToiDa === null) return d.truVaoQuyPhepNam ? 'Theo quỹ phép năm' : 'Không giới hạn';
         if (d.truVaoQuyPhepNam) return `${d.soNgayToiDa} ngày/đơn (theo quỹ)`;
-        if (['KET_HON', 'VIEC_TANG', 'THAI_SAN'].includes(d.maLoai)) return `${d.soNgayToiDa} ngày/đơn (theo sự kiện)`;
-        return `${d.soNgayToiDa} ngày/năm${d.maLoai === 'OM_DAU' ? ' (tăng theo thâm niên)' : ''}`;
+        if (nghiPhep?.cacMaLoaiTheoSuKien?.includes(d.maLoai)) return `${d.soNgayToiDa} ngày/đơn (theo sự kiện)`;
+        return `${d.soNgayToiDa} ngày/năm${nghiPhep?.cacMaLoaiOmDau?.includes(d.maLoai) ? ' (tăng theo thâm niên)' : ''}`;
       },
     },
     { khoa: 'coLuong', tieuDe: 'Lương', hienThi: (d) => (d.coLuong ? 'Có lương' : 'Không lương') },

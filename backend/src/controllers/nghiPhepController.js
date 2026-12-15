@@ -97,6 +97,11 @@ async function layLichNghi(req, res) {
   return thanhCong(res, ketQua, 'Lấy lịch nghỉ thành công');
 }
 
+async function layHanMucChoDuyet(req, res) {
+  const kq = await nghiPhepService.layHanMucChoDuyet(req.nguoiDung, layIdTuDuongDan(req, 'Mã đơn'));
+  return thanhCong(res, kq, 'Lấy hạn mức nghỉ của nhân viên thành công');
+}
+
 async function duyetDon(req, res) {
   const don = await nghiPhepService.duyetDon(req.nguoiDung, layIdTuDuongDan(req, 'Mã đơn'), req.ip);
   return thanhCong(res, don, `Đã duyệt đơn ${don.maDon}`);
@@ -126,6 +131,7 @@ module.exports = {
   layDanhSachDon,
   layLichNghi,
   duyetDon,
+  layHanMucChoDuyet,
   tuChoiDon,
   huyDonDaDuyet,
 };

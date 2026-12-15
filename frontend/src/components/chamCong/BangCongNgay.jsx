@@ -1,6 +1,7 @@
 import BangDuLieu from '../BangDuLieu';
 import ChipTrangThai from '../ChipTrangThai';
 import ThanhThoiGianCong from './ThanhThoiGianCong';
+import useThamSo from '../../hooks/useThamSo';
 import { dinhDangGio, dinhDangNgay, layThu, ngayHomNay } from '../../utils/dinhDang';
 
 // Ghi chú bất thường của một ngày công
@@ -20,7 +21,9 @@ export function GhiChuNgayCong({ banGhi }) {
 }
 
 // Bảng công từng ngày. onHanhDong (tùy chọn): mở hộp thoại điều chỉnh cho ngày đó
-function BangCongNgay({ items, ca, onHanhDong, thongBaoRong = 'Chưa có dữ liệu chấm công trong tháng' }) {
+function BangCongNgay({ items, ca: caTruyen, onHanhDong, thongBaoRong = 'Chưa có dữ liệu chấm công trong tháng' }) {
+  const caThamSo = useThamSo()?.chamCong;
+  const ca = caTruyen ?? caThamSo;
   const cot = [
     {
       khoa: 'ngayChamCong',

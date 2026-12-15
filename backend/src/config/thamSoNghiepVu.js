@@ -32,7 +32,8 @@ const THAM_SO_NGHI_PHEP = {
 // không trừ quỹ phép; chấm công ngày lễ tính toàn bộ là làm thêm như cuối tuần.
 // - coDinh: lễ dương lịch 'MM-DD'; trùng T7/CN thì tự nghỉ bù ngày làm việc kế tiếp (Điều 111 khoản 3).
 // - theoNam: Tết Âm lịch (5 ngày), Giỗ Tổ 10/3 âm lịch, ngày liền kề Quốc khánh 2/9 — ngày làm việc cụ thể theo
-//   thông báo hằng năm của Bộ LĐ-TB&XH. HR bổ sung năm mới tại đây trước khi chốt công tháng 01.
+//   thông báo hằng năm của Bộ LĐ-TB&XH. Năm chưa khai báo: utils/ngayLe.js tự tính dự kiến theo lịch âm (utils/lichAm.js);
+//   HR khai báo tại đây khi có thông báo chính thức để ghi đè.
 const THAM_SO_NGAY_LE = {
   coDinh: ['01-01', '04-30', '05-01', '09-02'],
   theoNam: {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import ChipTrangThai from '../ChipTrangThai';
@@ -17,6 +17,20 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
   const [dangTuChoi, setDangTuChoi] = useState(false);
   const [dangHuyDaDuyet, setDangHuyDaDuyet] = useState(false);
   const [dangXacNhanHuy, setDangXacNhanHuy] = useState(false);
+  const [hanMuc, setHanMuc] = useState(null);
+  const xemHanMuc = cheDo === 'duyet' && don.trangThai === 'CHO_DUYET' && Boolean(don.duocDuyet);
+  // Người duyệt xem hạn mức còn lại của nhân viên trước khi quyết định (lỗi tải thì bỏ qua, không chặn duyệt)
+  useEffect(() => {
+    if (!xemHanMuc) return undefined;
+    let huy = false;
+    goiApi
+      .get(`/donNghiPhep/${don.id}/hanMuc`)
+      .then((kq) => !huy && setHanMuc(kq.data))
+      .catch(() => {});
+    return () => {
+      huy = true;
+    };
+  }, [xemHanMuc, don.id]);
   // Cờ duocHuyDaDuyet do backend tính (rà soát A3: quanLy chỉ hủy đơn do chính mình duyệt)
   const coQuyenHuyDaDuyet = cheDo === 'duyet' && don.trangThai === 'DA_DUYET' && Boolean(don.duocHuyDaDuyet);
 
@@ -138,6 +152,25 @@ function HopThoaiChiTietDon({ don, cheDo, onDong, onDaXuLy }) {
             <ChipTrangThai trangThai={don.trangThai} />
           </strong>
         </div>
+        {hanMuc && don.truVaoQuyPhepNam && (
+          <div className="oThongTin">
+            <span>Quỹ phép năm {hanMuc.nam}</span>
+            <strong>
+              {hanMuc.quyPhepNam
+                ? `Còn ${hanMuc.quyPhepNam.soNgayConLai} / ${hanMuc.quyPhepNam.tongSoNgayPhep} ngày (đã nghỉ ${hanMuc.quyPhepNam.soNgayDaNghi}, chờ duyệt ${hanMuc.quyPhepNam.soNgayChoDuyet} gồm đơn này)`
+                : 'Chưa được cấp quỹ phép năm'}
+            </strong>
+          </div>
+        )}
+        {hanMuc?.hanMucLoaiCuaDon && (
+          <div className="oThongTin">
+            <span>Hạn mức {hanMuc.hanMucLoaiCuaDon.tenLoai}</span>
+            <strong>
+              Còn {hanMuc.hanMucLoaiCuaDon.soNgayConLai} / {hanMuc.hanMucLoaiCuaDon.mucNam} ngày năm {hanMuc.nam} (chờ duyệt{' '}
+              {hanMuc.hanMucLoaiCuaDon.soNgayChoDuyet} gồm đơn này)
+            </strong>
+          </div>
+        )}
         <div className="oThongTin">
           <span>Ngày gửi</span>
           <strong>{dinhDangThoiGian(don.ngayTao)}</strong>

@@ -68,10 +68,7 @@ function canHoSo(nguoiDung) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể dùng chức năng KPI');
 }
 
-async function thoiGianHienTai(ketNoi) {
-  const [[d]] = await ketNoi.query('SELECT NOW() AS bayGio');
-  return d.bayGio;
-}
+const thoiGianHienTai = (ketNoi) => kpiRepository.layThoiGianHienTai(ketNoi);
 
 // ===================== Kỳ đánh giá (HR mở/đóng) =====================
 

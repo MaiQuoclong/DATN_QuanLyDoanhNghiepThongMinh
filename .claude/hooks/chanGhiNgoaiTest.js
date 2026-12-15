@@ -61,13 +61,17 @@ process.stdin.on('end', () => {
       // giới hạn đúng backend/frontend và đúng các script test, lint, dựng lại DB (không cho script tùy ý)
       const lenhNpmPrefix =
         /^npm --prefix ("?)([a-zA-Z]:)?[\w./\\-]*?(backend|frontend)[\\/]?\1 (test|run (test|lint|khoiTaoCsdl))$/;
+      // ruff chỉ kiểm tra (không cho --fix / --unsafe-fixes vì sẽ tự sửa code nguồn)
+      const lenhRuff = /^(ruff check|python -m ruff check)( [\w./\\-]+)*$/;
       const hopLe =
         !coNoiLenh &&
+        !/--fix|--unsafe-fixes/.test(lenh) &&
         (/^(npm test|npm run test|npx jest|pytest|python -m pytest|git (diff|status))\b/.test(lenh) ||
+          lenhRuff.test(lenh) ||
           (lenhNpmPrefix.test(lenh) && !lenh.includes('..')));
       if (!hopLe) {
         chan(
-          'qa-tester chỉ được chạy lệnh test (npm test, npx jest, pytest) hoặc ' +
+          'qa-tester chỉ được chạy lệnh test (npm test, npx jest, pytest), ruff check (không --fix) hoặc ' +
             'npm --prefix <backend|frontend> test | run lint | run khoiTaoCsdl.',
         );
       }

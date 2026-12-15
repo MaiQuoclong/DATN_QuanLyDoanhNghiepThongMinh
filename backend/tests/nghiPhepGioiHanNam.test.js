@@ -228,8 +228,8 @@ describe('Nghỉ ốm theo thâm niên (Luật BHXH 2024 Điều 43)', () => {
 
   test('thâm niên 30 năm: mức 60, đơn 41 ngày được', async () => {
     const { tk } = await taoNhanVien('1991-01-01');
-    // 2021-03-01 .. 2021-04-26 = 41 ngày làm việc
-    await taoDonOk(tk, LOAI_OM, '2021-03-01', '2021-04-26');
+    // 2021-03-01 .. 2021-04-27 = 41 ngày làm việc (trừ Giỗ Tổ 21/4/2021 dự kiến theo lịch âm, rà soát D5)
+    await taoDonOk(tk, LOAI_OM, '2021-03-01', '2021-04-27');
     const quy = await goi('get', `/quyPhep/cuaToi?nam=${NAM}`, tk);
     const om = quy.body.data.hanMucTheoLoai.find((h) => h.maLoai === 'OM_DAU');
     expect(om).toMatchObject({ mucNam: 60, soNgayChoDuyet: 41, soNgayConLai: 19, thamNienNam: 30 });

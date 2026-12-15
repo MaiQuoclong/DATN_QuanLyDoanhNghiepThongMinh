@@ -5,6 +5,8 @@ import HopThoaiXacNhan from '../HopThoaiXacNhan';
 import NutBam from '../NutBam';
 import ChipTrangThai from '../ChipTrangThai';
 import { dinhDangNgay, dinhDangThoiGian } from '../../utils/dinhDang';
+import { xepLoaiTheoNguong } from '../../utils/nhanHanhDong';
+import useThamSo from '../../hooks/useThamSo';
 
 const oSo = { width: 80 };
 const oChu = { width: '100%' };
@@ -21,6 +23,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
   const [thongBao, setThongBao] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [xacNhanXoa, setXacNhanXoa] = useState(false);
+  const nguongXepLoai = useThamSo()?.kpi?.nguongXepLoai; // rà soát D2: ngưỡng xếp loại theo backend
 
   const napPhieu = useCallback((p) => {
     setPhieu(p);
@@ -239,18 +242,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
             diemDuKien = Math.round((tongDiem / tongTrongSo) * 100) / 100;
           }
         }
-        const xepLoaiDuKien =
-          diemDuKien === null
-            ? null
-            : diemDuKien >= 9
-              ? 'Xuất sắc'
-              : diemDuKien >= 8
-                ? 'Tốt'
-                : diemDuKien >= 6.5
-                  ? 'Khá'
-                  : diemDuKien >= 5
-                    ? 'Trung bình'
-                    : 'Yếu';
+        const xepLoaiDuKien = xepLoaiTheoNguong(diemDuKien, nguongXepLoai);
         return (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
             <span>
@@ -259,7 +251,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
             </span>
             {diemDuKien !== null && (
               <span>
-                · Điểm dự kiến: <strong>{diemDuKien}</strong> ({xepLoaiDuKien})
+                · Điểm dự kiến: <strong>{diemDuKien}</strong> {xepLoaiDuKien && <ChipTrangThai trangThai={xepLoaiDuKien} />}
               </span>
             )}
           </div>

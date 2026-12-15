@@ -9,6 +9,15 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   dateStrings: true,
+  // Rà soát F11: cố định múi giờ Việt Nam cho cả driver và phiên MySQL (NOW(), CURDATE(), TIMESTAMP)
+  // để dữ liệu không lệch khi máy chủ CSDL đặt múi giờ khác.
+  timezone: '+07:00',
+});
+
+// Mỗi kết nối mới đặt time_zone của phiên = +07:00 (dateStrings nên driver không tự đổi chuỗi ngày giờ)
+pool.on('connection', (ketNoi) => {
+  // Sự kiện 'connection' trả kết nối kiểu callback (không phải promise); lỗi sẽ báo ở câu lệnh kế tiếp
+  ketNoi.query("SET time_zone = '+07:00'", () => {});
 });
 
 const LOI_THU_LAI = ['ER_LOCK_DEADLOCK'];

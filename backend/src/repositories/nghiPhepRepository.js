@@ -1,14 +1,9 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { chuanHoaSo } = require('../utils/chuanHoaSo');
 
 // Thứ tự khóa (theo quy ước ở chamCongRepository): nhanvien -> loainghiphep (khóa chia sẻ) -> dondexuatnghiphep -> quyngayphep.
-// Chưa khóa phongban khi duyệt: miễn nhiệm trưởng đúng lúc đang duyệt vẫn có thể commit theo cây cũ (rủi ro thấp, đã ghi Hạn chế đã biết)
-
-function chuanHoaSo(dong, cacCot) {
-  if (!dong) return null;
-  const ketQua = { ...dong };
-  for (const cot of cacCot) if (ketQua[cot] !== null && ketQua[cot] !== undefined) ketQua[cot] = Number(ketQua[cot]);
-  return ketQua;
-}
+// Duyệt đơn khóa chia sẻ cây phongban (nghiPhepService.khoaDonChoDuyet -> layCayPhongBan(ketNoi, true)) nên miễn nhiệm
+// trưởng bộ phận đồng thời phải chờ (rà soát F8).
 
 function themDieuKienPhamVi(dieuKien, thamSo, { phamViPhongBanIds, phongBanId, tuKhoa }) {
   if (phamViPhongBanIds) {
@@ -123,18 +118,21 @@ async function capQuyHangLoat(nam, cacQuy, ketNoi) {
   return ketQua.affectedRows;
 }
 
+// Khoảng ngày của năm cho BETWEEN (rà soát F3: không bọc YEAR() quanh cột để dùng được index ngayBatDau)
+const khoangNam = (nam) => [`${nam}-01-01`, `${nam}-12-31`];
+
 // Tổng ngày của đơn CHO_DUYET (loại trừ quỹ) trong năm, đã giữ chỗ trong quỹ
 const SQL_CHO_DUYET_NAM = `SELECT COALESCE(SUM(d.soNgayNghi), 0) FROM dondexuatnghiphep d
        JOIN loainghiphep l ON l.id = d.loaiNghiPhepId
-      WHERE d.nhanVienId = nv.id AND d.trangThai = 'CHO_DUYET' AND l.truVaoQuyPhepNam = 1 AND YEAR(d.ngayBatDau) = ?`;
+      WHERE d.nhanVienId = nv.id AND d.trangThai = 'CHO_DUYET' AND l.truVaoQuyPhepNam = 1 AND d.ngayBatDau BETWEEN ? AND ?`;
 
 async function demNgayChoDuyetTrongNam(nhanVienId, nam, boQuaDonId, ketNoi = pool) {
   const [[dong]] = await ketNoi.execute(
     `SELECT COALESCE(SUM(d.soNgayNghi), 0) AS soNgay FROM dondexuatnghiphep d
        JOIN loainghiphep l ON l.id = d.loaiNghiPhepId
       WHERE d.nhanVienId = ? AND d.trangThai = 'CHO_DUYET' AND l.truVaoQuyPhepNam = 1
-        AND YEAR(d.ngayBatDau) = ? AND d.id <> ?`,
-    [nhanVienId, nam, boQuaDonId ?? 0],
+        AND d.ngayBatDau BETWEEN ? AND ? AND d.id <> ?`,
+    [nhanVienId, ...khoangNam(nam), boQuaDonId ?? 0],
   );
   return Number(dong.soNgay);
 }
@@ -183,7 +181,7 @@ async function layDanhSachQuy({ nam, phamViPhongBanIds, phongBanId, tuKhoa, viTr
             q.id AS quyId, q.tongSoNgayPhep, q.soNgayDaNghi, (${SQL_CHO_DUYET_NAM}) AS soNgayChoDuyet
        ${bangNoi}
       ORDER BY nv.maNhanVien LIMIT ? OFFSET ?`,
-    [nam, nam, ...thamSo, soLuong, viTri],
+    [...khoangNam(nam), nam, ...thamSo, soLuong, viTri],
   );
   return {
     items: items.map((d) => chuanHoaSo(d, ['tongSoNgayPhep', 'soNgayDaNghi', 'soNgayChoDuyet'])),
@@ -336,6 +334,15 @@ async function layDanhSachDon({
   return { items: items.map(chuanHoaDon), tongSo: Number(dem.tongSo) };
 }
 
+// Nhân viên nghỉ việc: hủy mọi đơn CHO_DUYET, trả số đơn đã hủy
+async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi) {
+  const [kq] = await ketNoi.execute(
+    "UPDATE dondexuatnghiphep SET trangThai = 'DA_HUY', lyDoTuChoi = ? WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'",
+    [lyDo, nhanVienId],
+  );
+  return kq.affectedRows;
+}
+
 module.exports = {
   layDanhSachLoai,
   layLoaiTheoId,
@@ -361,4 +368,5 @@ module.exports = {
   themDon,
   capNhatTrangThaiDon,
   layDanhSachDon,
+  huyDonChoDuyetCuaNhanVien,
 };

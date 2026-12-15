@@ -396,7 +396,11 @@ async function khoaThangLuong(ngayBanHanh, ketNoi, thongBaoThangKhoa = null) {
   return bang;
 }
 
-// Ngày ban hành không vượt quá cuối tháng hiện tại và không trước ngày vào làm (D7)
+// Ngày ban hành không vượt quá cuối tháng hiện tại và không trước ngày vào làm (D7).
+// Rà soát F6: cận dưới là ngayVaoLam — mọi đường GHI quyết định (ký đề xuất, lập trực tiếp) đều gọi lại hàm này
+// với ngayVaoLam trong transaction; lần gọi không có ngayVaoLam (docNoiDungQuyetDinh) chỉ là kiểm tra sớm.
+// Tháng có bảng lương đã gửi/duyệt bị khoaThangLuong chặn (409). Không đặt cận theo số tháng vì giám đốc được
+// lập quyết định lùi ngày cho kỳ lương cũ còn nháp.
 function kiemTraNgayBanHanh(ngayBanHanh, ngayVaoLam = null) {
   const homNay = ngayHomNay();
   const [nam, thang] = homNay.split('-').map(Number);

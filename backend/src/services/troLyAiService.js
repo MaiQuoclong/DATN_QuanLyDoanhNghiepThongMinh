@@ -299,17 +299,21 @@ function gopThamSoChinhSua(loai, thamSoGoc, thamSoChinhSua) {
   }
   const ketQua = { ...thamSoGoc };
   if (loai === 'NGHI_PHEP') {
-    for (const truong of ['ngayBatDau', 'ngayKetThuc', 'lyDo']) {
+    // Rà soát G1: cho đổi loại nghỉ (maLoaiNghiPhep được taoDonTuBanNhap đối chiếu loại đang áp dụng)
+    for (const truong of ['maLoaiNghiPhep', 'ngayBatDau', 'ngayKetThuc', 'lyDo']) {
       if (thamSoChinhSua[truong] !== undefined) {
         if (typeof thamSoChinhSua[truong] !== 'string') throw new LoiUngDung(400, `Trường ${truong} không hợp lệ`);
         ketQua[truong] = thamSoChinhSua[truong].trim();
       }
     }
+    // Mã loại luôn chữ hoa (themLoai chuẩn hóa như vậy)
+    if (typeof ketQua.maLoaiNghiPhep === 'string') ketQua.maLoaiNghiPhep = ketQua.maLoaiNghiPhep.toUpperCase();
     if (thamSoChinhSua.nuaNgay !== undefined) {
       if (typeof thamSoChinhSua.nuaNgay !== 'boolean') throw new LoiUngDung(400, 'Trường nuaNgay không hợp lệ');
       ketQua.nuaNgay = thamSoChinhSua.nuaNgay;
-      if (ketQua.nuaNgay) ketQua.ngayKetThuc = ketQua.ngayBatDau;
     }
+    // Rà soát G1: nghỉ nửa ngày (cũ hoặc mới) luôn kết thúc cùng ngày bắt đầu, kể cả khi chỉ sửa ngayBatDau
+    if (ketQua.nuaNgay) ketQua.ngayKetThuc = ketQua.ngayBatDau;
     return ketQua;
   }
   if (loai === 'DIEU_CHINH_CONG') {

@@ -206,6 +206,8 @@ async function layTaiKhoan(nguoiDungId) {
 
 async function layNhatKy(nguoiDung, boLoc) {
   const { trang, kichThuoc } = boLoc;
+  // Route cho Admin, giamDoc. Nhánh HR KHÔNG thừa (rà soát F12): tài khoản kiêm Admin + HR vào được route và được xem
+  // chi tiết như HR; chỉ Admin thuần (không giamDoc/HR) bị ẩn phần nhạy cảm.
   const xemChiTietNhayCam = nguoiDung?.vaiTro?.includes('giamDoc') || nguoiDung?.vaiTro?.includes('HR');
   const { items, tongSo } = await layDanhSachNhatKy({ ...boLoc, timChiTiet: Boolean(xemChiTietNhayCam) });
   const ketQuaItems = xemChiTietNhayCam

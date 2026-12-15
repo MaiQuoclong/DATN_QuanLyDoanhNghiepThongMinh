@@ -272,6 +272,11 @@ async function ngungViTriTheoPhongBan(phongBanId, ketNoi) {
   ]);
 }
 
+// Khóa mọi phòng ban theo id tăng dần (đổi phòng cha: chặn hai request song song tạo vòng A->B và B->A)
+async function khoaTatCaPhongBan(ketNoi) {
+  await ketNoi.execute('SELECT id FROM phongban ORDER BY id FOR UPDATE');
+}
+
 module.exports = {
   layCayPhongBan,
   layPhongBanQuanLy,
@@ -298,4 +303,5 @@ module.exports = {
   themViTri,
   capNhatViTri,
   ngungViTriTheoPhongBan,
+  khoaTatCaPhongBan,
 };

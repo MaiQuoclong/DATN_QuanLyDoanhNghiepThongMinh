@@ -132,7 +132,7 @@ async function suaPhongBan(nguoiDung, id, body, diaChiIP) {
   await chayTransaction(async (ketNoi) => {
     // Đổi phòng ban cha: khóa toàn bộ bảng phongban theo id tăng dần để chặn hai request song song tạo vòng (A->B và B->A)
     if (truong.phongBanChaId !== undefined) {
-      await ketNoi.execute('SELECT id FROM phongban ORDER BY id FOR UPDATE');
+      await phongBanRepository.khoaTatCaPhongBan(ketNoi);
     }
     const phongBan = await khoaPhongBanHoacLoi(id, ketNoi);
     // Chỉ kiểm tra khi thật sự đổi phòng cha (phòng cha cũ có thể đã ngừng hoạt động)
