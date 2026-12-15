@@ -108,8 +108,19 @@ function duocDuyetDon(nguoiDung, don, nguoiDuyet) {
   return nguoiDung.vaiTro.includes('quanLy') && nguoiDuyet.loai === 'TRUONG_BO_PHAN' && nguoiDuyet.nhanVienId === nguoiDung.nhanVienId;
 }
 
+// Rà soát A3: HR/giamDoc hủy được mọi đơn đã duyệt (trong phạm vi); quanLy chỉ hủy đơn do chính mình duyệt,
+// không hủy được đơn Ban Giám đốc/HR đã duyệt. Không ai tự hủy đơn đã duyệt của chính mình.
+function duocHuyDonDaDuyet(nguoiDung, don) {
+  if (don.trangThai !== 'DA_DUYET' || !nguoiDung.nhanVienId || don.nhanVienId === nguoiDung.nhanVienId) return false;
+  const vaiTro = nguoiDung.vaiTro ?? [];
+  if (vaiTro.includes('HR') || vaiTro.includes('giamDoc')) return true;
+  return vaiTro.includes('quanLy') && don.nguoiDuyetId === nguoiDung.nhanVienId;
+}
+
 function themThongTinDuyet(nguoiDung, don, cayPhongBan) {
-  if (don.trangThai !== 'CHO_DUYET') return { ...don, nguoiDuyetDuKien: null, duocDuyet: false };
+  if (don.trangThai !== 'CHO_DUYET') {
+    return { ...don, nguoiDuyetDuKien: null, duocDuyet: false, duocHuyDaDuyet: duocHuyDonDaDuyet(nguoiDung, don) };
+  }
   const nguoiDuyet = xacDinhNguoiDuyet(don, cayPhongBan);
   return { ...don, nguoiDuyetDuKien: nguoiDuyet, duocDuyet: duocDuyetDon(nguoiDung, don, nguoiDuyet) };
 }
@@ -504,11 +515,25 @@ async function layDonCuaToi(nguoiDung, boLoc) {
 }
 
 // HR, giamDoc toàn công ty; quanLy phòng mình phụ trách. Mỗi dòng có duocDuyet theo chuỗi duyệt
-async function layDanhSachDon(nguoiDung, boLoc) {
+const SO_DON_TOI_DA_LOC_DUYET = 1000;
+async function layDanhSachDon(nguoiDung, { chiDuocDuyet, ...boLoc }) {
   const phamViPhongBanIds = await layPhamVi(nguoiDung);
-  const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(layBoLocKhoang({ ...boLoc, phamViPhongBanIds }));
   const cay = await phongBanRepository.layCayPhongBan();
   const nguoiXem = await kemQuyenTuDuyet(nguoiDung);
+  if (chiDuocDuyet) {
+    // Rà soát B5: duocDuyet phụ thuộc chuỗi duyệt theo cây phòng ban (không lọc được bằng SQL) → lấy hết đơn
+    // CHO_DUYET trong phạm vi, lọc rồi mới phân trang để khung Tổng quan khớp số chuông
+    const { items } = await nghiPhepRepository.layDanhSachDon(
+      layBoLocKhoang({ ...boLoc, trangThai: 'CHO_DUYET', phamViPhongBanIds, trang: 1, kichThuoc: SO_DON_TOI_DA_LOC_DUYET }),
+    );
+    const duocDuyet = items.map((d) => themThongTinDuyet(nguoiXem, d, cay)).filter((d) => d.duocDuyet);
+    const viTri = (boLoc.trang - 1) * boLoc.kichThuoc;
+    return {
+      items: duocDuyet.slice(viTri, viTri + boLoc.kichThuoc),
+      phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo: duocDuyet.length },
+    };
+  }
+  const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(layBoLocKhoang({ ...boLoc, phamViPhongBanIds }));
   return {
     items: items.map((d) => themThongTinDuyet(nguoiXem, d, cay)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
@@ -671,6 +696,9 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
       if (!donKhoa) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
       if (donKhoa.trangThai !== 'DA_DUYET') {
         throw new LoiUngDung(409, 'Chỉ hủy được đơn ở trạng thái đã duyệt');
+      }
+      if (!duocHuyDonDaDuyet(nguoiDung, { ...donKhoa, nhanVienId: hoSo.id })) {
+        throw new LoiUngDung(403, 'Quản lý chỉ được hủy đơn đã duyệt do chính mình duyệt');
       }
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
       const loai = await nghiPhepRepository.layLoaiTheoId(donKhoa.loaiNghiPhepId, ketNoi);

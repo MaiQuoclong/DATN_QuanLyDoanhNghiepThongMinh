@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const hopDongRepository = require('../repositories/hopDongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
@@ -317,7 +318,7 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
         moTa.push('duongDanFileHopDong: đã thay đổi');
       }
     }
-    if (moTa.length === 0) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (moTa.length === 0) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
 
     await hopDongRepository.capNhat(id, truong, ketNoi);
     await ghiDauVet(

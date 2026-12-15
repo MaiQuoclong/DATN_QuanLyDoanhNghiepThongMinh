@@ -51,14 +51,15 @@ def goiLlm(
     client = _layClient()
     if thoiGianCho is not None:
         client = client.with_options(timeout=thoiGianCho)
+    thamSoGoi = {"model": layCauHinh().moHinhLlm, "max_tokens": soTokenToiDa, "system": heThong, "messages": tinNhan}
     try:
-        phanHoi = client.messages.create(
-            model=layCauHinh().moHinhLlm,
-            max_tokens=soTokenToiDa,
-            system=heThong,
-            messages=tinNhan,
-            output_config={"effort": mucNoLuc},
-        )
+        try:
+            phanHoi = client.messages.create(**thamSoGoi, output_config={"effort": mucNoLuc})
+        except anthropic.BadRequestError as loi:
+            # Rà soát A7: model/SDK không nhận output_config.effort → gọi lại một lần không kèm effort thay vì rơi về DU_PHONG
+            if "effort" not in str(loi).lower() and "output_config" not in str(loi).lower():
+                raise
+            phanHoi = client.messages.create(**thamSoGoi)
     except anthropic.APITimeoutError as loi:
         raise LoiLlm("LLM phản hồi quá thời gian") from loi
     except anthropic.RateLimitError as loi:

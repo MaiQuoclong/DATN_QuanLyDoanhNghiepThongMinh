@@ -553,7 +553,13 @@ describe('Phiếu đánh giá KPI: tự chấm, gửi, nghiệm thu, trả lại
     expect(lan1.body).toMatchObject({ success: true, code: 200 });
     const lan2 = await goi('patch', url, token.nhanvien).send(body);
     expect(lan2.status).toBe(400);
-    expect(lan2.body).toEqual({ success: false, code: 400, message: 'Không có thông tin nào thay đổi', data: null });
+    expect(lan2.body).toEqual({
+      success: false,
+      code: 400,
+      message: 'Không có thông tin nào thay đổi',
+      data: null,
+      maLoi: 'KHONG_CO_THAY_DOI',
+    });
     // Điểm gửi dạng chuỗi tương đương cũng coi là không đổi
     const lan3 = await goi('patch', url, token.nhanvien).send({ chiTiet: [{ id: phieu.chiTiet[0].id, diemTuCham: '7.5' }] });
     expect(lan3.status).toBe(400);

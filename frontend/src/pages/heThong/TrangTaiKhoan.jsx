@@ -275,9 +275,12 @@ function TrangTaiKhoan() {
       {thaoTac === 'menu' && dangChon && (
         <HopThoai tieuDe={dangChon.tenDangNhap} onDong={dong} rong={420}>
           <div style={{ display: 'grid', gap: 8 }}>
-            <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
-              Phân quyền
-            </NutBam>
+            {/* Rà soát A6: tách người phân quyền và người được phân quyền — Admin khác sửa vai trò của mình */}
+            {!laMinh && (
+              <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
+                Phân quyền
+              </NutBam>
+            )}
             <NutBam bienThe="phu" bieuTuong={Mail} onClick={() => setThaoTac('suaEmail')}>
               Sửa email
             </NutBam>

@@ -113,3 +113,33 @@ def test_chuaCoKhoa_nemLoiLlm(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     with pytest.raises(LoiLlm, match="Chưa cấu hình"):
         goiLlm("x", [{"role": "user", "content": "y"}])
+
+
+class ClientTuChoiEffort(ClientGia):
+    """Lần gọi kèm output_config trả 400 'effort' (model không hỗ trợ); lần gọi lại không kèm thì trả lời bình thường."""
+
+    def __init__(self, phanHoi, thongBaoLoi="output_config.effort: Extra inputs are not permitted"):
+        super().__init__(phanHoi)
+        self.cacLanGoi = []
+        self._thongBaoLoi = thongBaoLoi
+
+    def create(self, **thamSo):
+        self.cacLanGoi.append(thamSo)
+        if "output_config" in thamSo:
+            yeuCau = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+            raise anthropic.BadRequestError(self._thongBaoLoi, response=httpx.Response(400, request=yeuCau), body=None)
+        return self._phanHoi
+
+
+def test_goiLlm_400DoEffort_goiLaiKhongKemEffort(ganClient):
+    """Rà soát A7: model không nhận output_config.effort không làm mọi lượt rơi về DU_PHONG."""
+    gia = ganClient(ClientTuChoiEffort(_phanHoi("OK")))
+    assert goiLlm("x", [{"role": "user", "content": "y"}]) == "OK"
+    assert len(gia.cacLanGoi) == 2 and "output_config" not in gia.cacLanGoi[1]
+
+
+def test_goiLlm_400KhacKhongGoiLai(ganClient):
+    gia = ganClient(ClientTuChoiEffort(_phanHoi("OK"), thongBaoLoi="messages: field required"))
+    with pytest.raises(LoiLlm, match="400"):
+        goiLlm("x", [{"role": "user", "content": "y"}])
+    assert len(gia.cacLanGoi) == 1

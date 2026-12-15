@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const { THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const kpiRepository = require('../repositories/kpiRepository');
@@ -111,7 +112,7 @@ async function suaKy(nguoiDung, id, body, diaChiIP) {
     if (body.ngayBatDau !== undefined) moi.ngayBatDau = body.ngayBatDau;
     if (body.ngayKetThuc !== undefined) moi.ngayKetThuc = body.ngayKetThuc;
     const thayDoi = Object.fromEntries(Object.entries(moi).filter(([k, v]) => v !== ky[k]));
-    if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     kiemTraKhoangNgay(thayDoi.ngayBatDau ?? ky.ngayBatDau, thayDoi.ngayKetThuc ?? ky.ngayKetThuc);
     // Số tháng của kỳ quyết định thưởng KPI đã vào lương: kỳ đã có phiếu nghiệm thu thì không đổi ngày
     if ((thayDoi.ngayBatDau || thayDoi.ngayKetThuc) && (await kpiRepository.demPhieuTheoTrangThai(id, 'DA_DUYET', ketNoi))) {
@@ -244,7 +245,7 @@ async function suaChiTieu(nguoiDung, id, body, diaChiIP) {
     const thayDoi = Object.fromEntries(
       Object.entries(moi).filter(([k, v]) => (k === 'trongSoMacDinh' ? v !== Number(chiTieu[k]) : v !== chiTieu[k])),
     );
-    if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     if (thayDoi.chucDanhPhongBanId !== undefined) {
       if (chiTieu.soLanSuDung > 0) throw new LoiUngDung(409, 'Chỉ tiêu đã được dùng trong phiếu đánh giá, không thể đổi vị trí');
       await kiemTraViTriChiTieu(nguoiDung, thayDoi.chucDanhPhongBanId, phamVi, ketNoi);
@@ -502,7 +503,7 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
       soMucThayDoi += 1;
       await kpiRepository.capNhatChiTiet(id, muc.id, thayDoi, ketNoi);
     }
-    if (!soMucThayDoi) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!soMucThayDoi) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
       'SUA_PHIEU_KPI',
@@ -566,7 +567,7 @@ async function tuCham(nguoiDung, id, body) {
         await kpiRepository.capNhatChiTiet(id, muc.id, thayDoi, ketNoi);
       }
     }
-    if (!coThayDoi) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!coThayDoi) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     return layChiTietPhieu(nguoiDung, id, ketNoi);
   });
 }

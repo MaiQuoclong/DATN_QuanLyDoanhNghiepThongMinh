@@ -161,6 +161,8 @@ async function xoaDeXuat(id, ketNoi) {
 const COT_QUYET_DINH = `qd.id, qd.soQuyetDinh, qd.nhanVienId, nv.maNhanVien, nv.hoVaTen, pb.id AS phongBanId, pb.tenPhongBan,
        qd.loaiQuyetDinh, qd.tieuDe, qd.soTien, qd.lyDo, qd.ngayBanHanh,
        qd.nguoiKyDuyetId, nk.maNhanVien AS maNguoiKy, nk.hoVaTen AS tenNguoiKy,
+       (${SQL_LA_GIAM_DOC.replaceAll('nv.nguoiDungId', 'nk.nguoiDungId')} AND nk.trangThaiLamViec IN ('THU_VIEC', 'CHINH_THUC')
+         AND EXISTS (SELECT 1 FROM nguoidung ndk WHERE ndk.id = nk.nguoiDungId AND ndk.trangThai = 'DANG_HOAT_DONG')) AS nguoiKyConHieuLuc,
        (SELECT dx.id FROM dexuatkhenthuongkyluat dx WHERE dx.quyetDinhId = qd.id LIMIT 1) AS deXuatId`;
 const NOI_QUYET_DINH = `FROM quyetdinhkhenthuongkyluat qd
        JOIN nhanvien nv ON nv.id = qd.nhanVienId
@@ -168,7 +170,12 @@ const NOI_QUYET_DINH = `FROM quyetdinhkhenthuongkyluat qd
        LEFT JOIN phongban pb ON pb.id = cdpb.phongBanId
        JOIN nhanvien nk ON nk.id = qd.nguoiKyDuyetId`;
 
-const chuanHoaQuyetDinh = (d) => d && { ...d, soTien: Number(d.soTien ?? 0) };
+const chuanHoaQuyetDinh = (d) =>
+  d && {
+    ...d,
+    soTien: Number(d.soTien ?? 0),
+    ...(d.nguoiKyConHieuLuc !== undefined ? { nguoiKyConHieuLuc: Boolean(Number(d.nguoiKyConHieuLuc)) } : {}),
+  };
 
 // phamVi: null = toàn công ty; { phongBanIds, nhanVienId } = phòng ban quản lý + của chính mình
 function dieuKienQuyetDinh({ loaiQuyetDinh, nhanVienId, phongBanId, nam, tuKhoa, phamVi }) {

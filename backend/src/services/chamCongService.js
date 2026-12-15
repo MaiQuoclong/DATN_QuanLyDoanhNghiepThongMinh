@@ -452,9 +452,11 @@ async function layYeuCauCuaToi(nguoiDung, boLoc) {
   return layDanhSachYeuCauTheoBoLoc({ ...boLoc, nhanVienId: nguoiDung.nhanVienId }, (yc) => ({ ...yc, duocDuyet: false }));
 }
 
-async function layDanhSachYeuCau(nguoiDung, boLoc) {
+async function layDanhSachYeuCau(nguoiDung, { chiDuocDuyet, ...boLoc }) {
   const phamViPhongBanIds = await layPhamVi(nguoiDung);
-  return layDanhSachYeuCauTheoBoLoc({ ...boLoc, phamViPhongBanIds }, (yc) => themQuyenDuyet(nguoiDung, yc));
+  // Rà soát B5: chỉ yêu cầu CHO_DUYET duyệt được (cùng quy tắc duocDuyet: không phải của mình), lọc bằng SQL
+  const locDuyet = chiDuocDuyet ? { trangThai: 'CHO_DUYET', boQuaNhanVienId: nguoiDung.nhanVienId } : {};
+  return layDanhSachYeuCauTheoBoLoc({ ...boLoc, ...locDuyet, phamViPhongBanIds }, (yc) => themQuyenDuyet(nguoiDung, yc));
 }
 
 // Đếm yêu cầu CHO_DUYET người dùng duyệt được (cùng phạm vi + quy tắc duocDuyet: không phải của mình) bằng COUNT

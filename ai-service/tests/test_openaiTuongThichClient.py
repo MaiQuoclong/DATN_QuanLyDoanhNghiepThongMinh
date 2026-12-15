@@ -237,3 +237,11 @@ def test_loi4xxKhac_khongThuLai(chuoiPhanHoi):
     with pytest.raises(LoiLlm, match="HTTP 400"):
         claudeClient.goiLlm("x", [{"role": "user", "content": "y"}])
     assert len(daGoi) == 1
+
+
+def test_goiLlmVoiCongCu_biCatDoHetToken_nemLoiLlm(gemini):
+    """Rà soát G3: finish_reason == length → tham số tool dở dang, không được dùng."""
+    goi = {"function": {"name": "taoDonNghiPhep", "arguments": '{"tuNgay": "2026-'}}
+    gemini(_res(thongDiep={"tool_calls": [goi]}, lyDo="length"))
+    with pytest.raises(LoiLlm, match="token"):
+        claudeClient.goiLlmVoiCongCu("x", [{"role": "user", "content": "y"}], CONG_CU)

@@ -64,6 +64,8 @@ function layBoLocDon(req) {
     loaiNghiPhepId: laySoNguyenDuong(req.query.loaiNghiPhepId, undefined, 'Loại nghỉ phép'),
     phongBanId: laySoNguyenDuong(req.query.phongBanId, undefined, 'Phòng ban'),
     tuKhoa: layTuKhoa(req.query.tuKhoa),
+    // Rà soát B5: chiDuocDuyet=1 → chỉ đơn người xem duyệt được (khung "Đơn chờ duyệt" ở Tổng quan khớp số chuông)
+    chiDuocDuyet: req.query.chiDuocDuyet === '1' || req.query.chiDuocDuyet === 'true',
     trang,
     kichThuoc,
   };

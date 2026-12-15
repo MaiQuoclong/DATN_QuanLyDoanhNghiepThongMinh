@@ -30,10 +30,20 @@ function TrangNhatKy() {
 
   useEffect(() => {
     if (!laAdmin) return;
-    goiApi
-      .get('/nguoiDung', { params: { trang: 1, kichThuoc: 200 } })
-      .then((kq) => setDsTaiKhoan(kq.data?.items ?? []))
-      .catch(() => {});
+    // Rà soát B8: API phân trang tối đa 100 dòng/trang → tải lần lượt đủ mọi trang để lọc được mọi tài khoản
+    let daHuy = false;
+    (async () => {
+      const tatCa = [];
+      for (let trangTai = 1; ; trangTai += 1) {
+        const kq = await goiApi.get('/nguoiDung', { params: { trang: trangTai, kichThuoc: 100 } });
+        tatCa.push(...(kq.data?.items ?? []));
+        if (!kq.data?.items?.length || tatCa.length >= (kq.data?.phanTrang?.tongSo ?? 0)) break;
+      }
+      if (!daHuy) setDsTaiKhoan(tatCa);
+    })().catch(() => {});
+    return () => {
+      daHuy = true;
+    };
   }, [laAdmin]);
 
   const tai = useCallback(() => {

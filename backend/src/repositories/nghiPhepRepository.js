@@ -217,7 +217,7 @@ async function layDonTheoId(id, ketNoi = pool) {
 
 async function khoaDon(id, ketNoi) {
   const [dong] = await ketNoi.execute(
-    'SELECT id, nhanVienId, loaiNghiPhepId, ngayBatDau, ngayKetThuc, soNgayNghi, trangThai FROM dondexuatnghiphep WHERE id = ? FOR UPDATE',
+    'SELECT id, nhanVienId, loaiNghiPhepId, ngayBatDau, ngayKetThuc, soNgayNghi, trangThai, nguoiDuyetId FROM dondexuatnghiphep WHERE id = ? FOR UPDATE',
     [id],
   );
   return chuanHoaSo(dong[0], ['soNgayNghi']);

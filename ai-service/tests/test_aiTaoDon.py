@@ -325,3 +325,13 @@ def test_migrationDuLieuJsonTrenTepCu(tmp_path, monkeypatch):
         tin = khoLichSu.layTinNhan(1, DAU)
         assert tin[0]["noiDung"] == "cũ" and tin[0]["duLieu"] is None
     assert taoBanNhap()
+
+
+# ---------------- Rà soát 2026-12-15 A1: hủy bằng chat phải hủy thật bản nháp ----------------
+def test_noiHuyKhiCoBanNhapChuyenBanNhapSangHuy(llm, rag):
+    llm["ketQua"] = {"ten": "taoDonNghiPhep", "thamSo": NGHI_DU}
+    banNhapId = xuLy("xin nghỉ phép năm 20/11 việc gia đình")["banNhapId"]
+    kq = xuLy("hủy")
+    assert "Đã hủy soạn đơn" in kq["traLoi"]
+    assert khoLichSu.layBanNhap(banNhapId, 5)["trangThai"] == "HUY"
+    assert len(llm["loiGoi"]) == 1  # câu "hủy" không gọi LLM

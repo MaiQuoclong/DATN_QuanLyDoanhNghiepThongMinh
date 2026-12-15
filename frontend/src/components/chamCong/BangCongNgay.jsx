@@ -1,11 +1,11 @@
 import BangDuLieu from '../BangDuLieu';
 import ChipTrangThai from '../ChipTrangThai';
 import ThanhThoiGianCong from './ThanhThoiGianCong';
-import { dinhDangGio, dinhDangNgay, layThu } from '../../utils/dinhDang';
+import { dinhDangGio, dinhDangNgay, layThu, ngayHomNay } from '../../utils/dinhDang';
 
 // Ghi chú bất thường của một ngày công
 export function GhiChuNgayCong({ banGhi }) {
-  const homNay = new Date().toLocaleDateString('en-CA');
+  const homNay = ngayHomNay();
   const nhan = [];
   if (!banGhi.gioRa) {
     if (banGhi.ngayChamCong === homNay) {

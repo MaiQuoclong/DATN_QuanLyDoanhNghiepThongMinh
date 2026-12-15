@@ -12,7 +12,8 @@ const goiApi = axios.create({
 });
 
 const DUONG_DAN_DANG_NHAP = '/xacThuc/dangNhap';
-const THONG_BAO_CAN_DOI_MAT_KHAU = 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục';
+// Rà soát C1: nhận diện theo mã lỗi máy đọc do backend trả (utils/maLoi.js), không so khớp câu thông báo
+const MA_LOI_CAN_DOI_MAT_KHAU = 'CAN_DOI_MAT_KHAU';
 
 // Trả thẳng phần body chuẩn { success, code, message, data }
 goiApi.interceptors.response.use(
@@ -33,7 +34,7 @@ goiApi.interceptors.response.use(
       window.dispatchEvent(new Event(SU_KIEN_HET_PHIEN));
     }
     // Bị HR/Admin reset mật khẩu giữa phiên -> tải lại thông tin để TuyenBaoVe chuyển sang /doiMatKhau
-    if (trangThai === 403 && body?.message === THONG_BAO_CAN_DOI_MAT_KHAU) {
+    if (trangThai === 403 && body?.maLoi === MA_LOI_CAN_DOI_MAT_KHAU) {
       window.dispatchEvent(new Event(SU_KIEN_CAN_DOI_MAT_KHAU));
     }
     return Promise.reject(body ?? { success: false, code: 0, message: 'Không kết nối được máy chủ', data: null });

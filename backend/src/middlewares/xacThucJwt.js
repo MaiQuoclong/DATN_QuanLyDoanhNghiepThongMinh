@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { kiemTraPhien } = require('../services/xacThucService');
 const { docCookieToken } = require('../utils/cookieXacThuc');
 
@@ -17,7 +18,7 @@ async function ganNguoiDung(req) {
 async function xacThucJwt(req, res, next) {
   await ganNguoiDung(req);
   if (req.nguoiDung.batBuocDoiMatKhau) {
-    throw new LoiUngDung(403, 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục');
+    throw new LoiUngDung(403, 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục', MA_LOI.CAN_DOI_MAT_KHAU);
   }
   next();
 }
