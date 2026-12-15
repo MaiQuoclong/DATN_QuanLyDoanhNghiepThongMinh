@@ -71,13 +71,15 @@ function hienTrang(duongDan) {
   return Trang ? <Trang /> : <TrangKhongTimThay />;
 }
 
-// Trang index của module: không có tab '' thì chuyển tới tab đầu tiên người dùng được xem
+// Trang index của module: không có tab '' (hoặc không có quyền tab '') thì chuyển tới tab đầu tiên người dùng được xem
 function TrangChiMucModule({ module }) {
   const { nguoiDung } = useXacThuc();
-  if (!module.tab || module.tab.some((tab) => tab.duongDan === '')) {
-    return hienTrang(module.duongDan);
+  const tabChinh = module.tab?.find((tab) => tab.duongDan === '');
+  const vaiTroTabChinh = tabChinh?.vaiTro ?? module.vaiTro;
+  if (!module.tab || (tabChinh && vaiTroTabChinh.some((vt) => nguoiDung.vaiTro.includes(vt)))) {
+    return <TuyenBaoVe vaiTroChoPhep={vaiTroTabChinh}>{hienTrang(module.duongDan)}</TuyenBaoVe>;
   }
-  const tabDau = layTabDuocXem(module, nguoiDung.vaiTro)[0];
+  const tabDau = layTabDuocXem(module, nguoiDung.vaiTro).find((t) => t.duongDan !== '');
   return tabDau ? <Navigate to={tabDau.duongDan} replace /> : <Navigate to="/" replace />;
 }
 
