@@ -11,6 +11,12 @@ Lỗi (do global error middleware trả về):
 ```json
 { "success": false, "code": 400, "message": "Thông báo lỗi tiếng Việt", "data": null }
 ```
+Trường tùy chọn `maLoi` (chuỗi chữ hoa không dấu) chỉ có khi frontend cần nhận diện lỗi bằng máy, không so khớp câu `message`:
+```json
+{ "success": false, "code": 403, "message": "Bạn cần đổi mật khẩu tạm trước khi tiếp tục", "data": null, "maLoi": "CAN_DOI_MAT_KHAU" }
+```
+- Khai báo mã trong `backend/src/utils/maLoi.js` (`MA_LOI`), ném bằng `new LoiUngDung(code, message, MA_LOI.X)`; không có mã thì bỏ hẳn trường.
+- Mã hiện có: `CAN_DOI_MAT_KHAU`, `KHONG_CO_THAY_DOI`.
 
 ## Route
 - Tiền tố `/api/v1`, tài nguyên viết camelCase tiếng Việt số nhiều theo nghĩa: `/api/v1/nhanVien`, `/api/v1/donNghiPhep/:id/duyet`.

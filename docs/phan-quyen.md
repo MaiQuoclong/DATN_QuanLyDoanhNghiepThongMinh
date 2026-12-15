@@ -99,7 +99,7 @@ Tham số cấu hình (không viết cứng): tỷ lệ BHXH/BHYT/BHTN người 
 ## 9. Khen thưởng & Kỷ luật
 Luồng (schema không đổi; `CHO_KY` là giá trị mới của `dexuatkhenthuongkyluat.trangThai`):
 **quanLy / giamDoc đề xuất** (`CHO_DUYET`) → **HR xem xét**: từ chối (`TU_CHOI`) hoặc **trình ký** – chọn đích danh một giamDoc, có thể chỉnh tiêu đề/lý do/số tiền (`CHO_KY`, `nguoiXuLyId` = giamDoc được trình; nội dung gốc ghi ở nhật ký `TRINH_KY_KTKL`) → **giamDoc được trình**: **ký** (INSERT `quyetdinhkhenthuongkyluat` với `nguoiKyDuyetId` = chính mình, `ngayBanHanh` = ngày ký, đề xuất `DA_DUYET` + `quyetDinhId`, cộng/trừ vào bảng lương nháp – một transaction), **trả lại** (`CHO_DUYET`, `ghiChuXuLy` = "Trả lại: ...") hoặc **từ chối** (`TU_CHOI`).
-Bản ghi `quyetdinhkhenthuongkyluat` luôn là quyết định đã ký. HR lập trực tiếp = tạo đề xuất do HR đứng tên ở thẳng `CHO_KY`. giamDoc lập trực tiếp thì tự ký, ban hành ngay.
+Hủy quyết định: xóa bản ghi quyết định, đề xuất liên kết về `CHO_DUYET` (không về `CHO_KY`) để HR xem xét lại và trình ký lại; ngày ban hành không trước ngày vào làm của nhân viên. Bản ghi `quyetdinhkhenthuongkyluat` luôn là quyết định đã ký. HR lập trực tiếp = tạo đề xuất do HR đứng tên ở thẳng `CHO_KY`. giamDoc lập trực tiếp thì tự ký, ban hành ngay.
 
 | Chức năng | Admin | giamDoc | quanLy | HR | nhanVien |
 |---|---|---|---|---|---|
