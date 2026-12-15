@@ -74,6 +74,7 @@ async function chenQuyetDinh(nhanVienId, loai, soTien, ngay) {
 async function chenNhanVien({
   hoVaTen = 'QA Lương',
   trangThaiLamViec = 'CHINH_THUC',
+  loaiHopDong = 'XAC_DINH_THOI_HAN',
   luong = 10000000,
   phuCap = 1000000,
   ngayBatDau = '2020-01-06',
@@ -89,8 +90,8 @@ async function chenNhanVien({
   );
   await pool.execute(
     `INSERT INTO hopdonglaodong (maHopDong, nhanVienId, loaiHopDong, ngayBatDau, ngayKetThuc, luongCoBan, mucPhuCap, trangThai)
-     VALUES (?, ?, 'XAC_DINH_THOI_HAN', ?, ?, ?, ?, ?)`,
-    [`HD${ma}`, kq.insertId, ngayBatDau, ngayKetThuc, luong, phuCap, trangThaiHd],
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [`HD${ma}`, kq.insertId, loaiHopDong, ngayBatDau, ngayKetThuc, luong, phuCap, trangThaiHd],
   );
   return { id: kq.insertId, maNhanVien: ma };
 }
@@ -689,5 +690,74 @@ describe('Xuất Excel và báo cáo', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.map((b) => b.id)).toEqual([bang.id]);
     expect((await goi('get', '/bangLuong?trangThai=PENDING', token.hr)).status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('Rà soát Commit 5 (C5.1 - C5.4)', () => {
+  test('C5.1 & C5.4: khấu trừ kỷ luật (thuongKPI < 0) không làm giảm thuế TNCN và không vượt trần 30% trong suaPhieu', async () => {
+    const thang = '2020-08';
+    const ngay = ngayLamViec(thang);
+    for (const x of ngay.slice(0, 15)) await chenCong(8, x);
+    const bang = await lapBangOk(thang);
+    const pTruoc = await layPhieuDb(bang.id, 8);
+    const thueGoc = Number(pTruoc.khauTruThueTNCN);
+    expect(thueGoc).toBeGreaterThan(0);
+
+    // Khấu trừ 1.000.000 (< 30%) -> thành công, thuế TNCN giữ nguyên không giảm
+    const ok = await goi('patch', `/phieuLuong/${pTruoc.id}`, token.hr).send({ thuongKPI: -1000000 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.khauTruThueTNCN).toBe(thueGoc);
+
+    // Khấu trừ vượt 30% thực lĩnh trước phạt -> bị chặn 400
+    const vuotTran = await goi('patch', `/phieuLuong/${pTruoc.id}`, token.hr).send({ thuongKPI: -15000000 });
+    expect(vuotTran.status).toBe(400);
+    expect(vuotTran.body.message).toMatch(/30%/);
+
+    // Giảm ngày công trên phiếu đang có phạt âm (-1tr) khiến mức phạt vượt 30% thực lĩnh mới -> cũng bị chặn 400
+    const giamCongVuotTran = await goi('patch', `/phieuLuong/${pTruoc.id}`, token.hr).send({ soNgayCongThucTe: 1 });
+    expect(giamCongVuotTran.status).toBe(400);
+    expect(giamCongVuotTran.body.message).toMatch(/30%/);
+  });
+
+  test('C5.2: sửa phiếu (đổi thuongKPI) vẫn giữ đúng phần miễn thuế OT 200% cuối tuần từ chấm công', async () => {
+    const thang = '2020-06'; // 2020-06-06 là Thứ 7 (OT 200% -> miễn 50% tiền OT)
+    const ngay = ngayLamViec(thang);
+    for (const x of ngay) await chenCong(8, x);
+    await chenCong(8, '2020-06-06', 4); // 4 giờ OT Thứ 7 (hệ số 2.0)
+    const bang = await lapBangOk(thang);
+    const pLap = await layPhieuDb(bang.id, 8);
+    // Sửa thưởng thêm 0 -> đổi phụ cấp +1000 để kích hoạt tính lại thuế, kiểm tra miễn thuế OT 200% không rơi về 1/3
+    const sua = await goi('patch', `/phieuLuong/${pLap.id}`, token.hr).send({ thuongKPI: 100000 });
+    expect(sua.status).toBe(200);
+    const donGiaGio = 38000000 / ngay.length / 8;
+    const otMienThueChuan = Math.max(0, Number(pLap.luongLamThemOT) - Math.round(4 * donGiaGio));
+    const thueKyVong = tinhThueTNCN(sua.body.data.tongThuNhap - otMienThueChuan - sua.body.data.khauTruBaoHiem - 11000000);
+    expect(sua.body.data.khauTruThueTNCN).toBe(thueKyVong);
+  });
+
+  test('C5.3: chuyển HĐ THU_VIEC -> XAC_DINH_THOI_HAN cuối tháng (công chính thức ít -> nghỉ >= 14 ngày) không đóng BHXH tháng đó', async () => {
+    const thang = '2020-07'; // 23 ngày công chuẩn
+    const nv = await chenNhanVien({
+      loaiHopDong: 'THU_VIEC',
+      ngayBatDau: '2020-06-01',
+      ngayKetThuc: '2020-07-24',
+      luongCoBan: 12000000,
+      mucPhuCap: 500000,
+    });
+    await pool.execute(
+      `INSERT INTO hopdonglaodong (maHopDong, nhanVienId, loaiHopDong, ngayBatDau, ngayKetThuc, luongCoBan, mucPhuCap, trangThai)
+       VALUES (?, ?, 'XAC_DINH_THOI_HAN', '2020-07-25', '2021-07-24', 15000000, 1000000, 'HIEU_LUC')`,
+      [`HD2020-C53${nv.id}`, nv.id],
+    );
+    for (const x of ngayLamViec(thang)) await chenCong(nv.id, x);
+    const bang = await lapBangOk(thang);
+    const p = await layPhieuDb(bang.id, nv.id);
+    // Đoạn HĐ chính thức 25/07-31/07 chỉ có 5 ngày công -> 23 - 5 = 18 >= 14 -> không đóng BHXH
+    expect(Number(p.khauTruBaoHiem)).toBe(0);
+    // Sửa ngày công (23 -> 22) trên phiếu chuyển HĐ giữa tháng vẫn giữ BHXH = 0 (không bật full BHXH sai)
+    const suaCong = await goi('patch', `/phieuLuong/${p.id}`, token.hr).send({ soNgayCongThucTe: 22 });
+    expect(suaCong.status).toBe(200);
+    expect(suaCong.body.data.khauTruBaoHiem).toBe(0);
   });
 });

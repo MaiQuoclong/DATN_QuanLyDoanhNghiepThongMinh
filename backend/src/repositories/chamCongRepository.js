@@ -76,8 +76,8 @@ async function capNhatBanGhi(id, truong, ketNoi) {
   await ketNoi.execute(`UPDATE banghichamcong SET ${cot.map((ten) => `${ten} = ?`).join(', ')} WHERE id = ?`, [...giaTri, id]);
 }
 
-async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay) {
-  const [dong] = await pool.execute(
+async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
     `SELECT ${COT_BAN_GHI} FROM banghichamcong
       WHERE nhanVienId = ? AND ngayChamCong BETWEEN ? AND ? ORDER BY ngayChamCong`,
     [nhanVienId, tuNgay, denNgay],
