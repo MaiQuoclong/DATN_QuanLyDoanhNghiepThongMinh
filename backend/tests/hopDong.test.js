@@ -725,13 +725,25 @@ describe('POST /:id/chamDut', () => {
     expect(lan2.status).toBe(409);
   });
 
-  test('chấm dứt hợp đồng HET_HAN ghi trangThaiCu = HIEU_LUC (giá trị lưu thật)', async () => {
+  test('C3.1: chấm dứt hợp đồng đã HET_HAN bị chặn 409 (đồng nhất với gia hạn & điều chỉnh)', async () => {
     const { nhanVien } = await taoNhanVien();
     const hd = await taoHopDongOk(hopDongXacDinh(nhanVien.id, { ngayBatDau: NGAY_VAO_LAM, ngayKetThuc: ngay(-5) }));
     const res = await goi('post', `/${hd.id}/chamDut`, token.hr).send({ ngayChamDut: ngay(-5), lyDo: 'Kết thúc' });
-    expect(res.status).toBe(200);
-    const ls = await layLichSuDb(hd.id);
-    expect(ls[ls.length - 1]).toMatchObject({ hanhDong: 'CHAM_DUT', trangThaiCu: 'HIEU_LUC', trangThaiMoi: 'DA_CHAM_DUT' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/đã hết hạn/i);
+  });
+
+  test('C3.2: ký hợp đồng chính thức có ngày bắt đầu ở tương lai kèm chuyenChinhThuc=true bị chặn 400 và không tạo HĐ', async () => {
+    const { nhanVien } = await taoNhanVien({ trangThaiLamViec: 'THU_VIEC' });
+    const res = await goi('post', '', token.hr).send(
+      hopDongXacDinh(nhanVien.id, { ngayBatDau: ngay(10), ngayKetThuc: ngay(375), chuyenChinhThuc: true }),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/đã bắt đầu hiệu lực/i);
+    const [hds] = await pool.execute('SELECT id FROM hopdonglaodong WHERE nhanVienId = ?', [nhanVien.id]);
+    expect(hds).toHaveLength(0);
+    const [[nvDb]] = await pool.execute('SELECT trangThaiLamViec FROM nhanvien WHERE id = ?', [nhanVien.id]);
+    expect(nvDb.trangThaiLamViec).toBe('THU_VIEC');
   });
 
   test.each([
