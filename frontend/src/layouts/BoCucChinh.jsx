@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Search, KeyRound, LogOut, User } from 'lucide-react';
 import { useXacThuc } from '../context/NguCanhXacThuc';
@@ -151,7 +151,6 @@ function BoCucChinh() {
           >
             <BieuTuong size={21} />
             <span className="nhanMuc">{tenNgan ?? ten}</span>
-            <span className="chuGoiY">{ten}</span>
           </NavLink>
         ))}
       </aside>
@@ -161,7 +160,9 @@ function BoCucChinh() {
       <main className="noiDung">
         <NhaCungCapViecCanChuY giaTri={viec}>
           <RanhGioiLoi key={pathname}>
-            <Outlet />
+            <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--mauChuPhu)' }}>Đang tải trang...</div>}>
+              <Outlet />
+            </Suspense>
           </RanhGioiLoi>
         </NhaCungCapViecCanChuY>
       </main>

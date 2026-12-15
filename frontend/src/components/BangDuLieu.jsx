@@ -46,7 +46,13 @@ function BangDuLieu({ cot, duLieu, khoaDong = 'id', onHanhDong, thongBaoRong = '
           <tr>
             {cot.map(({ khoa, tieuDe, bieuTuong: BieuTuong, canPhai, sapXep: choSapXep = true }) => (
               <th key={khoa} className={canPhai ? 'canPhai' : ''}>
-                <button type="button" className="tieuDeCot" disabled={!choSapXep} onClick={() => doiSapXep(khoa)}>
+                <button
+                  type="button"
+                  className="tieuDeCot"
+                  disabled={!choSapXep}
+                  title={choSapXep ? 'Sắp xếp trên trang hiện tại' : undefined}
+                  onClick={() => doiSapXep(khoa)}
+                >
                   {BieuTuong && <BieuTuong size={14} />}
                   {tieuDe}
                   {choSapXep && <ArrowUpDown size={12} className="iconSapXep" />}
