@@ -48,18 +48,19 @@ function layCacThang(tuNgay, denNgay) {
 //    1 tháng khi số ngày làm việc từ ngày vào làm đến cuối tháng đạt ít nhất 50% ngày làm việc của tháng.
 //  Kết quả làm tròn tới bước 0.5 ngày (cột DECIMAL(4,1)).
 function tinhSoNgayPhepNam(ngayVaoLam, nam) {
-  if (!ngayVaoLam || ngayVaoLam > `${nam}-12-31`) return 0;
+  const ngayStr = ngayVaoLam instanceof Date ? ngayVaoLam.toLocaleDateString('sv-SE') : ngayVaoLam;
+  if (!ngayStr || ngayStr > `${nam}-12-31`) return 0;
   const coBan = THAM_SO_NGHI_PHEP.soNgayPhepNamMacDinh;
   const dauNam = `${nam}-01-01`;
-  if (ngayVaoLam < dauNam) {
-    const [n, t, d] = ngayVaoLam.split('-').map(Number);
+  if (ngayStr < dauNam) {
+    const [n, t, d] = ngayStr.split('-').map(Number);
     const soNamDu = nam - n - (t > 1 || d > 1 ? 1 : 0);
     return coBan + Math.floor(Math.max(soNamDu, 0) / 5);
   }
-  const thangVao = Number(ngayVaoLam.slice(5, 7));
+  const thangVao = Number(ngayStr.slice(5, 7));
   const cuoiThang = new Date(Date.UTC(nam, thangVao, 0)).toISOString().slice(0, 10);
-  const ngayLamCuaThang = layNgayLamViec(`${ngayVaoLam.slice(0, 7)}-01`, cuoiThang).length;
-  const ngayLamSauKhiVao = layNgayLamViec(ngayVaoLam, cuoiThang).length;
+  const ngayLamCuaThang = layNgayLamViec(`${ngayStr.slice(0, 7)}-01`, cuoiThang).length;
+  const ngayLamSauKhiVao = layNgayLamViec(ngayStr, cuoiThang).length;
   const tinhThangVao = ngayLamCuaThang > 0 && ngayLamSauKhiVao * 2 >= ngayLamCuaThang;
   const soThang = 12 - thangVao + (tinhThangVao ? 1 : 0);
   return Math.round(((coBan * soThang) / 12) * 2) / 2;

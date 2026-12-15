@@ -77,16 +77,27 @@ async function kiemTraSucKhoeAiTrucTiep() {
   return { ai: 'HOAT_DONG', llm };
 }
 
+let promiseDangKiemTra = null;
+
 async function kiemTraSucKhoeAi() {
   if (boNhoDemSucKhoe && boNhoDemSucKhoe.hetHan > Date.now()) return boNhoDemSucKhoe.ketQua;
-  const ketQua = await kiemTraSucKhoeAiTrucTiep();
-  boNhoDemSucKhoe = { ketQua, hetHan: Date.now() + THOI_GIAN_GIU_SUC_KHOE_MS };
-  return ketQua;
+  if (!promiseDangKiemTra) {
+    promiseDangKiemTra = kiemTraSucKhoeAiTrucTiep()
+      .then((ketQua) => {
+        boNhoDemSucKhoe = { ketQua, hetHan: Date.now() + THOI_GIAN_GIU_SUC_KHOE_MS };
+        return ketQua;
+      })
+      .finally(() => {
+        promiseDangKiemTra = null;
+      });
+  }
+  return promiseDangKiemTra;
 }
 
 // Cho test: bỏ kết quả đã giữ
 function xoaBoNhoDemSucKhoe() {
   boNhoDemSucKhoe = null;
+  promiseDangKiemTra = null;
 }
 
 module.exports = { goiAiService, kiemTraSucKhoeAi, xoaBoNhoDemSucKhoe, THONG_BAO_KHONG_KHA_DUNG };

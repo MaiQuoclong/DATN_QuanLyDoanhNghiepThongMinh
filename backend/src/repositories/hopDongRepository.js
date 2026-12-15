@@ -227,7 +227,7 @@ async function layLichSuLuong(nhanVienId) {
        JOIN nhanvien nv ON nv.id = ls.nguoiThucHienId
       WHERE hd.nhanVienId = ?
         AND (ls.hanhDong = 'TAO_MOI'
-          OR (ls.hanhDong = 'DIEU_CHINH' AND (ls.luongCoBanCu <> ls.luongCoBanMoi OR ls.mucPhuCapCu <> ls.mucPhuCapMoi)))
+          OR (ls.hanhDong = 'DIEU_CHINH' AND (NOT (ls.luongCoBanCu <=> ls.luongCoBanMoi) OR NOT (ls.mucPhuCapCu <=> ls.mucPhuCapMoi))))
       ORDER BY ls.ngayGhiNhan DESC, ls.id DESC`,
     [nhanVienId],
   );

@@ -252,7 +252,9 @@ function dieuKienPhieu({ kyDanhGiaId, phongBanId, trangThai, xepLoaiChung, tuKho
 async function layDanhSachPhieu(boLoc) {
   const { where, thamSo } = dieuKienPhieu(boLoc);
   const [[dem]] = await pool.execute(`SELECT COUNT(*) AS tongSo ${TU_PHIEU} ${where}`, thamSo);
-  const gioiHan = boLoc.soLuong ? `LIMIT ${Number(boLoc.soLuong)} OFFSET ${Number(boLoc.viTri ?? 0)}` : '';
+  const soLuong = Math.max(0, parseInt(boLoc.soLuong, 10) || 0);
+  const viTri = Math.max(0, parseInt(boLoc.viTri, 10) || 0);
+  const gioiHan = soLuong ? `LIMIT ${soLuong} OFFSET ${viTri}` : '';
   const [dong] = await pool.execute(
     `SELECT ${COT_PHIEU} ${TU_PHIEU} ${where} ORDER BY k.ngayBatDau DESC, pb.tenPhongBan, nv.maNhanVien ${gioiHan}`,
     thamSo,
