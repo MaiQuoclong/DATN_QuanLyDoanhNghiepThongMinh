@@ -158,6 +158,27 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
         </NutBam>
       </>
     );
+  } else if (quyen.moLaiNghiemThu) {
+    nutChan = (
+      <>
+        <NutBam bienThe="phu" onClick={onDong}>
+          Đóng
+        </NutBam>
+        <NutBam
+          bienThe="vang"
+          disabled={dangGui}
+          onClick={() => {
+            if (chung.lyDo.trim().length < 3) {
+              setLoi('Nhập lý do mở lại nghiệm thu (tối thiểu 3 ký tự)');
+              return;
+            }
+            thucHien(() => goiApi.post(`/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, { lyDo: chung.lyDo.trim() }));
+          }}
+        >
+          Mở lại nghiệm thu
+        </NutBam>
+      </>
+    );
   } else if (quyen.quanTri) {
     nutChan = (
       <>
@@ -244,17 +265,25 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
         }
         const xepLoaiDuKien = xepLoaiTheoNguong(diemDuKien, nguongXepLoai);
         return (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
-            <span>
-              Tổng trọng số: <strong>{Math.round(tongTrongSo * 100) / 100}</strong>
-              {Math.abs(tongTrongSo - 100) > 0.01 && <span className="chuPhu"> (hệ thống tự quy đổi theo tỷ trọng % thực tế)</span>}
-            </span>
-            {diemDuKien !== null && (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', margin: '8px 0', fontSize: 13 }}>
               <span>
-                · Điểm dự kiến: <strong>{diemDuKien}</strong> {xepLoaiDuKien && <ChipTrangThai trangThai={xepLoaiDuKien} />}
+                Tổng trọng số: <strong>{Math.round(tongTrongSo * 100) / 100}</strong>
+                {Math.abs(tongTrongSo - 100) > 0.01 && <span className="chuPhu"> (hệ thống tự quy đổi theo tỷ trọng % thực tế)</span>}
               </span>
+              {diemDuKien !== null && (
+                <span>
+                  · Điểm dự kiến: <strong>{diemDuKien}</strong> {xepLoaiDuKien && <ChipTrangThai trangThai={xepLoaiDuKien} />}
+                </span>
+              )}
+            </div>
+            {quyen.quanTri && Math.abs(tongTrongSo - 100) > 0.01 && (
+              <div className="thongBao canhBao" style={{ marginBottom: 8 }}>
+                Tổng trọng số hiện tại là <strong>{Math.round(tongTrongSo * 100) / 100}</strong> (khác 100). Bạn nên cân chỉnh lại trọng số
+                các chỉ tiêu về đúng 100 để dễ đối chiếu; nếu giữ nguyên, hệ thống sẽ tự chia tỷ trọng theo tổng thực tế.
+              </div>
             )}
-          </div>
+          </>
         );
       })()}
 
@@ -377,6 +406,16 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
               <input value={chung.lyDo} onChange={(e) => setChung((cu) => ({ ...cu, lyDo: e.target.value }))} />
             </label>
           </>
+        )}
+        {quyen.moLaiNghiemThu && (
+          <label className="truongForm rongHet">
+            Lý do mở lại nghiệm thu (nếu cần chấm lại khi kỳ còn mở và lương tháng nghiệm thu chưa khóa)
+            <input
+              value={chung.lyDo}
+              placeholder="VD: Chấm nhầm điểm chỉ tiêu 2, cần điều chỉnh lại"
+              onChange={(e) => setChung((cu) => ({ ...cu, lyDo: e.target.value }))}
+            />
+          </label>
         )}
         {quyen.tuCham && (
           <small className="chuPhu rongHet">Điểm thang 0–10, tối đa 2 chữ số thập phân. Cần chấm đủ mọi chỉ tiêu trước khi gửi.</small>

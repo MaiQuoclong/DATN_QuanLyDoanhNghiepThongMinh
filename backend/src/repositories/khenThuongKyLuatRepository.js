@@ -243,7 +243,8 @@ async function layQuyetDinhTheoId(id, ketNoi = pool) {
   return chuanHoaQuyetDinh(dong[0]) ?? null;
 }
 
-// Số quyết định tự sinh QD<năm>-NNNN: khóa số lớn nhất của năm để hai request không lấy trùng
+// Số quyết định tự sinh QD<năm>-NNNN: khóa số lớn nhất của năm để hai request không lấy trùng.
+// C6.3: Đối chiếu thêm nhật ký HUY_QUYET_DINH_KTKL để không cấp trùng lại số QĐ vừa bị hủy xóa cứng.
 async function laySoQuyetDinhTiepTheo(nam, ketNoi) {
   const tienTo = `QD${nam}-`;
   const [dong] = await ketNoi.execute(
@@ -251,8 +252,18 @@ async function laySoQuyetDinhTiepTheo(nam, ketNoi) {
       WHERE soQuyetDinh LIKE ? AND soQuyetDinh REGEXP ? ORDER BY CHAR_LENGTH(soQuyetDinh) DESC, soQuyetDinh DESC LIMIT 1 FOR UPDATE`,
     [`${tienTo}%`, `^QD${nam}-[0-9]+$`],
   );
-  const so = dong[0] ? Number(dong[0].soQuyetDinh.slice(tienTo.length)) + 1 : 1;
-  return `${tienTo}${String(so).padStart(4, '0')}`;
+  let soLonNhat = dong[0] ? Number(dong[0].soQuyetDinh.slice(tienTo.length)) : 0;
+  const [dongHuy] = await ketNoi.execute(
+    `SELECT chiTiet FROM nhatkyhethong
+      WHERE hanhDong = 'HUY_QUYET_DINH_KTKL' AND chiTiet LIKE ?`,
+    [`${tienTo}%`],
+  );
+  const mau = new RegExp(`^QD${nam}-([0-9]+)\\b`);
+  for (const r of dongHuy) {
+    const khop = String(r.chiTiet ?? '').match(mau);
+    if (khop) soLonNhat = Math.max(soLonNhat, Number(khop[1]));
+  }
+  return `${tienTo}${String(soLonNhat + 1).padStart(4, '0')}`;
 }
 
 async function themQuyetDinh({ soQuyetDinh, nhanVienId, loaiQuyetDinh, tieuDe, soTien, lyDo, ngayBanHanh, nguoiKyDuyetId }, ketNoi) {

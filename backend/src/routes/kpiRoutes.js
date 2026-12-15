@@ -86,5 +86,11 @@ phieuRouter.post(
   kiemTraDuLieu({ lyDo: { nhan: 'Lý do trả lại', batBuoc: true, toiDa: 1000 } }),
   batLoiBatDongBo(c.traLai),
 );
+phieuRouter.post(
+  '/:id/moLaiNghiemThu',
+  phanQuyen(NGHIEM_THU),
+  kiemTraDuLieu({ lyDo: { nhan: 'Lý do mở lại nghiệm thu', batBuoc: true, toiThieu: 3, toiDa: 500 } }),
+  batLoiBatDongBo(c.moLaiNghiemThu),
+);
 
 module.exports = { kyDanhGiaRouter, chiTieuRouter, phieuRouter };

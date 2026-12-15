@@ -351,8 +351,14 @@ function TrangDeXuat() {
           ]}
           nhanNutGui="Ký và ban hành"
           onGui={async (g) => {
-            // Gửi kèm phiên bản đã xem: HR vừa chỉnh nội dung thì backend trả 409, không ký nội dung chưa xem
-            const r = await goiApi.post(`/deXuatKhenThuongKyLuat/${dangXem.id}/ky`, { ...locThamSo(g), ngayCapNhat: dangXem.ngayCapNhat });
+            // C6.1: Gửi kèm ngayCapNhat + nội dung cốt lõi đã xem để chặn race condition trong cùng 1 giây DATETIME
+            const r = await goiApi.post(`/deXuatKhenThuongKyLuat/${dangXem.id}/ky`, {
+              ...locThamSo(g),
+              ngayCapNhat: dangXem.ngayCapNhat,
+              soTienDaXem: dangXem.soTienDeXuat,
+              tieuDeDaXem: dangXem.tieuDe,
+              loaiDeXuatDaXem: dangXem.loaiDeXuat,
+            });
             xong([r.message, r.data.canhBao].filter(Boolean).join('. '));
           }}
           onDong={() => setCheDo(null)}
