@@ -66,9 +66,22 @@ describe('Unit utils/ngayLe - nghỉ bù (Điều 111 khoản 3, Điều 112)', 
     expect(daKhaiBaoNgayLe(2027)).toBe(true);
   });
 
-  test('năm 2028: 01/01 thứ 7 bù 03/01; 30/4 Chủ nhật bù 02/5 (vì 01/5 đã là lễ); 02/9 thứ 7 bù 04/9', () => {
+  test('năm 2028 (chưa khai báo): lễ dương lịch + bù, Tết/Giỗ Tổ/liền kề 2/9 dự kiến theo lịch âm (rà soát D5)', () => {
     const ds = dsNgayLe(2028);
-    expect(ds).toEqual(['2028-01-03', '2028-05-01', '2028-05-02', '2028-09-04']);
+    // Tết Mậu Thân 26/01/2028: 5 ngày làm việc từ 30 Tết (25/01), 29-30/01 là T7/CN -> sang 31/01; Giỗ Tổ 10/3 âm = 04/04
+    expect(ds).toEqual([
+      '2028-01-03',
+      '2028-01-25',
+      '2028-01-26',
+      '2028-01-27',
+      '2028-01-28',
+      '2028-01-31',
+      '2028-04-04',
+      '2028-05-01',
+      '2028-05-02',
+      '2028-09-01',
+      '2028-09-04',
+    ]);
     expect(ds).not.toContain('2028-04-30'); // ngày lễ gốc rơi cuối tuần không tính là ngày lễ làm việc
     expect(daKhaiBaoNgayLe(2028)).toBe(false);
   });
@@ -85,6 +98,19 @@ describe('Unit utils/ngayLe - nghỉ bù (Điều 111 khoản 3, Điều 112)', 
     expect(laNgayNghiChung('2028-05-02')).toBe(true);
     expect(laNgayNghiChung('2028-04-30')).toBe(true); // Chủ nhật
     expect(laNgayNghiChung('2026-11-10')).toBe(false); // thứ 3 bình thường
+  });
+
+  test('lịch âm dự kiến khớp các năm đã khai báo chính thức (Giỗ Tổ 2025-2027, Tết 2026)', () => {
+    const { amSangDuong } = require('../src/utils/lichAm');
+    expect(['2024', '2025', '2026', '2027', '2028', '2029'].map((n) => amSangDuong(1, 1, Number(n)))).toEqual([
+      '2024-02-10',
+      '2025-01-29',
+      '2026-02-17',
+      '2027-02-06',
+      '2028-01-26',
+      '2029-02-13',
+    ]);
+    expect([2025, 2026, 2027].map((n) => amSangDuong(10, 3, n))).toEqual(['2025-04-07', '2026-04-26', '2027-04-16']);
   });
 
   test('kết quả lưu đệm: gọi lại cùng năm trả cùng tập', () => {
@@ -147,10 +173,26 @@ describe('GET /api/v1/ngayLe', () => {
     });
   });
 
-  test('năm chưa khai báo âm lịch (2028) trả lễ dương lịch + nghỉ bù, daKhaiBaoAmLich = false', async () => {
+  test('năm chưa khai báo âm lịch (2028) trả lễ dự kiến theo lịch âm, daKhaiBaoAmLich = false', async () => {
     const res = await goi('?nam=2028', token.nhanvien);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ nam: 2028, cacNgay: ['2028-01-03', '2028-05-01', '2028-05-02', '2028-09-04'], daKhaiBaoAmLich: false });
+    expect(res.body.data).toEqual({
+      nam: 2028,
+      cacNgay: [
+        '2028-01-03',
+        '2028-01-25',
+        '2028-01-26',
+        '2028-01-27',
+        '2028-01-28',
+        '2028-01-31',
+        '2028-04-04',
+        '2028-05-01',
+        '2028-05-02',
+        '2028-09-01',
+        '2028-09-04',
+      ],
+      daKhaiBaoAmLich: false,
+    });
   });
 
   test('không truyền nam -> năm hiện tại', async () => {
