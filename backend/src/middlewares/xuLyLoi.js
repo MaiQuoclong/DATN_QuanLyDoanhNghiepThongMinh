@@ -18,7 +18,7 @@ function khongTimThayRoute(req, res) {
 // Express nhận diện middleware lỗi qua đủ 4 tham số nên giữ _next dù không dùng
 function xuLyLoi(loi, req, res, _next) {
   if (loi instanceof LoiUngDung) {
-    return thatBai(res, loi.code, loi.message);
+    return thatBai(res, loi.code, loi.message, loi.maLoi);
   }
   if (loi.type === 'entity.parse.failed') {
     return thatBai(res, 400, 'Dữ liệu JSON gửi lên không hợp lệ');

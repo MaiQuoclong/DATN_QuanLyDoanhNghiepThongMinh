@@ -1,5 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
-const { chayTransaction } = require('../config/ketNoiCsdl');
+const { chayTransaction, pool } = require('../config/ketNoiCsdl');
 const luongRepository = require('../repositories/luongRepository');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
@@ -200,6 +200,13 @@ async function chanNguoiLapDuyet(nguoiDung, bang, ketNoi, hanhDong) {
   ) {
     throw new LoiUngDung(403, `Người lập hoặc đã chỉnh sửa bảng lương không được tự ${hanhDong}`);
   }
+}
+
+// Rà soát A4: cùng điều kiện với chanNguoiLapDuyet (không phải người lập, chưa tham gia chỉnh sửa) để chuông
+// chỉ báo bảng giamDoc thực sự duyệt được
+async function duocDuyetBang(nguoiDung, bang) {
+  if (bang.nguoiLapId === nguoiDung.nhanVienId) return false;
+  return !(await luongRepository.daThamGiaLapBang(nguoiDung.nguoiDungId, bang.maBangLuong, bang.ngayTao, pool));
 }
 
 // ===================== Bảng lương =====================
@@ -619,6 +626,7 @@ async function xuatExcel(id, nguoiDung, diaChiIP) {
 }
 
 module.exports = {
+  duocDuyetBang,
   layDanhSachBang,
   layChiTietBang,
   lapBang,

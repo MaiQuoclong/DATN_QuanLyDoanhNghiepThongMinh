@@ -32,7 +32,8 @@ function docCookieToken(req) {
     const viTri = cookie.indexOf('=');
     if (viTri > 0 && cookie.slice(0, viTri).trim() === TEN_COOKIE) {
       const giaTri = cookie.slice(viTri + 1).trim();
-      return MAU_JWT.test(giaTri) ? giaTri : null;
+      // Rà soát F10: cookie trùng tên mà sai định dạng (vd. do path khác) thì xét tiếp cookie sau
+      if (MAU_JWT.test(giaTri)) return giaTri;
     }
   }
   return null;

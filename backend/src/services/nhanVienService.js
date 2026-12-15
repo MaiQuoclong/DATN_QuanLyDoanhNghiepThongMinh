@@ -6,7 +6,7 @@ const phongBanRepository = require('../repositories/phongBanRepository');
 const hopDongRepository = require('../repositories/hopDongRepository');
 const nghiPhepRepository = require('../repositories/nghiPhepRepository');
 const { themNhatKy, layHanhDongGanNhat, layChiTietHanhDongGanNhat } = require('../repositories/nhatKyRepository');
-const { taoMatKhauTam, bamMatKhau } = require('../utils/matKhauTam');
+const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
 const { ngayHomNay } = require('../utils/ngayThang');
@@ -279,7 +279,7 @@ async function themNhanVien(nguoiDung, body, diaChiIP) {
       await nghiPhepRepository.capQuyHangLoat(namCapQuy, [{ nhanVienId: idMoi, tongSoNgayPhep: tongNgay }], ketNoi);
     }
 
-    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Mật khẩu tạm khi tạo tài khoản ${hoSo.maNhanVien}`, ketNoi);
+    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${hoSo.maNhanVien}`, ketNoi);
     await themNhatKy(nguoiDung.nguoiDungId, 'THEM_NHAN_VIEN', diaChiIP, `${hoSo.maNhanVien} - ${hoSo.hoVaTen} (${tenDangNhap})`, ketNoi);
     return idMoi;
   });

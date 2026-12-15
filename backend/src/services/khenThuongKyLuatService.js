@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const ktklRepository = require('../repositories/khenThuongKyLuatRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
@@ -166,13 +167,13 @@ async function khoaDeXuatCuaMinh(nguoiDung, id, ketNoi) {
 async function suaDeXuat(nguoiDung, id, body, diaChiIP) {
   canHoSo(nguoiDung);
   const thayDoi = docNoiDungDeXuat(body, true);
-  if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+  if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
   return chayTransaction(async (ketNoi) => {
     const dx = await khoaDeXuatCuaMinh(nguoiDung, id, ketNoi);
     const thucSuDoi = Object.fromEntries(
       Object.entries(thayDoi).filter(([k, v]) => (k === 'soTienDeXuat' ? Number(v) !== Number(dx[k]) : v !== dx[k])),
     );
-    if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     // Nhân viên có thể đã chuyển phòng/nghỉ việc sau khi tạo đề xuất: kiểm tra lại phạm vi
     await kiemTraNhanVienDuocDeXuat(nguoiDung, dx.nhanVienId, ketNoi, thucSuDoi.loaiDeXuat ?? dx.loaiDeXuat);
     await ktklRepository.capNhatDeXuat(id, thucSuDoi, ketNoi);
@@ -534,6 +535,15 @@ async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
     if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
     if (qd.nhanVienId === nguoiDung.nhanVienId) {
       throw new LoiUngDung(403, 'Bạn không được tự hủy quyết định khen thưởng - kỷ luật của chính mình');
+    }
+    // Rà soát A2: chỉ người ký được hủy; người ký đã nghỉ/mất vai trò giamDoc/khóa tài khoản thì Giám đốc khác hủy thay
+    if (qd.nguoiKyDuyetId !== nguoiDung.nhanVienId) {
+      const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi);
+      const nguoiKyConHieuLuc =
+        nguoiKy?.laGiamDoc && TRANG_THAI_DUOC_KTKL.includes(nguoiKy.trangThaiLamViec) && nguoiKy.trangThaiTaiKhoan === 'DANG_HOAT_DONG';
+      if (nguoiKyConHieuLuc) {
+        throw new LoiUngDung(403, 'Chỉ Giám đốc đã ký quyết định này mới được hủy');
+      }
     }
     const bangNhap = await khoaThangLuong(
       qd.ngayBanHanh,

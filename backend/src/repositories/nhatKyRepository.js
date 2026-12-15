@@ -1,4 +1,5 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
 
 // ketNoi: truyền connection khi cần ghi chung transaction với nghiệp vụ
 async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNoi = pool) {
@@ -43,7 +44,7 @@ async function layMocMatKhau(nguoiDungId) {
       [moc.idReset],
     );
     const chiTiet = resetMoi[0]?.chiTiet ?? '';
-    moc.laTaoMoiTaiKhoan = chiTiet.startsWith('Mật khẩu tạm khi tạo tài khoản');
+    moc.laTaoMoiTaiKhoan = chiTiet.startsWith(TIEN_TO_MAT_KHAU_TAM_TAO_MOI);
     moc.giayTuMocTaoMoi = resetMoi[0]?.giayTuMocTaoMoi ?? moc.giayTuReset;
   } else {
     moc.laTaoMoiTaiKhoan = false;
