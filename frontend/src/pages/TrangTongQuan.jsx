@@ -29,15 +29,16 @@ import NutBam from '../components/NutBam';
 import BangDuLieu from '../components/BangDuLieu';
 import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, dinhDangTien, layThu, namHienTai, thangHienTai } from '../utils/dinhDang';
 import { tenHanhDong } from '../utils/nhanHanhDong';
+import useThamSo from '../hooks/useThamSo';
 import './TrangTongQuan.css';
 
 const MAU_BIEU_DO = ['#1f5f57', '#f5c518', '#ea8a0c', '#16a34a', '#2563eb', '#6b7280'];
 const trieuDong = (so) => `${Math.round(Number(so || 0) / 1e6).toLocaleString('vi-VN')} tr`;
 
-const COT_NHAT_KY = [
+const taoCotNhatKy = (nhanHanhDong) => [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
   { khoa: 'tenDangNhap', tieuDe: 'Tài khoản', hienThi: (d) => d.tenDangNhap ?? '—' },
-  { khoa: 'hanhDong', tieuDe: 'Hành động', hienThi: (d) => tenHanhDong(d.hanhDong) },
+  { khoa: 'hanhDong', tieuDe: 'Hành động', hienThi: (d) => tenHanhDong(d.hanhDong, nhanHanhDong) },
   { khoa: 'chiTiet', tieuDe: 'Chi tiết', sapXep: false, hienThi: (d) => d.chiTiet ?? '—' },
   { khoa: 'diaChiIP', tieuDe: 'IP' },
 ];
@@ -149,6 +150,7 @@ function TheChiSo({ tieuDe, giaTri, moTa, bieuTuong: BieuTuong, mauIcon = 'xanh'
 // - Admin / Giám đốc: thống kê tài khoản + nhật ký hệ thống mới nhất
 // - Cuối trang: thanh trạng thái dịch vụ gọn đẹp
 function TrangTongQuan() {
+  const thamSo = useThamSo();
   const { nguoiDung } = useXacThuc();
   const vaiTro = nguoiDung.vaiTro ?? [];
   const laAdmin = vaiTro.includes('Admin');
@@ -808,7 +810,9 @@ function TrangTongQuan() {
               />
             </div>
           )}
-          {nhatKyMoi.length > 0 && <BangDuLieu cot={COT_NHAT_KY} duLieu={nhatKyMoi} thongBaoRong="Chưa có nhật ký hệ thống" />}
+          {nhatKyMoi.length > 0 && (
+            <BangDuLieu cot={taoCotNhatKy(thamSo?.nhanHanhDong)} duLieu={nhatKyMoi} thongBaoRong="Chưa có nhật ký hệ thống" />
+          )}
         </section>
       )}
     </div>
