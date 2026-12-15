@@ -91,6 +91,9 @@ def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:
         if not tinNhan and vaiTro == "assistant":
             continue
         noiDung = _khuThe(t["noiDung"])
+        if vaiTro == "assistant":
+            # Rà soát G2: [n] của lượt trước trỏ tới đoạn truy hồi CŨ; để lại sẽ khiến LLM nhầm với đánh số đoạn mới
+            noiDung = _boTrichDan(noiDung)
         if tinNhan and tinNhan[-1]["role"] == vaiTro:
             tinNhan[-1]["content"] += "\n\n" + noiDung
         else:
@@ -99,6 +102,14 @@ def _lichSuChoLlm(phienId: int, dauPhien: str) -> list[dict]:
     if tinNhan and tinNhan[-1]["role"] == "user":
         tinNhan.pop()
     return tinNhan
+
+
+_MAU_TRICH_DAN = re.compile(r"[ \t]*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]")
+
+
+def _boTrichDan(vanBan: str) -> str:
+    """Xóa ký hiệu trích dẫn [n] / [1, 2] (kèm khoảng trắng đứng trước) khỏi câu trả lời cũ."""
+    return _MAU_TRICH_DAN.sub("", vanBan)
 
 
 def _khuThe(vanBan: str) -> str:
