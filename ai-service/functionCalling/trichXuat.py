@@ -226,12 +226,12 @@ def _moTaBanNhap(loai: str, thamSo: dict, cacLoai: dict[str, str]) -> str:
         nua = " (nửa ngày)" if thamSo.get("nuaNgay") else ""
         return (
             f"Mình đã soạn đơn {cacLoai.get(thamSo['maLoaiNghiPhep'], thamSo['maLoaiNghiPhep'])}: {khoang}{nua}, "
-            f"lý do \"{thamSo['lyDo']}\". Bạn kiểm tra rồi bấm Xác nhận để gửi đơn chờ duyệt."
+            f'lý do "{thamSo["lyDo"]}". Bạn kiểm tra rồi bấm Xác nhận để gửi đơn chờ duyệt.'
         )
     gio = ", ".join(f"{nhan} {thamSo[t]}" for t, nhan in (("gioVaoDeXuat", "giờ vào"), ("gioRaDeXuat", "giờ ra")) if t in thamSo)
     return (
         f"Mình đã soạn yêu cầu điều chỉnh công ngày {_hienNgay(thamSo['ngayCanDieuChinh'])}: {gio}, "
-        f"lý do \"{thamSo['lyDoGiaiTrinh']}\". Bạn kiểm tra rồi bấm Xác nhận để gửi yêu cầu chờ duyệt."
+        f'lý do "{thamSo["lyDoGiaiTrinh"]}". Bạn kiểm tra rồi bấm Xác nhận để gửi yêu cầu chờ duyệt.'
     )
 
 

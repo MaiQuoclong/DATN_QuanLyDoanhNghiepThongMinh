@@ -86,9 +86,7 @@ def test_c73_tra_loi_quy_phep_ho_tro_nam_ke_tiep():
 
 def test_c75_doc_json_raw_decode_bo_qua_ngoac_nhon_thua_va_json_phu():
     vanBan = (
-        'Tham số {"phongBan": 1} -> '
-        '{"sql": "SELECT COUNT(*) AS so FROM nhanvien", "giaiThich": "Đếm NV", "bieuDo": "BANG"} '
-        "ghi chú {thêm}"
+        'Tham số {"phongBan": 1} -> {"sql": "SELECT COUNT(*) AS so FROM nhanvien", "giaiThich": "Đếm NV", "bieuDo": "BANG"} ghi chú {thêm}'
     )
     kq = _docJson(vanBan)
     assert kq["sql"] == "SELECT COUNT(*) AS so FROM nhanvien"

@@ -27,7 +27,7 @@ def _phanHoi(vanBan="Xin chào", stopReason="end_turn"):
 
 @pytest.fixture
 def ganClient(monkeypatch):
-    monkeypatch.setenv("MO_HINH_LLM", "claude-haiku-5-5")
+    monkeypatch.setenv("MO_HINH_LLM", "mock-llm-test")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-key")
     monkeypatch.setenv("LLM_TIMEOUT_GIAY", "25")
 
@@ -42,7 +42,7 @@ def ganClient(monkeypatch):
 def test_goiLlm_traVanBan_vaDungMoHinh(ganClient):
     gia = ganClient(ClientGia(_phanHoi(" Trả lời ")))
     assert goiLlm("hệ thống", [{"role": "user", "content": "hỏi"}]) == "Trả lời"
-    assert gia.thamSo["model"] == "claude-haiku-5-5"
+    assert gia.thamSo["model"] == "mock-llm-test"
     assert gia.thamSo["system"] == "hệ thống"
 
 

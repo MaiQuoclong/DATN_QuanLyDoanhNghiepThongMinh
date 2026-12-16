@@ -43,9 +43,7 @@ def daCauHinhLlm() -> bool:
     return bool(cauHinh.anthropicApiKey)
 
 
-def goiLlm(
-    heThong: str, tinNhan: list[dict], soTokenToiDa: int = 2048, mucNoLuc: str = "low", thoiGianCho: float | None = None
-) -> str:
+def goiLlm(heThong: str, tinNhan: list[dict], soTokenToiDa: int = 2048, mucNoLuc: str = "low", thoiGianCho: float | None = None) -> str:
     """Gọi LLM và trả văn bản. tinNhan theo định dạng Messages API [{role, content}].
 
     thoiGianCho (giây): rút ngắn thời gian chờ cho riêng lần gọi này (VD theo hạn chót của Express);

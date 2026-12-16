@@ -63,7 +63,7 @@
 | **C6.1** | Trung bình | `khenThuongKyLuatService.js:280-290` | Optimistic locking `ngayCapNhat` chỉ có độ phân giải 1 giây (`DATETIME`) | **Sửa code:** hỗ trợ so sánh thêm hash nội dung đề xuất (hoặc `soTienDaXem`/`tieuDeDaXem` tùy chọn) song song với `ngayCapNhat` |
 | **C6.2** | Trung bình | `kpiService.js:615-684` | Thiếu cơ chế mở lại nghiệm thu KPI khi Quản lý chấm nhầm (khi kỳ mở & lương chưa khóa) | **Sửa code:** bổ sung `POST /api/v1/phieuDanhGiaKPI/:id/moLaiNghiemThu` đồng bộ hoàn thưởng KPI trên bảng nháp |
 | **C6.3** | Trung bình | `khenThuongKyLuatService.js:563-564` | `huyQuyetDinh` xóa cứng có thể khiến số QĐ mới nhất bị cấp trùng lại | **Sửa code:** `laySoQuyetDinhTiepTheo` lấy `MAX` từ cả bảng quyết định và nhật ký `HUY_QUYET_DINH_KTKL` |
-| **C6.4** | Trung bình | `kpiService.js:480-513` | Không thể thêm/bớt chỉ tiêu riêng trên phiếu KPI nháp | **Sửa code:** bổ sung cảnh báo tổng trọng số trên UI & ghi nhận phạm vi mở rộng |
+| **C6.4** | Trung bình | `kpiService.js:480-513` | Không thể thêm/bớt chỉ tiêu riêng trên phiếu KPI nháp | **Sửa một phần (giữ phạm vi):** bổ sung cảnh báo tổng trọng số trên UI (`HopThoaiPhieuKpi.jsx`); giữ thiết kế chuẩn hóa theo mẫu chỉ tiêu của vị trí |
 | **C6.5** | Nhẹ | `khenThuongKyLuatService.js:318,527,584` | Ghi thẳng `soTien` thưởng/phạt vào `nhatkyhethong` | **Sửa code:** ẩn số tiền trong `nhatkyhethong` (giữ mã QĐ, loại, mã NV) đồng nhất với `hopDongService` |
 | **C6.6** | Nhẹ | `kpiService.js:141-150` | `moLaiKy` không cảnh báo khi mở lại kỳ đã kết thúc từ năm cũ | **Sửa code:** trả kèm `canhBao` khi mở lại kỳ đã kết thúc quá 90 ngày |
 
@@ -75,7 +75,7 @@
 | **C7.3** | Trung bình | `troLyAiService.js:176-193`, `trichXuat.py:191-200` | Tool `xemQuyPhep` chỉ đọc quỹ năm hiện tại | **Sửa code:** gửi kèm quỹ phép năm kế tiếp (nếu có) để AI trả lời được cả năm sau |
 | **C7.4** | Trung bình | `baoCaoAiService.js:23-33` | Tài khoản `Admin + nhanVien` luôn vào `HE_THONG` | **Giữ nguyên theo thiết kế SoD** (ghi chú rõ trong `docs/phan-quyen.md`) |
 | **C7.5** | Nhẹ | `ai-service/textToSql/sinhSql.py:144-154` | `_docJson` dùng regex greedy dễ lỗi khi có thêm `{...}` ngoài JSON | **Sửa code:** dùng `json.JSONDecoder().raw_decode` từ vị trí `{` đầu tiên |
-| **C7.6** | Nhẹ | `ai-service/rag/nhung.py:58-59` | `_khoa` toàn cục khóa cả bước `encode(...)` trên CPU | **Sửa code:** giữ lock chỉ khi khởi tạo model `_layMoHinh` + giới hạn concurrency bằng `Semaphore` |
+| **C7.6** | Nhẹ | `ai-service/rag/nhung.py:58-59` | `_khoa` toàn cục khóa cả bước `encode(...)` trên CPU | **Sửa an toàn (giữ thread-safety):** tách khóa nạp model `_khoaNap` khỏi `_khoaEncode` và chia lô `KICH_THUOC_LO = 8` (không dùng `Semaphore` song song do Rust fast tokenizer không thread-safe) |
 
 ### Commit 8 — UX / UI ([ux-ui.md](./ux-ui.md))
 | Mã | Mức | Vị trí | Mô tả | Kế hoạch xử lý |
@@ -95,9 +95,9 @@
 ### Commit 10 — Kiểm thử & Chất lượng ([kiem-thu-va-chat-luong.md](./kiem-thu-va-chat-luong.md))
 | Mã | Mức | Vị trí | Mô tả | Kế hoạch xử lý |
 | :---: | :---: | :--- | :--- | :--- |
-| **C10.1** | Trung bình | `frontend/package.json`, `ci.yml` | Frontend chưa có unit/component test | **Sửa code:** bổ sung Vitest + unit test cho các utility/logic cốt lõi Frontend & chạy trong CI |
-| **C10.2** | Trung bình | `ci.yml`, `backend/package.json` | Chưa có lệnh đo coverage | **Sửa code:** bổ sung script `test:coverage` cho Backend & AI Service |
-| **C10.3** | Trung bình | `ai-service/tests/conftest.py` | 9 test `@pytest.mark.csdl` chỉ chạy ở CI | **Sửa code:** ghi rõ hướng dẫn chạy test MariaDB thật ở local + chuẩn hóa fixture |
-| **C10.4** | Trung bình | `backend/scripts/e2e/chayTatCa.mjs` | E2E chưa tài liệu hóa rõ cờ chạy nhanh | **Sửa code:** rà soát sạch toàn bộ test, cập nhật `docs/progress.md` |
-| **C10.5** | Nhẹ | `.github/workflows/ci.yml:128` | Python CI chưa chạy `ruff format --check .` | **Sửa code:** kiểm tra tương thích và bổ sung `ruff check` sạch 100% |
-| **C10.6** | Nhẹ | `ai-service/tests/conftest.py:29` | Tên model giả `"claude-haiku-5-5"` gây nhầm lẫn | **Sửa code:** đổi thành `"mock-llm-test"` rõ nghĩa |
+| **C10.1** | Trung bình | `frontend/package.json`, `ci.yml` | Frontend chưa có unit/component test | **Sửa một phần (giữ gọn):** bổ sung unit test utility cốt lõi (`frontend/tests/utils.test.js`) chạy bằng `node --test` tích hợp CI (không cài thêm Vitest/jsdom) |
+| **C10.2** | Trung bình | `ci.yml`, `backend/package.json`, `ai-service/requirements.txt` | Chưa có lệnh đo coverage | **Đã sửa:** bổ sung `test:coverage` cho Backend (`jest --coverage`) và `pytest-cov` cho AI Service (`python -m pytest --cov=.`) |
+| **C10.3** | Trung bình | `ai-service/tests/conftest.py` | 9 test `@pytest.mark.csdl` chỉ chạy ở CI | **Đã sửa:** ghi rõ hướng dẫn chạy test MariaDB thật cổng 3307 ở local + đăng ký marker `csdl` |
+| **C10.4** | Trung bình | `backend/scripts/e2e/chayTatCa.mjs` | E2E chưa tài liệu hóa rõ cờ chạy nhanh | **Đã sửa:** tài liệu hóa cờ `--khongDungLai` và chạy lẻ nhóm trong `docs/progress.md` |
+| **C10.5** | Nhẹ | `.github/workflows/ci.yml:128` | Python CI chưa chạy `ruff format --check .` | **Đã sửa:** format toàn bộ `ai-service/` bằng `ruff format .` và bật `ruff check . && ruff format --check .` (`ruff==0.12.0`) trong CI |
+| **C10.6** | Nhẹ | `ai-service/tests/conftest.py`, `cauHinh.py`, `.env.example`, `test_claudeClient.py` | Tên model giả `"claude-haiku-5-5"` gây nhầm lẫn | **Đã sửa:** xóa sạch `"claude-haiku-5-5"` — dùng `"mock-llm-test"` trong test, mặc định `"gemini-3.5-flash-lite"` (`openai_tuong_thich`) / `"claude-haiku-4-5-20251001"` (`anthropic`) trong `cauHinh.py` & `.env.example` |
