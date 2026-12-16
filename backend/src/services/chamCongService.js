@@ -80,8 +80,18 @@ async function khoaHoSoChamCong(nhanVienId, ketNoi) {
 async function layHomNay(nguoiDung) {
   canHoSo(nguoiDung);
   const ngay = ngayHomNay();
+  const gioMayChu = gioHienTai();
   const banGhi = await chamCongRepository.layBanGhiTheoNgay(nguoiDung.nhanVienId, ngay);
-  return { ngay, gioMayChu: gioHienTai(), banGhi, thamSo: THAM_SO_CHAM_CONG };
+  // C4.1: khung 00:00-06:00 nếu hôm nay chưa check-in, hôm qua còn ca mở và tháng hôm qua chưa chốt công -> trả về để UI hiện nút chốt ca qua đêm
+  let caQuaDemChuaChot = null;
+  if (!banGhi && gioMayChu <= '06:00:00') {
+    const homQua = congNgay(ngay, -1);
+    const banGhiHomQua = await chamCongRepository.layBanGhiTheoNgay(nguoiDung.nhanVienId, homQua);
+    if (banGhiHomQua && !banGhiHomQua.gioRa && !(await chamCongRepository.layThongTinChot(homQua.slice(0, 7)))) {
+      caQuaDemChuaChot = banGhiHomQua;
+    }
+  }
+  return { ngay, gioMayChu, banGhi, caQuaDemChuaChot, thamSo: THAM_SO_CHAM_CONG };
 }
 
 async function checkIn(nguoiDung) {
@@ -134,7 +144,7 @@ async function checkOut(nguoiDung) {
         await chanThangDaChot(homQua, ketNoi);
         banGhi = banGhiHomQua;
         ngayChot = homQua;
-        gioRa = '23:59:00';
+        gioRa = banGhiHomQua.gioVao > '23:59:00' ? '23:59:59' : '23:59:00';
         canhBao =
           'Đã chốt giờ ra ngày hôm qua lúc 23:59 (ca hành chính ghi nhận trong ngày đến 23:59). Nếu có OT sau 00:00, vui lòng gửi yêu cầu điều chỉnh công cho ngày hôm nay.';
       }

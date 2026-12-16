@@ -102,10 +102,28 @@ function tinhChiTietPhieu(phieu, ngayCongChuan) {
   };
 }
 
+// C5.2: Tính phần tiền làm thêm giờ miễn thuế TNCN từ bản ghi chấm công thực tế (phân biệt OT 150% / 200% / 300%).
+// Bỏ qua bản ghi thiếu giờ vào hoặc OT chưa duyệt (CHO_DUYET_OT); trả null nếu không khớp tiền OT trên phiếu (HR đã sửa tay)
+// để tinhThueChoPhieu rơi về ước lượng 1/3 nhất quán.
+function tinhLuongOtMienThue(luongCoBan, ngayCongChuan, banGhiChamCong, luongLamThemOT = null) {
+  if (!ngayCongChuan || !banGhiChamCong?.length) return null;
+  const banGhiHopLe = banGhiChamCong.filter((b) => b.gioVao != null && b.trangThai !== 'CHO_DUYET_OT' && Number(b.soGioLamThemOT || 0) > 0);
+  if (!banGhiHopLe.length) return null;
+  const donGiaGio = Number(luongCoBan) / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay;
+  const tongGioLamThem = banGhiHopLe.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
+  const otTuChamCong = lamTronDong(tinhGioLamThemQuyDoi(banGhiHopLe) * donGiaGio);
+  if (luongLamThemOT !== null && luongLamThemOT !== undefined && Number(luongLamThemOT) !== otTuChamCong) {
+    return null;
+  }
+  return Math.max(0, otTuChamCong - lamTronDong(tongGioLamThem * donGiaGio));
+}
+
 // Thuế tính trên tổng thu nhập hiện tại của phiếu (TT 111/2013/TT-BTC: miễn phần chênh lệch tiền làm thêm giờ > 100%).
-// Khi không truyền luongOtMienThue (vd. sửa phiếu / cộng thưởng phạt), ước lượng theo hệ số OT ngày thường (150% -> miễn 1/3 tiền OT).
+// C5.1: Khấu trừ kỷ luật (thuongKPI < 0) trích từ lương sau thuế, không làm giảm thu nhập chịu thuế TNCN.
+// Khi không truyền luongOtMienThue (vd. HR nhập tay tiền OT), ước lượng theo hệ số OT ngày thường (150% -> miễn 1/3 tiền OT).
 function tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue = null) {
-  const { tongThuNhap } = tinhChiTietPhieu({ ...phieu, khauTruThueTNCN: 0 }, ngayCongChuan);
+  const thuongChiuThue = Math.max(0, Number(phieu.thuongKPI ?? 0));
+  const { tongThuNhap } = tinhChiTietPhieu({ ...phieu, thuongKPI: thuongChiuThue, khauTruThueTNCN: 0 }, ngayCongChuan);
   const mienThueOt =
     luongOtMienThue !== null
       ? Number(luongOtMienThue || 0)
@@ -142,7 +160,17 @@ function apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue = null) 
 // Sinh phiếu nháp từ hợp đồng + công + OT + thưởng/phạt.
 // gioLamThemQuyDoi (đã nhân hệ số theo loại ngày, xem tinhGioLamThemQuyDoi); không truyền thì tongGioLamThem × 150%
 function lapPhieu(
-  { luongCoBan, mucPhuCap, loaiHopDong = null, soNgayCongThucTe, tongGioLamThem = 0, gioLamThemQuyDoi, thuongPhat },
+  {
+    luongCoBan,
+    luongDongBaoHiem = luongCoBan,
+    mucPhuCap,
+    loaiHopDong = null,
+    soNgayCongThucTe,
+    soNgayCongTinhBaoHiem = soNgayCongThucTe,
+    tongGioLamThem = 0,
+    gioLamThemQuyDoi,
+    thuongPhat,
+  },
   ngayCongChuan,
 ) {
   const donGiaGio = ngayCongChuan ? luongCoBan / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay : 0;
@@ -156,7 +184,7 @@ function lapPhieu(
     luongLamThemOT,
     thuongKPI: 0,
     tongPhuCap: tinhPhuCap(mucPhuCap, soNgayCongThucTe, ngayCongChuan),
-    khauTruBaoHiem: tinhBaoHiem(luongCoBan, soNgayCongThucTe, ngayCongChuan, loaiHopDong),
+    khauTruBaoHiem: tinhBaoHiem(luongDongBaoHiem, soNgayCongTinhBaoHiem, ngayCongChuan, loaiHopDong),
   };
   return apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue);
 }
@@ -187,6 +215,7 @@ module.exports = {
   tinhThueTNCN,
   tinhChiTietPhieu,
   tinhThueChoPhieu,
+  tinhLuongOtMienThue,
   lapPhieu,
   apThuongPhat,
   heSoLamThemCuaNgay,

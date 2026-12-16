@@ -10,6 +10,7 @@ const ktklRepository = require('../repositories/khenThuongKyLuatRepository');
 const luongRepository = require('../repositories/luongRepository');
 const luongService = require('./luongService');
 const { tinhThuongKpi, demSoThangKy } = require('../utils/tinhLuong');
+const { ngayHomNayCong } = require('../utils/ngayThang');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 
 // Quyền theo docs/phan-quyen.md mục 8 (Đánh giá KPI)
@@ -145,7 +146,12 @@ async function moLaiKy(nguoiDung, id, diaChiIP) {
     if (ky.trangThai === 'DANG_MO') throw new LoiUngDung(409, 'Kỳ đánh giá đang mở');
     await kpiRepository.capNhatKy(id, { trangThai: 'DANG_MO' }, ketNoi);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'MO_LAI_KY_KPI', diaChiIP, ky.tenKyDanhGia, ketNoi);
-    return kpiRepository.layKyTheoId(id, ketNoi);
+    const ketQua = await kpiRepository.layKyTheoId(id, ketNoi);
+    // C6.6: Cảnh báo khi mở lại kỳ đánh giá đã kết thúc quá 90 ngày (thưởng KPI nghiệm thu mới sẽ tính vào lương tháng hiện tại)
+    if (ketQua.ngayKetThuc && String(ketQua.ngayKetThuc) < ngayHomNayCong(-90)) {
+      ketQua.canhBao = `Lưu ý: Kỳ đánh giá này đã kết thúc từ ${ketQua.ngayKetThuc} (quá 90 ngày). Các phiếu nghiệm thu mới sẽ tính thưởng vào bảng lương tháng hiện tại.`;
+    }
+    return ketQua;
   });
 }
 
@@ -312,6 +318,11 @@ async function themQuyen(nguoiDung, phieu, ketNoi) {
     quyen: {
       tuCham: kyMo && phieu.trangThai === 'BAN_NHAP' && phieu.nhanVienId === nguoiDung.nhanVienId,
       nghiemThu: kyMo && phieu.trangThai === 'CHO_DUYET' && duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep),
+      moLaiNghiemThu:
+        kyMo &&
+        phieu.trangThai === 'DA_DUYET' &&
+        duocNghiemThu(nguoiDung, phieu, phamViQuanLy, phongTrucTiep) &&
+        (laGiamDoc(nguoiDung) || phieu.nguoiDanhGiaId === nguoiDung.nhanVienId),
       quanTri: kyMo && phieu.trangThai === 'BAN_NHAP' && duocQuanTriPhieu(nguoiDung, phieu, phamViQuanTri),
     },
   };
@@ -701,6 +712,67 @@ async function traLai(nguoiDung, id, body, diaChiIP) {
   });
 }
 
+// C6.2: Mở lại nghiệm thu KPI khi người nghiệm thu chấm nhầm (kỳ đang mở & bảng lương tháng nghiệm thu chưa khóa).
+// Chuyển DA_DUYET -> CHO_DUYET, giữ lại điểm nghiệm thu từng chỉ tiêu để sửa nhanh, đồng bộ hoàn thưởng KPI trên bảng lương nháp.
+async function moLaiNghiemThu(nguoiDung, id, body, diaChiIP) {
+  const lyDo = layChuoi(body?.lyDo, 'Lý do mở lại nghiệm thu', { batBuoc: true, toiThieu: 3, toiDa: 500 });
+  const phieuTruoc = await kpiRepository.layPhieuTheoId(id);
+  if (!phieuTruoc) throw new LoiUngDung(404, 'Không tìm thấy phiếu đánh giá KPI');
+  return chayTransaction(async (ketNoi) => {
+    // Khóa bảng lương tháng nghiệm thu TRƯỚC phiếu KPI để giữ đúng thứ tự khóa với lập/tính lại bảng lương
+    const bangLuong = phieuTruoc.ngayNghiemThu ? await khoaBangLuongThangNghiemThu(phieuTruoc.ngayNghiemThu, ketNoi) : null;
+    const { phieu } = await khoaPhieuTrongKyMo(nguoiDung, id, 'DA_DUYET', ketNoi);
+    await kiemTraNguoiNghiemThu(nguoiDung, phieu, ketNoi);
+    if (!laGiamDoc(nguoiDung) && phieu.nguoiDanhGiaId !== nguoiDung.nhanVienId) {
+      throw new LoiUngDung(403, 'Chỉ người đã nghiệm thu phiếu này hoặc Giám đốc mới được mở lại nghiệm thu');
+    }
+    if (String(phieu.ngayNghiemThu ?? '').slice(0, 7) !== String(phieuTruoc.ngayNghiemThu ?? '').slice(0, 7)) {
+      throw new LoiUngDung(409, 'Phiếu KPI vừa được cập nhật đồng thời, vui lòng tải lại và thử lại');
+    }
+    const xepLoaiCu = phieu.xepLoaiChung;
+    await kpiRepository.capNhatPhieu(
+      id,
+      {
+        trangThai: 'CHO_DUYET',
+        xepLoaiChung: null,
+        nguoiDanhGiaId: null,
+        ngayNghiemThu: null,
+        nhanXetQuanLy: `Mở lại nghiệm thu: ${lyDo}`,
+      },
+      ketNoi,
+    );
+    await nhatKyRepository.themNhatKy(
+      nguoiDung.nguoiDungId,
+      'MO_LAI_NGHIEM_THU_KPI',
+      diaChiIP,
+      `${phieu.tenKyDanhGia}: ${phieu.maNhanVien} (${xepLoaiCu ?? '—'}) - ${lyDo}`.slice(0, 1000),
+      ketNoi,
+    );
+    const ketQua = await layChiTietPhieu(nguoiDung, id, ketNoi);
+    const heSoTrangThai = phieu.trangThaiLamViec === 'THU_VIEC' ? (THAM_SO_KPI.heSoThuongThuViec ?? 0) : 1;
+    const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc, phieu.ngayVaoLam);
+    if (bangLuong && xepLoaiCu && heSoTrangThai > 0 && soThangKy > 0) {
+      const kq = await luongService.congThuongPhatVaoPhieuNhap(
+        bangLuong,
+        phieu.nhanVienId,
+        (phieuLuong) => -Math.round(tinhThuongKpi(xepLoaiCu, phieuLuong.luongCoBan, soThangKy) * heSoTrangThai),
+        ketNoi,
+      );
+      if (kq) {
+        await nhatKyRepository.themNhatKy(
+          nguoiDung.nguoiDungId,
+          'TINH_LAI_BANG_LUONG_KPI',
+          diaChiIP,
+          `${bangLuong.maBangLuong} ${kq.maNhanVien}: thuongKPI ${kq.thuongCu} -> ${kq.thuongMoi} (mở lại nghiệm thu KPI)`.slice(0, 1000),
+          ketNoi,
+        );
+        ketQua.canhBao = `Đã hoàn thưởng KPI trên phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+      }
+    }
+    return ketQua;
+  });
+}
+
 // Báo cáo xếp loại theo kỳ: tổng hợp theo phòng ban (phạm vi như danh sách phiếu)
 async function layBaoCao(nguoiDung, { kyDanhGiaId, phongBanId }) {
   const ky = await kpiRepository.layKyTheoId(kyDanhGiaId);
@@ -759,5 +831,6 @@ module.exports = {
   guiDuyet,
   nghiemThu,
   traLai,
+  moLaiNghiemThu,
   layBaoCao,
 };

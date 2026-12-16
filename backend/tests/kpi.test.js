@@ -684,7 +684,7 @@ describe('Phiếu đánh giá KPI: tự chấm, gửi, nghiệm thu, trả lại
     expect((await goi('post', '/phieuDanhGiaKPI', token.hr).send({ kyDanhGiaId: ky.id, nhanVienId: NV_NHANVIEN2 })).status).toBe(409);
     const xem = await goi('get', `/phieuDanhGiaKPI/${phieu.id}`, token.nhanvien);
     expect(xem.status).toBe(200);
-    expect(xem.body.data.quyen).toEqual({ tuCham: false, nghiemThu: false, quanTri: false });
+    expect(xem.body.data.quyen).toEqual({ tuCham: false, nghiemThu: false, moLaiNghiemThu: false, quanTri: false });
   });
 });
 
@@ -840,5 +840,84 @@ describe('nhatKyRepository.themNhatKy', () => {
     ]);
     expect(nk[0]).toHaveLength(2);
     for (const d of nk[0]) expect(d).toEqual({ diaChiIP: null, chiTiet: null });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('Rà soát Commit 6 KPI (C6.2, C6.6)', () => {
+  test('C6.2: mở lại nghiệm thu KPI chuyển DA_DUYET -> CHO_DUYET, giữ điểm đã chấm và ghi MO_LAI_NGHIEM_THU_KPI', async () => {
+    const ky = await moKy();
+    const phieu = await phieuChoDuyet(ky.id);
+    const duyet = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/nghiemThu`, token.quanly).send(bodyNghiemThu(phieu));
+    expect(duyet.status).toBe(200);
+    expect(duyet.body.data.quyen.moLaiNghiemThu).toBe(true);
+
+    // Thiếu lý do -> 400
+    expect((await goi('post', `/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, token.quanly).send({ lyDo: 'ab' })).status).toBe(400);
+    // Nhân viên không có quyền -> 403
+    expect((await goi('post', `/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, token.nhanvien).send({ lyDo: 'Chấm nhầm' })).status).toBe(403);
+
+    const moLai = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, token.quanly).send({
+      lyDo: 'Chấm nhầm điểm chỉ tiêu 1',
+    });
+    expect(moLai.status).toBe(200);
+    expect(moLai.body.data.trangThai).toBe('CHO_DUYET');
+    expect(moLai.body.data.xepLoaiChung).toBeNull();
+    expect(moLai.body.data.nguoiDanhGiaId).toBeNull();
+    expect(moLai.body.data.ngayNghiemThu).toBeNull();
+    expect(moLai.body.data.quyen.nghiemThu).toBe(true);
+    expect(await layNhatKy('MO_LAI_NGHIEM_THU_KPI')).toHaveLength(1);
+  });
+
+  test('C6.2: mở lại nghiệm thu chặn 409 khi bảng lương tháng nghiệm thu đã CHO_DUYET/DA_DUYET và hoàn thưởng trên BAN_NHAP', async () => {
+    const ky = await moKy();
+    const phieu = await phieuChoDuyet(ky.id);
+    const duyet = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/nghiemThu`, token.quanly).send(bodyNghiemThu(phieu));
+    expect(duyet.status).toBe(200);
+    const thangNt = String(duyet.body.data.ngayNghiemThu).slice(0, 7);
+    const [nam, thang] = thangNt.split('-').map(Number);
+    // Tạo bảng lương CHO_DUYET tháng nghiệm thu -> chặn mở lại 409
+    const [kqBang] = await pool.execute(
+      "INSERT INTO bangtonghopluong (maBangLuong, thang, nam, trangThai, nguoiLapId) VALUES (?, ?, ?, 'CHO_DUYET', 4)",
+      [`QAKPI${thangNt}`, thang, nam],
+    );
+    const bangId = kqBang.insertId;
+    try {
+      const chan = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, token.quanly).send({ lyDo: 'Thử khi lương khóa' });
+      expect(chan.status).toBe(409);
+
+      // Chuyển về BAN_NHAP và tạo phiếu lương có thưởng KPI -> mở lại phải hoàn thưởng
+      await pool.execute("UPDATE bangtonghopluong SET trangThai = 'BAN_NHAP' WHERE id = ?", [bangId]);
+      await pool.execute(
+        'INSERT INTO phieuluongnhanvien (bangTongHopLuongId, nhanVienId, soNgayCongThucTe, luongCoBan, thuongKPI) VALUES (?, ?, 20, 15000000, 5000000)',
+        [bangId, NV_NHANVIEN],
+      );
+      const ok = await goi('post', `/phieuDanhGiaKPI/${phieu.id}/moLaiNghiemThu`, token.quanly).send({ lyDo: 'Chấm nhầm, hoàn thưởng' });
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.canhBao).toMatch(/hoàn thưởng KPI/i);
+      const [[pl]] = await pool.execute('SELECT thuongKPI FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?', [
+        bangId,
+        NV_NHANVIEN,
+      ]);
+      expect(Number(pl.thuongKPI)).toBeLessThan(5000000);
+    } finally {
+      await pool.execute('DELETE FROM phieuluongnhanvien WHERE bangTongHopLuongId = ?', [bangId]);
+      await pool.execute('DELETE FROM bangtonghopluong WHERE id = ?', [bangId]);
+    }
+  });
+
+  test('C6.6: mở lại kỳ đánh giá đã kết thúc quá 90 ngày trả kèm canhBao', async () => {
+    const tao = await goi('post', '/kyDanhGiaKPI', token.hr).send({
+      tenKyDanhGia: 'Kỳ năm cũ QA',
+      ngayBatDau: '2020-01-01',
+      ngayKetThuc: '2020-03-31',
+    });
+    expect(tao.status).toBe(201);
+    const kyCu = tao.body.data;
+    expect((await goi('post', `/kyDanhGiaKPI/${kyCu.id}/dong`, token.hr)).status).toBe(200);
+    const res = await goi('post', `/kyDanhGiaKPI/${kyCu.id}/moLai`, token.hr);
+    expect(res.status).toBe(200);
+    expect(res.body.data.canhBao).toMatch(/quá 90 ngày/i);
+    expect(res.body.message).toMatch(/quá 90 ngày/i);
   });
 });

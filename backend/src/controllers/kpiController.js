@@ -34,7 +34,8 @@ async function dongKy(req, res) {
 }
 
 async function moLaiKy(req, res) {
-  return thanhCong(res, await kpiService.moLaiKy(req.nguoiDung, layId(req, 'Mã kỳ đánh giá'), req.ip), 'Đã mở lại kỳ đánh giá');
+  const ky = await kpiService.moLaiKy(req.nguoiDung, layId(req, 'Mã kỳ đánh giá'), req.ip);
+  return thanhCong(res, ky, ['Đã mở lại kỳ đánh giá', ky.canhBao].filter(Boolean).join('. '));
 }
 
 async function xoaKy(req, res) {
@@ -148,6 +149,11 @@ async function traLai(req, res) {
   return thanhCong(res, phieu, 'Đã trả lại phiếu cho nhân viên');
 }
 
+async function moLaiNghiemThu(req, res) {
+  const phieu = await kpiService.moLaiNghiemThu(req.nguoiDung, layId(req, 'Mã phiếu'), req.body ?? {}, req.ip);
+  return thanhCong(res, phieu, ['Đã mở lại nghiệm thu phiếu KPI', phieu.canhBao].filter(Boolean).join('. '));
+}
+
 module.exports = {
   layDanhSachKy,
   layChiTietKy,
@@ -173,4 +179,5 @@ module.exports = {
   guiDuyet,
   nghiemThu,
   traLai,
+  moLaiNghiemThu,
 };

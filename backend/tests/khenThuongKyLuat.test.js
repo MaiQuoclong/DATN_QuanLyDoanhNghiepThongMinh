@@ -933,3 +933,44 @@ describe('Kiểm tra lại điều kiện tại thời điểm xử lý', () => 
     expect(ok.status).toBe(200);
   });
 });
+
+// ---------------------------------------------------------------------------
+describe('Rà soát Commit 6 KTKL (C6.1, C6.3, C6.5)', () => {
+  test('C6.1: ký đề xuất với soTienDaXem khác thực tế bị chặn 409 kể cả khi ngayCapNhat trùng', async () => {
+    const dx = await taoDeXuat(token.quanly, { soTienDeXuat: 500000 });
+    expect((await trinhKy(dx.id, NV_GIAMDOC)).status).toBe(200);
+    const db = await layDeXuatDb(dx.id);
+    const res = await goi('post', `/deXuatKhenThuongKyLuat/${dx.id}/ky`, token.giamdoc).send({
+      ngayCapNhat: db.ngayCapNhat,
+      soTienDaXem: 100000,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/vừa thay đổi/i);
+  });
+
+  test('C6.3 & C6.5: hủy quyết định không làm cấp trùng lại số QĐ mới nhất và không ghi soTien vào nhatkyhethong', async () => {
+    const tao1 = await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(
+      bodyQuyetDinh({ nhanVienId: NV_QUANLY, soTien: 1234567, ngayBanHanh: '2021-05-10' }),
+    );
+    expect(tao1.status).toBe(201);
+    const soQd1 = tao1.body.data.quyetDinh.soQuyetDinh;
+    const idQd1 = tao1.body.data.quyetDinh.id;
+
+    // C6.5: nhật ký LAP_QUYET_DINH_KTKL không chứa số tiền
+    const nkLap = await layNhatKy('LAP_QUYET_DINH_KTKL');
+    expect(nkLap[nkLap.length - 1].chiTiet).not.toContain('1234567');
+
+    // Hủy quyết định 1
+    const huy = await goi('delete', `/quyetDinhKhenThuongKyLuat/${idQd1}`, token.giamdoc).send({ lyDo: 'Hủy để kiểm tra C6.3' });
+    expect(huy.status).toBe(200);
+    const nkHuy = await layNhatKy('HUY_QUYET_DINH_KTKL');
+    expect(nkHuy[nkHuy.length - 1].chiTiet).not.toContain('1234567');
+
+    // C6.3: Tạo quyết định mới cùng năm 2021 -> số QĐ phải tăng tiếp, không trùng soQd1
+    const tao2 = await goi('post', '/quyetDinhKhenThuongKyLuat', token.giamdoc).send(
+      bodyQuyetDinh({ nhanVienId: NV_QUANLY, soTien: 200000, ngayBanHanh: '2021-05-12' }),
+    );
+    expect(tao2.status).toBe(201);
+    expect(tao2.body.data.quyetDinh.soQuyetDinh).not.toBe(soQd1);
+  });
+});

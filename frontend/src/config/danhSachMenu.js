@@ -16,8 +16,8 @@ const danhSachMenu = [
     tab: [
       { duongDan: '', ten: 'Hồ sơ của tôi' },
       { duongDan: 'danhSach', ten: 'Nhân viên', vaiTro: QUAN_LY_NHAN_SU },
-      // quanLy không xem hợp đồng người khác; ai có hồ sơ nhân viên đã có vai trò nhanVien
-      { duongDan: 'hopDong', ten: 'Hợp đồng', vaiTro: ['giamDoc', 'HR', 'nhanVien'] },
+      // C2.5: mở cho mọi vai trò (người có hồ sơ xem hợp đồng của mình, HR/giamDoc xem toàn công ty)
+      { duongDan: 'hopDong', ten: 'Hợp đồng' },
       { duongDan: 'phongBan', ten: 'Phòng ban' },
     ],
   },

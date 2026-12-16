@@ -529,4 +529,21 @@ describe('Chốt công tháng', () => {
     expect(kq.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await layNhatKy('CHOT_CONG_THANG')).toHaveLength(1);
   });
+
+  test('C4.1: layHomNay khung 00:00-06:00 trả caQuaDemChuaChot khi hôm qua chưa check-out', async () => {
+    const { nhanVien, tk } = await taoNhanVien();
+    await chenBanGhi(nhanVien.id, '2026-06-15', '21:00:00', null);
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      now: new Date(2026, 5, 16, 2, 30, 0),
+    });
+    try {
+      const res = await goi('get', '/chamCong/homNay', tk);
+      expect(res.status).toBe(200);
+      expect(res.body.data.banGhi).toBeNull();
+      expect(res.body.data.caQuaDemChuaChot).toMatchObject({ ngayChamCong: '2026-06-15', gioVao: '21:00:00', gioRa: null });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

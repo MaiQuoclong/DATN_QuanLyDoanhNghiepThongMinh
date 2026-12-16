@@ -4,10 +4,19 @@ const jwt = require('jsonwebtoken');
 const LoiUngDung = require('../utils/LoiUngDung');
 const ghiNhatKy = require('../utils/ghiNhatKy');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
-const { layMocMatKhau, themNhatKy, ghiDangXuatPhien, daDangXuatPhien, layIdNhatKyLonNhat } = require('../repositories/nhatKyRepository');
+const {
+  layMocMatKhau,
+  demDangNhapThatBaiGanDay,
+  themNhatKy,
+  ghiDangXuatPhien,
+  daDangXuatPhien,
+  layIdNhatKyLonNhat,
+} = require('../repositories/nhatKyRepository');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 
 const SO_VONG_BAM = 10;
+const SO_LAN_DANG_NHAP_SAI_KHOA_TAM = 10;
+const PHUT_KHOA_TAM_DANG_NHAP = 15;
 const HAN_MAT_KHAU_TAM_GIAY = 24 * 60 * 60;
 const HAN_MAT_KHAU_TAO_MOI_GIAY = 72 * 60 * 60; // M3: mật khẩu tạm khi HR tạo nhân viên mới có hạn 72h kể từ MAX(thoiGianTao, ngayVaoLam)
 const THUAT_TOAN_JWT = 'HS256';
@@ -60,7 +69,6 @@ async function kiemTraMatKhauTam(nguoiDungId) {
     hetHan,
     laTaoMoiTaiKhoan: moc.laTaoMoiTaiKhoan,
     idThayDoiGanNhat: moc.idThayDoiGanNhat ?? null,
-    giayTuThayDoiGanNhat: moc.giayTuThayDoiGanNhat,
   };
 }
 
@@ -102,12 +110,8 @@ async function kiemTraPhien(token) {
     throw new LoiUngDung(401, 'Phiên đăng nhập đã đăng xuất, vui lòng đăng nhập lại');
   }
   // Token phát hành trước lần đổi/reset mật khẩu hoặc khóa tài khoản gần nhất -> thu hồi ngay lập tức theo mocNhatKy
-  // (không phụ thuộc đồng hồ hay dung sai 1 giây; giữ thêm kiểm tra tuổi token làm lớp dự phòng)
-  const tuoiToken = Math.floor(Date.now() / 1000) - noiDung.iat;
-  if (
-    (matKhauTam.idThayDoiGanNhat !== null && mocNhatKy < matKhauTam.idThayDoiGanNhat) ||
-    (matKhauTam.giayTuThayDoiGanNhat !== null && tuoiToken > matKhauTam.giayTuThayDoiGanNhat + 1)
-  ) {
+  // (so sánh khóa chính đơn điệu trong cùng MariaDB, không phụ thuộc đồng hồ giữa Node.js và DB)
+  if (matKhauTam.idThayDoiGanNhat !== null && mocNhatKy < matKhauTam.idThayDoiGanNhat) {
     throw new LoiUngDung(401, 'Mật khẩu đã thay đổi, vui lòng đăng nhập lại');
   }
   if (matKhauTam.hetHan) {
@@ -120,6 +124,22 @@ async function kiemTraPhien(token) {
 
 async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
   const taiKhoan = await nguoiDungRepository.timDeDangNhap(tenDangNhap);
+  // C2.2: Khóa tạm theo tài khoản từ nhatkyhethong (chống brute-force đổi IP liên tục)
+  const batKhoaTam = process.env.NODE_ENV !== 'test' || process.env.BAT_KHOA_TAM_DANG_NHAP === '1';
+  if (taiKhoan && batKhoaTam) {
+    const { soLanSai, daGhiTamKhoa } = await demDangNhapThatBaiGanDay(taiKhoan.id, PHUT_KHOA_TAM_DANG_NHAP);
+    if (soLanSai >= SO_LAN_DANG_NHAP_SAI_KHOA_TAM) {
+      // Vẫn chạy bcrypt.compare(HASH_GIA) để đồng nhất thời gian phản hồi và hãm tốc độ flood; chỉ ghi 1 dòng log/đợt
+      await bcrypt.compare(matKhau, HASH_GIA);
+      if (!daGhiTamKhoa) {
+        await ghiNhatKy(taiKhoan.id, 'DANG_NHAP_TAM_KHOA', diaChiIP, `Sai ${soLanSai} lần trong ${PHUT_KHOA_TAM_DANG_NHAP} phút`);
+      }
+      throw new LoiUngDung(
+        429,
+        `Tài khoản tạm thời bị khóa do đăng nhập sai ${SO_LAN_DANG_NHAP_SAI_KHOA_TAM} lần liên tiếp, vui lòng thử lại sau ${PHUT_KHOA_TAM_DANG_NHAP} phút hoặc liên hệ quản trị viên`,
+      );
+    }
+  }
   const dungMatKhau = await bcrypt.compare(matKhau, taiKhoan?.matKhauMaHoa ?? HASH_GIA);
   if (!taiKhoan || !dungMatKhau) {
     await ghiNhatKy(

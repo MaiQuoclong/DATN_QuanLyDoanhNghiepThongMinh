@@ -76,8 +76,8 @@ async function capNhatBanGhi(id, truong, ketNoi) {
   await ketNoi.execute(`UPDATE banghichamcong SET ${cot.map((ten) => `${ten} = ?`).join(', ')} WHERE id = ?`, [...giaTri, id]);
 }
 
-async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay) {
-  const [dong] = await pool.execute(
+async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
     `SELECT ${COT_BAN_GHI} FROM banghichamcong
       WHERE nhanVienId = ? AND ngayChamCong BETWEEN ? AND ? ORDER BY ngayChamCong`,
     [nhanVienId, tuNgay, denNgay],
@@ -211,9 +211,19 @@ async function layDonNghiDaDuyetTheoNgay(nhanVienId, ngay, ketNoi = pool) {
   return dong.map((d) => ({ ...d, soNgayNghi: Number(d.soNgayNghi) }));
 }
 
-async function coBanGhiChamCongTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool) {
+// C4.2: Khi truyền danh sách cacNgay (ngày làm việc), chỉ kiểm tra trên các ngày đó để không chặn nhầm OT ngày T7/CN/Lễ
+async function coBanGhiChamCongTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool, cacNgay = null) {
+  if (Array.isArray(cacNgay)) {
+    if (cacNgay.length === 0) return null;
+    const dauHoi = cacNgay.map(() => '?').join(', ');
+    const [dong] = await ketNoi.execute(
+      `SELECT ngayChamCong FROM banghichamcong WHERE nhanVienId = ? AND gioVao IS NOT NULL AND ngayChamCong IN (${dauHoi}) ORDER BY ngayChamCong ASC LIMIT 1`,
+      [nhanVienId, ...cacNgay],
+    );
+    return dong[0]?.ngayChamCong ?? null;
+  }
   const [dong] = await ketNoi.execute(
-    'SELECT ngayChamCong FROM banghichamcong WHERE nhanVienId = ? AND gioVao IS NOT NULL AND ngayChamCong BETWEEN ? AND ? LIMIT 1',
+    'SELECT ngayChamCong FROM banghichamcong WHERE nhanVienId = ? AND gioVao IS NOT NULL AND ngayChamCong BETWEEN ? AND ? ORDER BY ngayChamCong ASC LIMIT 1',
     [nhanVienId, tuNgay, denNgay],
   );
   return dong[0]?.ngayChamCong ?? null;

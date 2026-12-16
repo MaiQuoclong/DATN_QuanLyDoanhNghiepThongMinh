@@ -45,6 +45,7 @@ class QuyPhep(BaseModel):
     soNgayChoDuyet: float | None = None
     soNgayConLai: float | None = None
     hanMucTheoLoai: list[dict] = Field(default_factory=list)
+    quyNamSau: "QuyPhep | None" = None
 
 
 class YeuCauXuLy(BaseModel):

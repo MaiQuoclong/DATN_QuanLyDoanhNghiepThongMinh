@@ -192,6 +192,19 @@ def _doSauTruyVanCon(node: exp.Expression) -> int:
     return sau
 
 
+def _coDieuKienNoiTrongWhere(where: exp.Expression | None) -> bool:
+    """Kiểm tra WHERE có chứa điều kiện nối giữa 2 bảng (hoặc 2 cột khác nhau) để chống lách bằng WHERE 1=1 / WHERE a.id > 0."""
+    if where is None:
+        return False
+    cacBang = {c.table.lower() for c in where.find_all(exp.Column) if c.table}
+    if len(cacBang) >= 2:
+        return True
+    for eq in where.find_all(exp.EQ):
+        if isinstance(eq.left, exp.Column) and isinstance(eq.right, exp.Column) and eq.left.sql() != eq.right.sql():
+            return True
+    return False
+
+
 def _kiemTraCauTruc(goc: exp.Expression) -> None:
     soJoin = 0
     for node in goc.walk():
@@ -205,10 +218,18 @@ def _kiemTraCauTruc(goc: exp.Expression) -> None:
             soJoin += 1
             if soJoin > SO_JOIN_TOI_DA:
                 raise LoiSqlKhongHopLe("Câu truy vấn ghép quá nhiều bảng")
+            phia = str(node.args.get("side") or "").upper()
             kieu = str(node.args.get("kind") or "").upper()
             phuongThuc = str(node.args.get("method") or "").upper()
             khongDieuKien = node.args.get("on") is None and node.args.get("using") is None
-            if kieu == "CROSS" or phuongThuc == "NATURAL" or (khongDieuKien and kieu in {"INNER", "LEFT", "RIGHT", "OUTER", "STRAIGHT", "STRAIGHT_JOIN"}):
+            whereCha = node.parent.args.get("where") if isinstance(node.parent, exp.Select) else None
+            laTichDeCacAn = khongDieuKien and phia == "" and kieu == "" and not _coDieuKienNoiTrongWhere(whereCha)
+            if (
+                kieu == "CROSS"
+                or phuongThuc == "NATURAL"
+                or laTichDeCacAn
+                or (khongDieuKien and (phia in {"LEFT", "RIGHT", "FULL"} or kieu in {"INNER", "OUTER", "STRAIGHT", "STRAIGHT_JOIN"}))
+            ):
                 raise LoiSqlKhongHopLe("Không hỗ trợ phép ghép tích Đề-các hoặc NATURAL JOIN")
         if isinstance(node, exp.RegexpLike) or type(node).__name__.startswith("Regexp"):
             raise LoiSqlKhongHopLe("Không được dùng biểu thức chính quy (REGEXP/RLIKE)")

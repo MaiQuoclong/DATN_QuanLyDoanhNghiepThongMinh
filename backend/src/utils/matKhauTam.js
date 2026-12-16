@@ -20,8 +20,16 @@ function bamMatKhau(matKhau) {
   return bcrypt.hash(matKhau, SO_VONG_BAM);
 }
 
-// Rà soát C3: tiền tố chiTiet nhật ký RESET_MAT_KHAU_TAM khi tạo tài khoản mới — nơi ghi (nhanVienService) và nơi đọc
-// (nhatKyRepository, hạn 72h) dùng chung hằng số này để đổi câu chữ không làm hỏng nghiệp vụ
+// Rà soát C3: tiền tố chiTiet nhật ký RESET_MAT_KHAU_TAM khi HR tạo tài khoản nhân viên mới — nơi ghi (nhanVienService)
+// và nơi đọc (nhatKyRepository, hạn 72h từ ngày vào làm) dùng chung hằng số này
 const TIEN_TO_MAT_KHAU_TAM_TAO_MOI = 'Mật khẩu tạm khi tạo tài khoản';
+// C2.4: tiền tố khi Admin tạo tài khoản độc lập — cố ý khác TIEN_TO_MAT_KHAU_TAM_TAO_MOI để giữ hạn 24h an toàn hơn
+const TIEN_TO_MAT_KHAU_TAM_ADMIN_TAO = 'Mật khẩu tạm khi Admin tạo tài khoản';
 
-module.exports = { SO_VONG_BAM, TIEN_TO_MAT_KHAU_TAM_TAO_MOI, taoMatKhauTam, bamMatKhau };
+module.exports = {
+  SO_VONG_BAM,
+  TIEN_TO_MAT_KHAU_TAM_TAO_MOI,
+  TIEN_TO_MAT_KHAU_TAM_ADMIN_TAO,
+  taoMatKhauTam,
+  bamMatKhau,
+};

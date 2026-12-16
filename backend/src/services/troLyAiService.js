@@ -172,11 +172,10 @@ async function hoiDap(nguoiDung, { phienId, cauHoi }) {
 // ai-service chỉ soạn bản nháp (SQLite); đơn trong MySQL do service nghiệp vụ sẵn có tạo khi người dùng xác nhận,
 // nên mọi kiểm tra (quỹ phép, chồng lấn, ngày lễ, tháng đã chốt...) giống hệt tạo qua form.
 
-// Quỹ phép năm hiện tại (kèm hạn mức các loại nghỉ có giới hạn năm) gửi ai-service để trả lời "còn mấy ngày phép"
+// Quỹ phép năm hiện tại (kèm năm kế tiếp nếu có và hạn mức các loại nghỉ có giới hạn năm) gửi ai-service
 async function layQuyPhepChoAi(nguoiDung) {
   if (!nguoiDung.nhanVienId) return null;
-  try {
-    const { nam, quy, soNgayChoDuyet, soNgayConLai, hanMucTheoLoai } = await nghiPhepService.layQuyCuaToi(nguoiDung);
+  const chuanHoa = ({ nam, quy, soNgayChoDuyet, soNgayConLai, hanMucTheoLoai }) => {
     if (!quy && !(hanMucTheoLoai && hanMucTheoLoai.length)) return null;
     return {
       nam,
@@ -186,6 +185,22 @@ async function layQuyPhepChoAi(nguoiDung) {
       soNgayConLai,
       hanMucTheoLoai: hanMucTheoLoai ?? [],
     };
+  };
+  try {
+    const namHienTai = Number(ngayHomNay().slice(0, 4));
+    // C7.3: Đọc song song quỹ năm hiện tại và năm kế tiếp để không tăng độ trễ chat
+    const [kqHienTai, kqNamSau] = await Promise.allSettled([
+      nghiPhepService.layQuyCuaToi(nguoiDung, namHienTai),
+      nghiPhepService.layQuyCuaToi(nguoiDung, namHienTai + 1),
+    ]);
+    if (kqHienTai.status !== 'fulfilled') throw kqHienTai.reason;
+    const ketQua = chuanHoa(kqHienTai.value);
+    if (!ketQua) return null;
+    if (kqNamSau.status === 'fulfilled') {
+      const quyNamSau = chuanHoa(kqNamSau.value);
+      if (quyNamSau) ketQua.quyNamSau = quyNamSau;
+    }
+    return ketQua;
   } catch (loi) {
     console.error(`[troLyAi] Không đọc được quỹ phép: ${loi.message}`);
     return null;

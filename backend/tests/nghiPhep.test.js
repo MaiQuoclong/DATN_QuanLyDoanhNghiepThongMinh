@@ -932,7 +932,13 @@ describe('Quỹ phép (HR)', () => {
     const [truoc] = await pool.execute('SELECT id, tongSoNgayPhep FROM quyngayphep WHERE namHieuLuc = ? ORDER BY id', [nam]);
     const res = await goi('post', '/quyPhep/capNam', token.hr).send({ nam, tongSoNgayPhep: 15 });
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ nam, tongSoNgayPhep: 15, theoLuat: false, soNhanVien: Number(dem.n) });
+    expect(res.body.data).toEqual({
+      nam,
+      tongSoNgayPhep: 15,
+      theoLuat: false,
+      soNhanVien: Number(dem.n),
+      soNhanVienTamNghi: expect.any(Number),
+    });
     expect(Number(dem.n)).toBeGreaterThanOrEqual(1);
     const [[moi]] = await pool.execute('SELECT tongSoNgayPhep FROM quyngayphep WHERE nhanVienId = ? AND namHieuLuc = ?', [
       nhanVien.id,
@@ -967,6 +973,41 @@ describe('Quỹ phép (HR)', () => {
     const nk = await layNhatKy('CAP_QUY_PHEP_NAM');
     expect(nk).toHaveLength(1);
     expect(nk[0].chiTiet).toMatch(/Bộ luật Lao động/);
+  });
+
+  test('C4.2: đơn nghỉ phép vắt qua cuối tuần có OT thứ 7/CN không bị chặn nhầm', async () => {
+    const { nhanVien, tk } = await taoNhanVien();
+    await capQuy(nhanVien.id, 12, 0);
+    // 2021-06-11 là Thứ 6, 2021-06-12 là Thứ 7 (OT), 2021-06-14 là Thứ 2
+    await pool.execute(
+      `INSERT INTO banghichamcong (nhanVienId, ngayChamCong, gioVao, gioRa, soGioLamThucTe, soGioLamThemOT, trangThai)
+       VALUES (?, '2021-06-12', '09:00:00', '13:00:00', 4, 4, 'HOP_LE')`,
+      [nhanVien.id],
+    );
+    try {
+      const tao = await goi('post', '/donNghiPhep', tk).send({
+        loaiNghiPhepId: 1,
+        ngayBatDau: '2021-06-11',
+        ngayKetThuc: '2021-06-14',
+        lyDo: 'Nghỉ thứ 6 và thứ 2',
+      });
+      expect(tao.status).toBe(201);
+      const duyet = await goi('post', `/donNghiPhep/${tao.body.data.id}/duyet`, token.quanly);
+      expect(duyet.status).toBe(200);
+      expect(duyet.body.data.trangThai).toBe('DA_DUYET');
+    } finally {
+      await pool.execute('DELETE FROM banghichamcong WHERE nhanVienId = ?', [nhanVien.id]);
+    }
+  });
+
+  test('C4.5: capQuyNam trả kèm soNhanVienTamNghi và thông báo nhắc HR rà soát', async () => {
+    const nam = namHienTai() + 1;
+    const { nhanVien } = await taoNhanVien();
+    await pool.execute("UPDATE nhanvien SET trangThaiLamViec = 'TAM_NGHI' WHERE id = ?", [nhanVien.id]);
+    const res = await goi('post', '/quyPhep/capNam', token.hr).send({ nam });
+    expect(res.status).toBe(200);
+    expect(res.body.data.soNhanVienTamNghi).toBeGreaterThanOrEqual(1);
+    expect(res.body.message).toMatch(/tạm nghỉ/i);
   });
 
   test('sửa quỹ: tự sửa 403, thấp hơn đã nghỉ + chờ duyệt 409, bước 0.5, không đổi 400, thành công ghi nhật ký', async () => {

@@ -18,6 +18,7 @@ const HANH_DONG_BANG_LUONG = Object.freeze({
 const HANH_DONG_TINH_BANG_LUONG = Object.freeze([HANH_DONG_BANG_LUONG.LAP, HANH_DONG_BANG_LUONG.TINH_LAI]);
 const HANH_DONG_LAP_BANG_LUONG = Object.freeze(Object.values(HANH_DONG_BANG_LUONG));
 const HANH_DONG_CHOT_CONG = Object.freeze({ CHOT: 'CHOT_CONG_THANG', MO_CHOT: 'MO_CHOT_CONG_THANG' });
+const HANH_DONG_DOI_TRANG_THAI_LAM_VIEC = 'DOI_TRANG_THAI_LAM_VIEC';
 
 // Hợp đồng: "<maHopDong> (<maNhanVien>): <noiDung>"
 function chiTietHopDong(maHopDong, maNhanVien, noiDung) {
@@ -44,12 +45,22 @@ function chiTietChotCong(thang, lyDo) {
   return lyDo ? `${thang} - ${lyDo}` : thang;
 }
 
+// C3.4: Đổi trạng thái làm việc: "<maNhanVien>: <tu> -> <sang>[<ghiChu>]"
+const mauTimDoiTrangThai = (maNhanVien) => `${maNhanVien}: `;
+function tienToDoiTrangThai(maNhanVien, tu, sang) {
+  return `${mauTimDoiTrangThai(maNhanVien)}${tu} -> ${sang}`;
+}
+function chiTietDoiTrangThaiLamViec(maNhanVien, tu, sang, ghiChu = '') {
+  return `${tienToDoiTrangThai(maNhanVien, tu, sang)}${ghiChu}`;
+}
+
 module.exports = {
   HANH_DONG_HOP_DONG,
   HANH_DONG_BANG_LUONG,
   HANH_DONG_TINH_BANG_LUONG,
   HANH_DONG_LAP_BANG_LUONG,
   HANH_DONG_CHOT_CONG,
+  HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
   DUOI_TIM_HOP_DONG,
   DO_DAI_MA_THANG,
   chiTietHopDong,
@@ -57,6 +68,9 @@ module.exports = {
   chiTietSuaPhieuLuong,
   chiTietGuiDuyetBangLuong,
   chiTietChotCong,
+  mauTimDoiTrangThai,
+  tienToDoiTrangThai,
+  chiTietDoiTrangThaiLamViec,
   mauTimBangLuong,
   mauTimLanTinhBang,
 };

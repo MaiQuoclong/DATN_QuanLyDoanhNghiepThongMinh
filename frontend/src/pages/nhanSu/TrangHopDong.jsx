@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ThanhLoc from '../../components/ThanhLoc';
 import PhanTrang from '../../components/PhanTrang';
@@ -23,7 +24,7 @@ const BO_LOC = [
     ],
   },
 ];
-const SO_NGAY_CANH_BAO = 30;
+const SO_NGAY_CANH_BAO_MAC_DINH = 30;
 
 const COT_CO_NHAN_VIEN = [
   {
@@ -40,6 +41,8 @@ const COT_CO_NHAN_VIEN = [
 
 // Bảng hợp đồng toàn công ty + cảnh báo sắp hết hạn (HR, giamDoc)
 function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
+  const viec = useViecCanChuYChung();
+  const soNgayCanhBao = viec?.soNgayCanhBaoHopDong ?? SO_NGAY_CANH_BAO_MAC_DINH;
   const [tuKhoa, setTuKhoa] = useState('');
   const [loc, setLoc] = useState({});
   const [trang, setTrang] = useState(1);
@@ -60,7 +63,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
       })
       .catch((e) => setLoi(e.message));
     goiApi
-      .get('/hopDong/sapHetHan', { params: { soNgay: SO_NGAY_CANH_BAO } })
+      .get('/hopDong/sapHetHan', { params: { soNgay: soNgayCanhBao } })
       .then((kq) => {
         setSapHetHan(kq.data.items ?? []);
         setSoChuaCoHd(kq.data.soNhanVienChuaCoHopDong ?? 0);
@@ -69,7 +72,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
         setSapHetHan([]);
         setSoChuaCoHd(0);
       });
-  }, [tuKhoa, loc, trang]);
+  }, [tuKhoa, loc, trang, soNgayCanhBao]);
 
   // Chờ người dùng gõ xong mới gọi API
   useEffect(() => {
@@ -96,7 +99,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
 
       <div className="luoiThe" style={{ marginBottom: 16 }}>
         <TheThongKe
-          tieuDe={`Sắp hết hạn trong ${SO_NGAY_CANH_BAO} ngày`}
+          tieuDe={`Sắp hết hạn trong ${soNgayCanhBao} ngày`}
           giaTri={sapHetHanThuc}
           moTa={sapHetHanThuc ? 'Cần gia hạn hoặc ký hợp đồng mới' : 'Không có hợp đồng sắp hết hạn'}
           trangThai={sapHetHanThuc ? 'canhBao' : 'thanhCong'}

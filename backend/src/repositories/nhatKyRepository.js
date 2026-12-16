@@ -12,7 +12,7 @@ async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNo
 }
 
 // Mốc mật khẩu của người dùng, tính trong SQL để tránh lệch múi giờ giữa Node và CSDL.
-// giayTuThayDoiGanNhat tính cả lần khóa tài khoản: token cấp trước khi khóa bị thu hồi, kể cả khi sau đó được mở khóa.
+// idThayDoiGanNhat tính cả lần khóa tài khoản: token cấp trước khi khóa bị thu hồi, kể cả khi sau đó được mở khóa.
 // So thứ tự bằng id (datetime chỉ chính xác tới giây); số giây trôi qua dùng TIMESTAMPDIFF với NOW() của CSDL.
 // M3: nếu RESET_MAT_KHAU_TAM mới nhất là lúc HR tạo nhân viên mới, trả thêm cờ laTaoMoiTaiKhoan và
 // giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ.
@@ -22,8 +22,7 @@ async function layMocMatKhau(nguoiDungId) {
         MAX(CASE WHEN nk.hanhDong = 'RESET_MAT_KHAU_TAM' THEN nk.id END) AS idReset,
         MAX(CASE WHEN nk.hanhDong = 'DOI_MAT_KHAU' THEN nk.id END) AS idDoi,
         MAX(nk.id) AS idThayDoiGanNhat,
-        TIMESTAMPDIFF(SECOND, MAX(CASE WHEN nk.hanhDong = 'RESET_MAT_KHAU_TAM' THEN nk.thoiGianTao END), NOW()) AS giayTuReset,
-        TIMESTAMPDIFF(SECOND, MAX(nk.thoiGianTao), NOW()) AS giayTuThayDoiGanNhat
+        TIMESTAMPDIFF(SECOND, MAX(CASE WHEN nk.hanhDong = 'RESET_MAT_KHAU_TAM' THEN nk.thoiGianTao END), NOW()) AS giayTuReset
        FROM nhatkyhethong nk
       WHERE nk.nguoiDungId = ?
         AND nk.hanhDong IN ('RESET_MAT_KHAU_TAM', 'DOI_MAT_KHAU', 'KHOA_TAI_KHOAN', 'KHOA_TAI_KHOAN_NGHI_VIEC')`,
@@ -77,6 +76,29 @@ async function daDangXuatPhien(nguoiDungId, maPhien, mocNhatKy) {
     [mocNhatKy, nguoiDungId, chiTietDangXuat(maPhien)],
   );
   return dong.length > 0;
+}
+
+// C2.2: Đếm số lần đăng nhập thất bại liên tiếp (và cờ đã ghi DANG_NHAP_TAM_KHOA) của 1 tài khoản trong `soPhut` phút
+// gần nhất kể từ sau mốc reset gần nhất để chống brute-force đổi IP và chống spam nhật ký.
+async function demDangNhapThatBaiGanDay(nguoiDungId, soPhut = 15) {
+  const [[moc]] = await pool.execute(
+    `SELECT COALESCE(MAX(id), 0) AS idReset
+       FROM nhatkyhethong
+      WHERE nguoiDungId = ?
+        AND hanhDong IN ('DANG_NHAP', 'DOI_MAT_KHAU', 'RESET_MAT_KHAU_TAM', 'MO_KHOA_TAI_KHOAN', 'MO_KHOA_TAI_KHOAN_NGHI_VIEC')`,
+    [nguoiDungId],
+  );
+  const [[dem]] = await pool.execute(
+    `SELECT COALESCE(SUM(hanhDong = 'DANG_NHAP_THAT_BAI'), 0) AS soLanSai,
+            COALESCE(SUM(hanhDong = 'DANG_NHAP_TAM_KHOA'), 0) AS daGhiTamKhoa
+       FROM nhatkyhethong
+      WHERE nguoiDungId = ?
+        AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA')
+        AND id > ?
+        AND thoiGianTao >= NOW() - INTERVAL ? MINUTE`,
+    [nguoiDungId, Number(moc?.idReset ?? 0), soPhut],
+  );
+  return { soLanSai: Number(dem?.soLanSai ?? 0), daGhiTamKhoa: Number(dem?.daGhiTamKhoa ?? 0) > 0 };
 }
 
 // Hành động mới nhất (theo id) của một người dùng trong danh sách cho trước
@@ -151,6 +173,7 @@ async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool)
 module.exports = {
   themNhatKy,
   layMocMatKhau,
+  demDangNhapThatBaiGanDay,
   layHanhDongGanNhat,
   layChiTietHanhDongGanNhat,
   layDanhSachNhatKy,
