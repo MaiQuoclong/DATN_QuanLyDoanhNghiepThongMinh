@@ -469,7 +469,7 @@ async function layThayDoiHopDongSauMoc(moc, tuNgay, denNgay, ketNoi) {
           OR (ls.hanhDong = 'CHAM_DUT' AND ls.ngayKetThucMoi < ? AND (ls.ngayKetThucCu IS NULL OR ls.ngayKetThucCu >= ?))
         )
       ORDER BY nv.maNhanVien`,
-    [moc.thoiDiem, moc.nhatKyId, DUOI_TIM_HOP_DONG, ...CAC_CAP_HOP_DONG.flat(), denNgay, tuNgay, tuNgay, tuNgay, tuNgay, tuNgay],
+    [moc.thoiDiem, moc.nhatKyId, DUOI_TIM_HOP_DONG, ...CAC_CAP_HOP_DONG.flat(), denNgay, tuNgay, tuNgay, tuNgay, denNgay, tuNgay],
   );
   return dong;
 }
