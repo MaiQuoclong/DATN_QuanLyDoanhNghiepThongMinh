@@ -389,7 +389,7 @@ describe('Function Calling: tạo đơn qua chat cho từng vai trò', () => {
     ['ngày kết thúc trước ngày bắt đầu', { ...NGHI, ngayBatDau: thuHai(NAM, 11, 2, 2), ngayKetThuc: NGAY_NGHI }],
     ['ngày là số', { ...NGHI, ngayBatDau: 20241111, ngayKetThuc: 20241111 }],
     ['lyDo kiểu object', { ...NGHI, lyDo: { a: 1 } }],
-  ])('đơn nghỉ: %s → 4xx thân thiện, không tạo đơn, bản nháp chuyển LOI', async (_ten, thamSo) => {
+  ])('đơn nghỉ: %s → 4xx thân thiện, không tạo đơn, bản nháp hoàn lại CHO_XAC_NHAN', async (_ten, thamSo) => {
     await capQuy(nhanVienId.nhanvien);
     const id = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', thamSo);
     const res = await xacNhan(token.nhanvien, id);
@@ -398,7 +398,7 @@ describe('Function Calling: tạo đơn qua chat cho từng vai trò', () => {
     dungLoiChuan(res, res.status);
     const [[{ so }]] = await pool.execute('SELECT COUNT(*) AS so FROM dondexuatnghiphep WHERE id > ?', [moc.dondexuatnghiphep]);
     expect(so).toBe(0);
-    expect(kho.get(id).trangThai).toBe('LOI');
+    expect(kho.get(id).trangThai).toBe('CHO_XAC_NHAN');
   });
 
   test.each([

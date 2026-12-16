@@ -7,6 +7,7 @@ const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { congNgay, layNgayLamViec, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
+const { tinhChiSoCong } = require('../utils/tinhCong');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
@@ -347,7 +348,7 @@ async function suaQuy(nguoiDung, id, body, diaChiIP) {
 async function chanThangDaChot(tuNgay, denNgay, ketNoi) {
   for (const thang of layCacThang(tuNgay, denNgay)) {
     if (await chamCongRepository.layThongTinChot(thang, ketNoi)) {
-      throw new LoiUngDung(409, `Công tháng ${thang} đã chốt, không thể tạo hoặc duyệt đơn nghỉ trong tháng này`);
+      throw new LoiUngDung(409, `Công tháng ${thang} đã chốt, không thể tạo, duyệt hoặc hủy đơn nghỉ trong tháng này`);
     }
   }
 }
@@ -762,6 +763,17 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
         },
         ketNoi,
       );
+      // Lỗi 4 (rà soát đợt 2): hủy đơn nghỉ nửa ngày đã duyệt -> tính lại cờ diMuon/veSom trên bản ghi chấm công cùng ngày
+      if (Number(donKhoa.soNgayNghi) === 0.5) {
+        const banGhi = await chamCongRepository.layBanGhiTheoNgay(hoSo.id, donKhoa.ngayBatDau, ketNoi, true);
+        if (banGhi && banGhi.gioVao) {
+          const donConLai = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, donKhoa.ngayBatDau, ketNoi);
+          if (!donConLai.some((d) => Number(d.soNgayNghi) === 0.5)) {
+            const chiSo = tinhChiSoCong(banGhi.ngayChamCong, banGhi.gioVao, banGhi.gioRa);
+            await chamCongRepository.capNhatBanGhi(banGhi.id, { diMuon: chiSo.diMuon, veSom: chiSo.veSom }, ketNoi);
+          }
+        }
+      }
       await nhatKyRepository.themNhatKy(
         nguoiDung.nguoiDungId,
         'HUY_DON_NGHI_PHEP_DA_DUYET',

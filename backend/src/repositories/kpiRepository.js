@@ -197,8 +197,10 @@ const COT_PHIEU = `p.id, p.kyDanhGiaId, k.tenKyDanhGia, k.ngayBatDau, k.ngayKetT
   p.ngayNghiemThu, p.trangThai,
   (SELECT ROUND(SUM(c.diemTuCham * c.trongSo) / NULLIF(SUM(c.trongSo), 0), 2) FROM chitietdanhgiakpi c
      WHERE c.phieuDanhGiaKPIId = p.id HAVING COUNT(*) = COUNT(c.diemTuCham)) AS diemTuChamTong,
-  (SELECT ROUND(SUM(c.diemNghiemThu * c.trongSo) / NULLIF(SUM(c.trongSo), 0), 2) FROM chitietdanhgiakpi c
-     WHERE c.phieuDanhGiaKPIId = p.id HAVING COUNT(*) = COUNT(c.diemNghiemThu)) AS diemTong,
+  CASE WHEN p.trangThai = 'DA_DUYET'
+    THEN (SELECT ROUND(SUM(c.diemNghiemThu * c.trongSo) / NULLIF(SUM(c.trongSo), 0), 2) FROM chitietdanhgiakpi c
+           WHERE c.phieuDanhGiaKPIId = p.id HAVING COUNT(*) = COUNT(c.diemNghiemThu))
+    ELSE NULL END AS diemTong,
   (SELECT COUNT(*) FROM chitietdanhgiakpi c WHERE c.phieuDanhGiaKPIId = p.id) AS soChiTieu`;
 const TU_PHIEU = `FROM phieudanhgiakpi p
   JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
@@ -265,6 +267,18 @@ async function layDanhSachPhieu(boLoc) {
 async function layPhieuTheoId(id, ketNoi = pool) {
   const [dong] = await ketNoi.execute(`SELECT ${COT_PHIEU} ${TU_PHIEU} WHERE p.id = ?`, [id]);
   return dong[0] ? chuanHoaPhieu(dong[0]) : null;
+}
+
+// Tính điểm tổng nghiệm thu trực tiếp bằng SQL DECIMAL (dùng lúc nghiemThu trước khi chuyển trạng thái DA_DUYET)
+async function tinhDiemTongNghiemThu(phieuId, ketNoi = pool) {
+  const [[d]] = await ketNoi.execute(
+    `SELECT ROUND(SUM(c.diemNghiemThu * c.trongSo) / NULLIF(SUM(c.trongSo), 0), 2) AS diemTong
+       FROM chitietdanhgiakpi c
+      WHERE c.phieuDanhGiaKPIId = ?
+     HAVING COUNT(*) = COUNT(c.diemNghiemThu)`,
+    [phieuId],
+  );
+  return d?.diemTong === undefined || d?.diemTong === null ? null : Number(d.diemTong);
 }
 
 async function khoaPhieu(id, ketNoi) {
@@ -337,8 +351,8 @@ async function laGiamDoc(nhanVienId, ketNoi = pool) {
   return Boolean(d?.la);
 }
 
-// Nhân viên đủ điều kiện tạo phiếu hàng loạt: đang làm việc, có vị trí, chưa có phiếu trong kỳ
-async function layNhanVienChuaCoPhieu(kyDanhGiaId, { phongBanId, phamViPhongBanIds, boQuaNhanVienId }, ketNoi) {
+// Nhân viên đủ điều kiện tạo phiếu hàng loạt: đang làm việc, có vị trí, vào làm trước/trong kỳ, chưa có phiếu trong kỳ
+async function layNhanVienChuaCoPhieu(kyDanhGiaId, { phongBanId, phamViPhongBanIds, boQuaNhanVienId, ngayKetThuc }, ketNoi) {
   const dieuKien = [
     "nv.trangThaiLamViec IN ('THU_VIEC', 'CHINH_THUC')",
     'nv.chucDanhPhongBanId IS NOT NULL',
@@ -347,6 +361,10 @@ async function layNhanVienChuaCoPhieu(kyDanhGiaId, { phongBanId, phamViPhongBanI
     'nv.id <> ?',
   ];
   const thamSo = [kyDanhGiaId, boQuaNhanVienId ?? 0];
+  if (ngayKetThuc) {
+    dieuKien.push('nv.ngayVaoLam <= ?');
+    thamSo.push(ngayKetThuc);
+  }
   if (phongBanId) {
     dieuKien.push('cdpb.phongBanId = ?');
     thamSo.push(phongBanId);
@@ -400,6 +418,7 @@ module.exports = {
   layViTriGanChiTieu,
   layDanhSachPhieu,
   layPhieuTheoId,
+  tinhDiemTongNghiemThu,
   khoaPhieu,
   layChiTietPhieu,
   themPhieu,

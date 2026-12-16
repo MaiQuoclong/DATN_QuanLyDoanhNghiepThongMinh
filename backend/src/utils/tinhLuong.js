@@ -102,13 +102,50 @@ function tinhChiTietPhieu(phieu, ngayCongChuan) {
   };
 }
 
+// Tính tổng tiền OT và phần OT miễn thuế TNCN theo đúng mức lương của hợp đồng có hiệu lực tại từng ngày OT (Điều 98 BLLĐ 2019).
+// Nếu tháng có >= 2 hợp đồng (VD: thử việc -> chính thức giữa tháng), ngày OT thuộc giai đoạn nào tính theo lương HĐ giai đoạn đó.
+function tinhOtTheoHopDong(banGhiChamCong, dsHopDong, luongMacDinh, ngayCongChuan) {
+  if (!ngayCongChuan || !banGhiChamCong?.length) return { luongLamThemOT: 0, luongOtMienThue: 0 };
+  // layChamCongTrongThang đã lọc gioVao IS NOT NULL nên không trả cột gioVao (undefined); chỉ loại khi gioVao === null
+  const banGhiHopLe = banGhiChamCong.filter(
+    (b) => b.gioVao !== null && b.trangThai !== 'CHO_DUYET_OT' && Number(b.soGioLamThemOT || 0) > 0,
+  );
+  if (!banGhiHopLe.length) return { luongLamThemOT: 0, luongOtMienThue: 0 };
+  const hopDong = Array.isArray(dsHopDong) ? dsHopDong : [];
+  let tongTienOt = 0;
+  let tongTienOt100 = 0;
+  for (const b of banGhiHopLe) {
+    const gio = Number(b.soGioLamThemOT || 0);
+    const ngay = b.ngayChamCong instanceof Date ? b.ngayChamCong.toISOString().slice(0, 10) : String(b.ngayChamCong).slice(0, 10);
+    const hdNgay = hopDong.find((h) => h.ngayBatDau <= ngay && (!h.ngayKetThuc || ngay <= h.ngayKetThuc));
+    const luongNgay = Number(hdNgay?.luongCoBan ?? luongMacDinh);
+    const donGiaGio = luongNgay / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay;
+    tongTienOt += donGiaGio * gio * heSoLamThemCuaNgay(ngay);
+    tongTienOt100 += donGiaGio * gio;
+  }
+  const luongLamThemOT = lamTronDong(tongTienOt);
+  return {
+    luongLamThemOT,
+    luongOtMienThue: Math.max(0, luongLamThemOT - lamTronDong(tongTienOt100)),
+  };
+}
+
 // C5.2: Tính phần tiền làm thêm giờ miễn thuế TNCN từ bản ghi chấm công thực tế (phân biệt OT 150% / 200% / 300%).
 // Bỏ qua bản ghi thiếu giờ vào hoặc OT chưa duyệt (CHO_DUYET_OT); trả null nếu không khớp tiền OT trên phiếu (HR đã sửa tay)
-// để tinhThueChoPhieu rơi về ước lượng 1/3 nhất quán.
-function tinhLuongOtMienThue(luongCoBan, ngayCongChuan, banGhiChamCong, luongLamThemOT = null) {
+// để tinhThueChoPhieu rơi về ước lượng 1/3 nhất quán. Hỗ trợ tách theo dsHopDong khi tháng có >= 2 hợp đồng.
+function tinhLuongOtMienThue(luongCoBan, ngayCongChuan, banGhiChamCong, luongLamThemOT = null, dsHopDong = null) {
   if (!ngayCongChuan || !banGhiChamCong?.length) return null;
-  const banGhiHopLe = banGhiChamCong.filter((b) => b.gioVao != null && b.trangThai !== 'CHO_DUYET_OT' && Number(b.soGioLamThemOT || 0) > 0);
+  const banGhiHopLe = banGhiChamCong.filter(
+    (b) => b.gioVao !== null && b.trangThai !== 'CHO_DUYET_OT' && Number(b.soGioLamThemOT || 0) > 0,
+  );
   if (!banGhiHopLe.length) return null;
+  if (Array.isArray(dsHopDong) && dsHopDong.length >= 2) {
+    const { luongLamThemOT: otTuChamCong, luongOtMienThue } = tinhOtTheoHopDong(banGhiHopLe, dsHopDong, luongCoBan, ngayCongChuan);
+    if (luongLamThemOT !== null && luongLamThemOT !== undefined && Number(luongLamThemOT) !== otTuChamCong) {
+      return null;
+    }
+    return luongOtMienThue;
+  }
   const donGiaGio = Number(luongCoBan) / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay;
   const tongGioLamThem = banGhiHopLe.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
   const otTuChamCong = lamTronDong(tinhGioLamThemQuyDoi(banGhiHopLe) * donGiaGio);
@@ -169,15 +206,23 @@ function lapPhieu(
     soNgayCongTinhBaoHiem = soNgayCongThucTe,
     tongGioLamThem = 0,
     gioLamThemQuyDoi,
+    luongLamThemOT: otTinhSan = null,
+    luongOtMienThue: otMienThueTinhSan = null,
     thuongPhat,
   },
   ngayCongChuan,
 ) {
   const donGiaGio = ngayCongChuan ? luongCoBan / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay : 0;
-  const luongLamThemOT = lamTronDong((gioLamThemQuyDoi ?? tongGioLamThem * THAM_SO_LUONG.heSoLamThem) * donGiaGio);
+  const luongLamThemOT =
+    otTinhSan !== null && otTinhSan !== undefined
+      ? lamTronDong(otTinhSan)
+      : lamTronDong((gioLamThemQuyDoi ?? tongGioLamThem * THAM_SO_LUONG.heSoLamThem) * donGiaGio);
   // Phần miễn thuế TNCN của OT = tổng tiền OT − tiền OT tính theo hệ số 100% (TT 111/2013/TT-BTC)
   const gioThucOt = tongGioLamThem > 0 ? tongGioLamThem : gioLamThemQuyDoi ? gioLamThemQuyDoi / THAM_SO_LUONG.heSoLamThem : 0;
-  const luongOtMienThue = Math.max(0, luongLamThemOT - lamTronDong(gioThucOt * donGiaGio));
+  const luongOtMienThue =
+    otMienThueTinhSan !== null && otMienThueTinhSan !== undefined
+      ? Math.max(0, lamTronDong(otMienThueTinhSan))
+      : Math.max(0, luongLamThemOT - lamTronDong(gioThucOt * donGiaGio));
   const phieu = {
     soNgayCongThucTe,
     luongCoBan,
@@ -193,7 +238,9 @@ function lapPhieu(
 // Nếu nhân viên vào làm giữa kỳ (ngayBatDau < ngayVaoLam <= ngayKetThuc), tính theo tỷ lệ tháng làm việc thực tế trong kỳ.
 function demSoThangKy(ngayBatDau, ngayKetThuc, ngayVaoLam = null) {
   const vao = ngayVaoLam ? String(ngayVaoLam).slice(0, 10) : null;
-  const batDau = vao && vao > String(ngayBatDau) && vao <= String(ngayKetThuc) ? vao : String(ngayBatDau);
+  const ketThuc = String(ngayKetThuc).slice(0, 10);
+  if (vao && vao > ketThuc) return 0;
+  const batDau = vao && vao > String(ngayBatDau) && vao <= ketThuc ? vao : String(ngayBatDau);
   const [n1, t1] = batDau.split('-').map(Number);
   const [n2, t2] = String(ngayKetThuc).split('-').map(Number);
   return Math.max(1, (n2 - n1) * 12 + (t2 - t1) + 1);
@@ -216,6 +263,7 @@ module.exports = {
   tinhChiTietPhieu,
   tinhThueChoPhieu,
   tinhLuongOtMienThue,
+  tinhOtTheoHopDong,
   lapPhieu,
   apThuongPhat,
   heSoLamThemCuaNgay,

@@ -219,7 +219,7 @@ describe('Lập bảng lương cộng thưởng KPI', () => {
     await chenPhieuKpi(await chenKy('2019-10-01', '2019-12-31'), nv.id, 'TOT', '2020-04-15 09:00:00', 'CHO_DUYET'); // không tính
     await chenPhieuKpi(await chenKy('2019-07-01', '2019-09-30'), nv.id, 'TOT', '2020-05-01 00:00:00'); // tháng khác
     await chenPhieuKpi(await chenKy('2019-04-01', '2019-06-30'), nv.id, 'TOT', '2020-03-31 23:59:59'); // tháng khác
-    await chenPhieuKpi(await chenKy('2019-01-01', '2019-03-31'), nvKhac.id, 'TRUNG_BINH', '2020-04-05 09:00:00'); // 3.000.000
+    await chenPhieuKpi(await chenKy('2020-01-01', '2020-03-31'), nvKhac.id, 'TRUNG_BINH', '2020-04-05 09:00:00'); // 3.000.000
     await chenQuyetDinh(nv.id, 'KHEN_THUONG', 500000, '2020-04-12');
     await chenQuyetDinh(nv.id, 'KY_LUAT', 200000, '2020-04-13');
 
@@ -274,7 +274,7 @@ describe('Đọc phiếu lương có tách thưởng KPI', () => {
   test('nhanVien chỉ thấy phiếu của mình khi bảng DA_DUYET, có tách thưởng; phiếu người khác 404', async () => {
     const nvKhac = await chenNhanVien(10000000);
     const [bq] = await pool.execute(
-      "INSERT INTO bangtonghopluong (maBangLuong, thang, nam, trangThai, nguoiLapId) VALUES ('BL2020-06', 6, 2020, 'BAN_NHAP', 4)",
+      "INSERT INTO bangtonghopluong (maBangLuong, thang, nam, trangThai, nguoiLapId) VALUES ('BL2060-06', 6, 2060, 'BAN_NHAP', 4)",
     );
     const chenPhieuLuong = async (nhanVienId, luong, thuong) =>
       (
@@ -286,14 +286,14 @@ describe('Đọc phiếu lương có tách thưởng KPI', () => {
       )[0].insertId;
     const phieuToi = await chenPhieuLuong(NV_NHANVIEN, 12000000, 1820000);
     const phieuKhac = await chenPhieuLuong(nvKhac.id, 10000000, 0);
-    await chenPhieuKpi(await chenKy('2020-05-01', '2020-05-31'), NV_NHANVIEN, 'TOT', '2020-06-15 10:00:00'); // 1.320.000
+    await chenPhieuKpi(await chenKy('2060-05-01', '2060-05-31'), NV_NHANVIEN, 'TOT', '2060-06-15 10:00:00'); // 1.320.000
 
     expect((await goi('get', `/phieuLuong/${phieuToi}`, token.nhanvien)).status).toBe(404); // bảng chưa duyệt
     await pool.execute("UPDATE bangtonghopluong SET trangThai = 'DA_DUYET', nguoiDuyetId = 2 WHERE id = ?", [bq.insertId]);
     const toi = await goi('get', `/phieuLuong/${phieuToi}`, token.nhanvien);
     expect(toi.status).toBe(200);
     expect(toi.body.data).toMatchObject({ nhanVienId: NV_NHANVIEN, thuongKpi: 1320000, thuongPhatKhac: 500000 });
-    const ds = await goi('get', '/phieuLuong/cuaToi?nam=2020', token.nhanvien);
+    const ds = await goi('get', '/phieuLuong/cuaToi?nam=2060', token.nhanvien);
     expect(ds.status).toBe(200);
     expect(ds.body.data).toHaveLength(1);
     expect(ds.body.data[0]).toMatchObject({ id: phieuToi, thuongKpi: 1320000, thuongPhatKhac: 500000 });

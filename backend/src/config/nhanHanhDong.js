@@ -53,6 +53,7 @@ const NHAN_HANH_DONG = Object.freeze({
   TINH_LAI_BANG_LUONG: 'Tính lại bảng lương',
   SUA_PHIEU_LUONG: 'Sửa phiếu lương',
   GUI_DUYET_BANG_LUONG: 'Gửi duyệt bảng lương',
+  THU_HOI_BANG_LUONG: 'Thu hồi bảng lương',
   DUYET_BANG_LUONG: 'Duyệt bảng lương',
   TRA_LAI_BANG_LUONG: 'Trả lại bảng lương',
   XOA_BANG_LUONG: 'Xóa bảng lương nháp',

@@ -61,6 +61,11 @@ async function guiDuyet(req, res) {
   return thanhCong(res, bang, 'Đã gửi bảng lương cho giám đốc duyệt');
 }
 
+async function thuHoiBang(req, res) {
+  const bang = await luongService.thuHoiBang(req.nguoiDung, layId(req, 'Mã bảng lương'), req.ip);
+  return thanhCong(res, bang, 'Đã thu hồi bảng lương về bản nháp');
+}
+
 async function duyetBang(req, res) {
   const bang = await luongService.duyetBang(req.nguoiDung, layId(req, 'Mã bảng lương'), req.ip);
   return thanhCong(res, bang, 'Đã duyệt bảng lương');
@@ -107,6 +112,7 @@ module.exports = {
   tinhLaiBang,
   xoaBang,
   guiDuyet,
+  thuHoiBang,
   duyetBang,
   traLaiBang,
   layBaoCao,

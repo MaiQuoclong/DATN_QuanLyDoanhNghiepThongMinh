@@ -72,6 +72,8 @@ async function khoaHopDong(id, ketNoi) {
 // Hợp đồng bất kỳ (kể cả đã chấm dứt) có thời gian chồng lên [ngayBatDau, ngayKetThuc] của hợp đồng mới.
 // Không lọc trạng thái: khi chấm dứt, ngayKetThuc đã gán bằng ngayChamDut (có thể ở tương lai),
 // nên vẫn phải chặn hợp đồng mới chồng lên khoảng còn lại đó.
+// Lỗi 5 (rà soát đợt 2): bỏ qua HĐ tương lai đã tự chấm dứt TRƯỚC ngày bắt đầu (ngayKetThuc = ngayBatDau và
+// lịch sử CHAM_DUT ghi nhận trước ngayBatDau), tránh chặn tái tuyển đúng ngày đó.
 // FOR UPDATE để hai HR cùng tạo hợp đồng cho một người không cùng lọt qua kiểm tra.
 async function timHopDongChongLan(nhanVienId, ngayBatDau, ngayKetThuc, boQuaId, ketNoi) {
   const [dong] = await ketNoi.execute(
@@ -79,10 +81,28 @@ async function timHopDongChongLan(nhanVienId, ngayBatDau, ngayKetThuc, boQuaId, 
       WHERE nhanVienId = ? AND id <> ?
         AND (ngayKetThuc IS NULL OR ngayKetThuc >= ?)
         AND (? IS NULL OR ngayBatDau <= ?)
+        AND NOT (
+          trangThai = 'DA_CHAM_DUT'
+          AND ngayKetThuc = ngayBatDau
+          AND EXISTS (
+            SELECT 1 FROM lichsuhopdong ls
+             WHERE ls.hopDongLaoDongId = hopdonglaodong.id
+               AND ls.hanhDong = 'CHAM_DUT'
+               AND DATE(ls.ngayGhiNhan) < hopdonglaodong.ngayBatDau
+          )
+        )
       FOR UPDATE`,
     [nhanVienId, boQuaId ?? 0, ngayBatDau, ngayKetThuc, ngayKetThuc],
   );
   return dong[0] ?? null;
+}
+
+// Lỗi 3 (rà soát đợt 2): kiểm tra nhân viên đã từng có hợp đồng chính thức (XĐTH/KXĐ) hay chưa
+async function daCoHopDongChinhThuc(nhanVienId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute("SELECT 1 FROM hopdonglaodong WHERE nhanVienId = ? AND loaiHopDong <> 'THU_VIEC' LIMIT 1", [
+    nhanVienId,
+  ]);
+  return dong.length > 0;
 }
 
 // Ngày bắt đầu sớm nhất trong các hợp đồng của nhân viên (đối chiếu khi HR sửa ngày vào làm)
@@ -240,6 +260,7 @@ module.exports = {
   layTheoId,
   layNhanVienCuaHopDong,
   layHopDongHieuLucCuaNhanVien,
+  daCoHopDongChinhThuc,
   demNhanVienChuaCoHopDong,
   layLichSuLuong,
   khoaHopDong,

@@ -324,7 +324,7 @@ describe('Xác nhận bản nháp', () => {
     expect((await xacNhan(token.nhanvien, id)).status).toBe(404);
   });
 
-  test('vượt quỹ phép → message giống form, bản nháp LOI, không tạo đơn', async () => {
+  test('vượt quỹ phép → message giống form, giữ bản nháp CHO_XAC_NHAN để sửa lại, không tạo đơn', async () => {
     await capQuy(5, 1);
     const thamSo = { ...NGHI, ngayKetThuc: NGAY_NGHI_KE };
     const form = await goi('post', '/donNghiPhep', token.nhanvien).send({
@@ -338,12 +338,12 @@ describe('Xác nhận bản nháp', () => {
     const res = await xacNhan(token.nhanvien, id);
     expect(res.status).toBe(form.status);
     expect(res.body.message).toBe(form.body.message);
-    expect(kho.get(id)).toMatchObject({ trangThai: 'LOI', ketQua: { loi: form.body.message } });
+    expect(kho.get(id).trangThai).toBe('CHO_XAC_NHAN');
     const [[d]] = await pool.execute('SELECT COUNT(*) AS so FROM dondexuatnghiphep WHERE id > ?', [anhChup.dondexuatnghiphep]);
     expect(Number(d.so)).toBe(0);
   });
 
-  test('chồng lấn đơn đã có → message gốc, LOI', async () => {
+  test('chồng lấn đơn đã có → message gốc, giữ CHO_XAC_NHAN', async () => {
     await capQuy(5);
     const id1 = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', NGHI);
     expect((await xacNhan(token.nhanvien, id1)).status).toBe(201);
@@ -351,23 +351,23 @@ describe('Xác nhận bản nháp', () => {
     const res = await xacNhan(token.nhanvien, id2);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/trùng|chồng|đã có/i);
-    expect(kho.get(id2).trangThai).toBe('LOI');
+    expect(kho.get(id2).trangThai).toBe('CHO_XAC_NHAN');
   });
 
-  test('maLoai lạ → 400, LOI', async () => {
+  test('maLoai lạ → 400, giữ CHO_XAC_NHAN', async () => {
     const id = await taoBanNhap(token.nhanvien, 'NGHI_PHEP', { ...NGHI, maLoaiNghiPhep: 'LOAI_BIA' });
     const res = await xacNhan(token.nhanvien, id);
     expect(res.status).toBe(400);
-    expect(kho.get(id).trangThai).toBe('LOI');
+    expect(kho.get(id).trangThai).toBe('CHO_XAC_NHAN');
   });
 
-  test('điều chỉnh công ngày tương lai → 400 message gốc, LOI', async () => {
+  test('điều chỉnh công ngày tương lai → 400 message gốc, giữ CHO_XAC_NHAN', async () => {
     const mai = new Date(Date.now() + 2 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
     const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', { ...DIEU_CHINH, ngayCanDieuChinh: mai });
     const res = await xacNhan(token.nhanvien, id);
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('Không thể điều chỉnh công cho ngày trong tương lai');
-    expect(kho.get(id)).toMatchObject({ trangThai: 'LOI', ketQua: { loi: res.body.message } });
+    expect(kho.get(id).trangThai).toBe('CHO_XAC_NHAN');
   });
 
   test.each([
@@ -381,7 +381,7 @@ describe('Xác nhận bản nháp', () => {
     const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', thamSo);
     const res = await xacNhan(token.nhanvien, id);
     expect(res.status).toBe(400);
-    expect(kho.get(id).trangThai).toBe('LOI');
+    expect(kho.get(id).trangThai).toBe('CHO_XAC_NHAN');
     const form = await goi('post', '/dieuChinhCong', token.nhanvien).send(thamSo);
     expect(form.status).toBe(400);
     expect(res.body.message).toBe(form.body.message);
@@ -636,19 +636,29 @@ describe('Chỉnh sửa trực tiếp trên thẻ bản nháp (Inline Edit)', ()
   });
 
   test('chỉnh sửa inline yêu cầu điều chỉnh công (xóa trống giờ ra và sửa lý do)', async () => {
-    const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', DIEU_CHINH);
-    const res = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({
-      thamSoChinhSua: {
-        ngayCanDieuChinh: NGAY_DIEU_CHINH,
-        gioVaoDeXuat: '08:15',
-        gioRaDeXuat: '   ',
-        lyDoGiaiTrinh: 'Bổ sung giờ vào sáng do kẹt xe',
-      },
-    });
-    expect(res.status).toBe(201);
-    const [[yc]] = await pool.execute('SELECT * FROM yeucaudieuchinhchamcong WHERE id = ?', [res.body.data.id]);
-    expect(yc.gioVaoDeXuat).toBe('08:15:00');
-    expect(yc.gioRaDeXuat).toBeNull();
-    expect(yc.lyDoGiaiTrinh).toBe('Bổ sung giờ vào sáng do kẹt xe');
+    const [rCc] = await pool.execute(
+      `INSERT INTO banghichamcong (nhanVienId, ngayChamCong, gioVao, gioRa, soGioLamThucTe, soGioLamThemOT, trangThai)
+       VALUES (5, ?, '08:00:00', '17:00:00', 8, 0, 'HOP_LE')`,
+      [NGAY_DIEU_CHINH],
+    );
+    try {
+      const id = await taoBanNhap(token.nhanvien, 'DIEU_CHINH_CONG', DIEU_CHINH);
+      const res = await goi('post', `/troLyAi/banNhap/${id}/xacNhan`, token.nhanvien).send({
+        thamSoChinhSua: {
+          ngayCanDieuChinh: NGAY_DIEU_CHINH,
+          gioVaoDeXuat: '08:15',
+          gioRaDeXuat: '   ',
+          lyDoGiaiTrinh: 'Bổ sung giờ vào sáng do kẹt xe',
+        },
+      });
+      expect(res.status).toBe(201);
+      const [[yc]] = await pool.execute('SELECT * FROM yeucaudieuchinhchamcong WHERE id = ?', [res.body.data.id]);
+      expect(yc.gioVaoDeXuat).toBe('08:15:00');
+      expect(yc.gioRaDeXuat).toBeNull();
+      expect(yc.lyDoGiaiTrinh).toBe('Bổ sung giờ vào sáng do kẹt xe');
+    } finally {
+      await pool.execute('DELETE FROM yeucaudieuchinhchamcong WHERE banGhiChamCongId = ?', [rCc.insertId]);
+      await pool.execute('DELETE FROM banghichamcong WHERE id = ?', [rCc.insertId]);
+    }
   });
 });

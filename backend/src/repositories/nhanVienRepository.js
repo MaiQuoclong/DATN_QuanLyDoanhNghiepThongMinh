@@ -155,4 +155,27 @@ async function capNhat(id, truong, ketNoi = pool) {
   ]);
 }
 
-module.exports = { layDanhSach, layDanhSachXuat, layTheoId, laySoMaLonNhat, demTheoViTri, khoaNhanVien, them, capNhat };
+// Lỗi 6 (rà soát đợt 2): ngày chấm công và ngày nghỉ phép sớm nhất của nhân viên (đối chiếu khi sửa ngayVaoLam)
+async function layNgayPhatSinhSomNhat(nhanVienId, ketNoi = pool) {
+  const [[cc]] = await ketNoi.execute(
+    "SELECT DATE_FORMAT(MIN(ngayChamCong), '%Y-%m-%d') AS ngay FROM banghichamcong WHERE nhanVienId = ?",
+    [nhanVienId],
+  );
+  const [[np]] = await ketNoi.execute(
+    "SELECT DATE_FORMAT(MIN(ngayBatDau), '%Y-%m-%d') AS ngay FROM dondexuatnghiphep WHERE nhanVienId = ? AND trangThai IN ('CHO_DUYET', 'DA_DUYET')",
+    [nhanVienId],
+  );
+  return { ngayChamCongSomNhat: cc?.ngay ?? null, ngayNghiSomNhat: np?.ngay ?? null };
+}
+
+module.exports = {
+  layDanhSach,
+  layDanhSachXuat,
+  layTheoId,
+  laySoMaLonNhat,
+  demTheoViTri,
+  khoaNhanVien,
+  them,
+  capNhat,
+  layNgayPhatSinhSomNhat,
+};

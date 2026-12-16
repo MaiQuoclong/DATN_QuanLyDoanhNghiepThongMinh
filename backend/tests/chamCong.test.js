@@ -378,8 +378,8 @@ describe('Tạo yêu cầu điều chỉnh công', () => {
 
   test('trùng ngày đang chờ duyệt trả 409', async () => {
     const { tk } = await taoNhanVien();
-    await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
-    expect((await taoYeuCau(tk, { gioVaoDeXuat: '07:50' })).status).toBe(409);
+    await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
+    expect((await taoYeuCau(tk, { gioVaoDeXuat: '07:50', gioRaDeXuat: '17:00' })).status).toBe(409);
   });
 
   test('tháng đã chốt trả 409', async () => {
@@ -424,12 +424,12 @@ describe('Duyệt / từ chối yêu cầu', () => {
   });
 
   test('tự duyệt 403, quanLy ngoài phạm vi 403, nhanVien 403, HR duyệt người khác được', async () => {
-    const yHr = await taoYeuCauOk(token.hr, { gioVaoDeXuat: '08:00' });
+    const yHr = await taoYeuCauOk(token.hr, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     expect((await goi('post', `/dieuChinhCong/${yHr.id}/duyet`, token.hr)).status).toBe(403);
     expect((await goi('post', `/dieuChinhCong/${yHr.id}/duyet`, token.hr2)).status).toBe(200);
 
     const { tk } = await taoNhanVien();
-    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
+    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     expect((await goi('post', `/dieuChinhCong/${yc.id}/duyet`, token.quanly2)).status).toBe(403);
     expect((await goi('post', `/dieuChinhCong/${yc.id}/tuChoi`, token.quanly2).send({ lyDoTuChoi: 'Không' })).status).toBe(403);
     expect((await goi('post', `/dieuChinhCong/${yc.id}/duyet`, token.nhanvien)).status).toBe(403);
@@ -440,7 +440,7 @@ describe('Duyệt / từ chối yêu cầu', () => {
 
   test('danh sách yêu cầu theo phạm vi quanLy', async () => {
     const { tk } = await taoNhanVien();
-    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
+    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     const co = async (ten) => (await goi('get', '/dieuChinhCong?kichThuoc=100', token[ten])).body.data.items.some((d) => d.id === yc.id);
     expect(await co('quanly')).toBe(true);
     expect(await co('hr')).toBe(true);
@@ -449,7 +449,7 @@ describe('Duyệt / từ chối yêu cầu', () => {
 
   test('từ chối thiếu lý do 400; từ chối xong thì duyệt/từ chối lại 409', async () => {
     const { tk } = await taoNhanVien();
-    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
+    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     expect((await goi('post', `/dieuChinhCong/${yc.id}/tuChoi`, token.hr).send({})).status).toBe(400);
     const tc = await goi('post', `/dieuChinhCong/${yc.id}/tuChoi`, token.hr).send({ lyDoTuChoi: 'Không có xác nhận' });
     expect(tc.status).toBe(200);
@@ -474,7 +474,7 @@ describe('Duyệt / từ chối yêu cầu', () => {
 
   test('sau khi chốt tháng thì duyệt yêu cầu tháng đó 409', async () => {
     const { tk } = await taoNhanVien();
-    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
+    const yc = await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     await chenChot('2021-06');
     expect((await goi('post', `/dieuChinhCong/${yc.id}/duyet`, token.hr)).status).toBe(409);
   });
@@ -504,7 +504,7 @@ describe('Chốt công tháng', () => {
 
   test('còn yêu cầu CHO_DUYET trong tháng thì 409', async () => {
     const { tk } = await taoNhanVien();
-    await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00' });
+    await taoYeuCauOk(tk, { gioVaoDeXuat: '08:00', gioRaDeXuat: '17:00' });
     expect((await goi('post', '/chamCong/chotCong', token.hr).send({ thang: '2021-06' })).status).toBe(409);
     expect(await layNhatKy('CHOT_CONG_THANG')).toHaveLength(0);
   });

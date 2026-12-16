@@ -1,7 +1,7 @@
 const LoiUngDung = require('../utils/LoiUngDung');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const { THAM_SO_CHAM_CONG } = require('../config/thamSoNghiepVu');
-const { HANH_DONG_CHOT_CONG, chiTietChotCong } = require('../utils/mauNhatKy');
+const { HANH_DONG_CHOT_CONG, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, chiTietChotCong, mauTimDoiTrangThai } = require('../utils/mauNhatKy');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
@@ -16,9 +16,9 @@ const { kiemTraDoiTuong } = require('../middlewares/kiemTraDuLieu');
 
 const TRANG_THAI_KHONG_CHAM_CONG = ['TAM_NGHI', 'DA_NGHI_VIEC'];
 
-// Ngày/giờ theo giờ máy chủ (không nhận từ client để nhân viên không tự sửa giờ chấm)
+// Ngày/giờ theo giờ Việt Nam cố định (không nhận từ client, không phụ thuộc TZ máy chủ)
 function gioHienTai() {
-  return new Date().toTimeString().slice(0, 8);
+  return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
 }
 const thangCua = (ngay) => ngay.slice(0, 7);
 const chuanHoaGio = (gio) => (gio ? `${gio.slice(0, 5)}:00` : null);
@@ -233,6 +233,7 @@ function layDanhSachThangDaChot() {
 // Chốt công tháng (HR): chỉ tháng đã kết thúc, không còn yêu cầu điều chỉnh chờ duyệt.
 // Sau khi chốt, tháng đó bị chặn chấm công/gửi/duyệt điều chỉnh (409) và là điều kiện để lập bảng lương.
 async function chotCong(nguoiDung, thang, diaChiIP) {
+  canHoSo(nguoiDung);
   if (thang >= thangCua(ngayHomNay())) throw new LoiUngDung(409, 'Chỉ được chốt công tháng đã kết thúc');
   const ngayVaoLamSomNhat = await chamCongRepository.layNgayVaoLamSomNhat();
   if (!ngayVaoLamSomNhat || thang < thangCua(ngayVaoLamSomNhat)) {
@@ -277,6 +278,7 @@ async function chotCong(nguoiDung, thang, diaChiIP) {
 
 // Mở lại chốt công tháng (HR): chỉ khi tháng đó đang chốt và chưa lập bảng lương
 async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
+  canHoSo(nguoiDung);
   const [namSo, thangSo] = thang.split('-').map(Number);
   const lyDoSach = typeof lyDo === 'string' ? lyDo.trim() : '';
   await chayTransaction(async (ketNoi) => {
@@ -286,6 +288,15 @@ async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
     }
     const bang = await chamCongRepository.coBangLuongThang(thangSo, namSo, ketNoi);
     if (bang) {
+      if (bang.trangThai === 'DA_DUYET') {
+        throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong} đã duyệt, không thể mở lại chốt công`);
+      }
+      if (bang.trangThai === 'CHO_DUYET') {
+        throw new LoiUngDung(
+          409,
+          `Tháng ${thang} đã có bảng lương ${bang.maBangLuong} đang chờ duyệt, cần trả lại về bản nháp và xóa trước khi mở chốt công`,
+        );
+      }
       throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong}, cần xóa bảng lương nháp trước khi mở chốt công`);
     }
     const chiTiet = chiTietChotCong(thang, lyDoSach).slice(0, 1000);
@@ -346,24 +357,35 @@ async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyD
 }
 
 // Duyệt / từ chối làm thêm giờ (OT): giamDoc toàn công ty, quanLy phòng mình, không tự duyệt
+// Lỗi 1 (rà soát đợt 2): nếu chỉ còn 1 giamDoc hoạt động duy nhất thì cho phép tự xử lý OT của chính mình để không kẹt chốt công
 async function duyetOt(nguoiDung, id, { chapNhan, lyDo }, diaChiIP) {
   canHoSo(nguoiDung);
   if (typeof chapNhan !== 'boolean') throw new LoiUngDung(400, 'Thiếu quyết định duyệt OT (chapNhan: true/false)');
   const banGhiBanDau = await chamCongRepository.layBanGhiTheoId(id);
   if (!banGhiBanDau) throw new LoiUngDung(404, 'Không tìm thấy bản ghi chấm công');
-  if (banGhiBanDau.nhanVienId === nguoiDung.nhanVienId) {
+  const laCuaMinh = banGhiBanDau.nhanVienId === nguoiDung.nhanVienId;
+  if (laCuaMinh && !nguoiDung.vaiTro.includes('giamDoc')) {
     throw new LoiUngDung(403, 'Không được tự duyệt làm thêm giờ của chính mình');
   }
   await chayTransaction(async (ketNoi) => {
     const hoSo = await khoaNhanVienTonTai(banGhiBanDau.nhanVienId, ketNoi);
     const banGhi = await chamCongRepository.layBanGhiTheoId(id, ketNoi);
     if (!banGhi) throw new LoiUngDung(404, 'Không tìm thấy bản ghi chấm công');
-    // Chỉ giamDoc có phạm vi toàn công ty khi duyệt OT; tài khoản kiêm HR + quanLy vẫn chỉ duyệt trong phòng ban mình phụ trách
-    const phamVi = nguoiDung.vaiTro.includes('giamDoc')
-      ? null
-      : await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId ?? 0, ketNoi);
-    if (phamVi && !phamVi.includes(hoSo.phongBanId)) {
-      throw new LoiUngDung(403, 'Bạn chỉ được duyệt OT cho nhân viên thuộc phòng ban mình phụ trách');
+    let tuDuyetGiamDocDuyNhat = false;
+    if (laCuaMinh) {
+      const soGiamDocKhac = await nghiPhepRepository.demGiamDocHoatDongKhac(nguoiDung.nhanVienId, ketNoi);
+      if (soGiamDocKhac > 0) {
+        throw new LoiUngDung(403, 'Không được tự duyệt làm thêm giờ của chính mình');
+      }
+      tuDuyetGiamDocDuyNhat = true;
+    } else {
+      // Chỉ giamDoc có phạm vi toàn công ty khi duyệt OT; tài khoản kiêm HR + quanLy vẫn chỉ duyệt trong phòng ban mình phụ trách
+      const phamVi = nguoiDung.vaiTro.includes('giamDoc')
+        ? null
+        : await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId ?? 0, ketNoi);
+      if (phamVi && !phamVi.includes(hoSo.phongBanId)) {
+        throw new LoiUngDung(403, 'Bạn chỉ được duyệt OT cho nhân viên thuộc phòng ban mình phụ trách');
+      }
     }
     await chanThangDaChot(banGhi.ngayChamCong, ketNoi);
     const khoa = await chamCongRepository.layBanGhiTheoNgay(banGhi.nhanVienId, banGhi.ngayChamCong, ketNoi, true);
@@ -372,11 +394,15 @@ async function duyetOt(nguoiDung, id, { chapNhan, lyDo }, diaChiIP) {
     }
     const capNhat = chapNhan ? { trangThai: 'HOP_LE' } : { soGioLamThemOT: 0, trangThai: 'HOP_LE' };
     await chamCongRepository.capNhatBanGhi(id, capNhat, ketNoi);
+    const ghiChuTuDuyet = tuDuyetGiamDocDuyNhat ? ' (tự duyệt: không còn giám đốc khác)' : '';
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
       chapNhan ? 'DUYET_OT' : 'TU_CHOI_OT',
       diaChiIP ?? null,
-      `BanGhi #${id} (${hoSo.maNhanVien}, ${khoa.ngayChamCong}, ${khoa.soGioLamThemOT}h)${lyDo ? `. ${lyDo.trim()}` : ''}`.slice(0, 1000),
+      `BanGhi #${id} (${hoSo.maNhanVien}, ${khoa.ngayChamCong}, ${khoa.soGioLamThemOT}h)${ghiChuTuDuyet}${lyDo ? `. ${lyDo.trim()}` : ''}`.slice(
+        0,
+        1000,
+      ),
       ketNoi,
     );
   });
@@ -393,6 +419,24 @@ const LUAT_TAO_YEU_CAU = {
   gioRaDeXuat: { nhan: 'Giờ ra đề xuất', kieu: 'gio' },
   lyDoGiaiTrinh: { nhan: 'Lý do giải trình', batBuoc: true, toiThieu: 5, toiDa: 1000 },
 };
+
+// Lỗi 3 (rà soát đợt 2): nhân viên đang TAM_NGHI/DA_NGHI_VIEC chỉ được điều chỉnh công cho ngày quá khứ trước thời điểm nghỉ
+async function chanDieuChinhTrongThoiGianNghi(hoSo, ngayCanDieuChinh, ketNoi) {
+  if (!TRANG_THAI_KHONG_CHAM_CONG.includes(hoSo.trangThaiLamViec)) return;
+  if (ngayCanDieuChinh >= ngayHomNay()) {
+    throw new LoiUngDung(409, 'Nhân viên đang tạm nghỉ hoặc đã nghỉ việc, không thể điều chỉnh công cho ngày hôm nay');
+  }
+  const nk = await nhatKyRepository.layChiTietHanhDongGanNhat(
+    HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+    mauTimDoiTrangThai(hoSo.maNhanVien),
+    ketNoi,
+  );
+  const trangThaiDich = nk?.chiTiet?.match(/ -> ([A-Z_]+)/)?.[1];
+  const ngayChuyen = trangThaiDich === hoSo.trangThaiLamViec && nk?.thoiGianTao ? String(nk.thoiGianTao).slice(0, 10) : null;
+  if (ngayChuyen && ngayCanDieuChinh >= ngayChuyen) {
+    throw new LoiUngDung(409, 'Nhân viên đang tạm nghỉ hoặc đã nghỉ việc, không thể điều chỉnh công cho ngày trong thời gian nghỉ');
+  }
+}
 
 async function taoYeuCau(nguoiDung, duLieu) {
   const { ngayCanDieuChinh, gioVaoDeXuat, gioRaDeXuat, lyDoGiaiTrinh } = kiemTraDoiTuong(LUAT_TAO_YEU_CAU, {
@@ -414,6 +458,7 @@ async function taoYeuCau(nguoiDung, duLieu) {
     canHoSo(nguoiDung);
     const hoSo = await khoaNhanVienTonTai(nguoiDung.nhanVienId, ketNoi);
     if (ngayCanDieuChinh < hoSo.ngayVaoLam) throw new LoiUngDung(400, 'Ngày cần điều chỉnh trước ngày vào làm');
+    await chanDieuChinhTrongThoiGianNghi(hoSo, ngayCanDieuChinh, ketNoi);
     await chanThangDaChot(ngayCanDieuChinh, ketNoi);
     const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, ngayCanDieuChinh, ketNoi);
     if (donNghiNgay.reduce((s, d) => s + Number(d.soNgayNghi || 0), 0) >= 1) {
@@ -427,6 +472,10 @@ async function taoYeuCau(nguoiDung, duLieu) {
     const gioVaoMoi = gioVao ?? banGhi?.gioVao;
     const gioRaMoi = gioRa ?? banGhi?.gioRa;
     if (!gioVaoMoi) throw new LoiUngDung(400, 'Ngày này chưa có bản ghi chấm công nên cần đề xuất giờ vào');
+    // Lỗi 2 (rà soát đợt 2): ngày quá khứ phải có đủ giờ vào và giờ ra, tránh sinh bản ghi thiếu check-out chặn chốt công
+    if (ngayCanDieuChinh < homNay && !gioRaMoi) {
+      throw new LoiUngDung(400, 'Điều chỉnh công cho ngày trước hôm nay cần có đủ giờ vào và giờ ra');
+    }
     if (gioRaMoi && gioRaMoi <= gioVaoMoi) throw new LoiUngDung(400, 'Giờ ra phải sau giờ vào');
     if (banGhi && gioVaoMoi === banGhi.gioVao && gioRaMoi === banGhi.gioRa) {
       throw new LoiUngDung(400, 'Giờ đề xuất trùng với bản ghi chấm công hiện tại');
@@ -512,14 +561,15 @@ async function khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi) {
   const yeuCau = await chamCongRepository.khoaYeuCau(id, ketNoi);
   if (!yeuCau) throw new LoiUngDung(404, 'Không tìm thấy yêu cầu điều chỉnh công');
   if (yeuCau.trangThai !== 'CHO_DUYET') throw new LoiUngDung(409, 'Yêu cầu này đã được xử lý trước đó');
-  return yeuCau;
+  return { yeuCau, hoSo };
 }
 
 // Duyệt: transaction cập nhật/tạo banghichamcong theo giờ đề xuất (tính lại chỉ số) + chuyển yêu cầu DA_DUYET
 async function duyetYeuCau(nguoiDung, id, diaChiIP) {
   const { nhanVienId, maNhanVien } = await kiemTraQuyenDuyet(nguoiDung, id);
   await chayTransaction(async (ketNoi) => {
-    const yeuCau = await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
+    const { yeuCau, hoSo } = await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
+    await chanDieuChinhTrongThoiGianNghi(hoSo, yeuCau.ngayCanDieuChinh, ketNoi);
     await chanThangDaChot(yeuCau.ngayCanDieuChinh, ketNoi);
     const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(nhanVienId, yeuCau.ngayCanDieuChinh, ketNoi);
     if (donNghiNgay.reduce((s, d) => s + Number(d.soNgayNghi || 0), 0) >= 1) {
@@ -534,6 +584,9 @@ async function duyetYeuCau(nguoiDung, id, diaChiIP) {
     const gioVao = yeuCau.gioVaoDeXuat ?? banGhi?.gioVao;
     const gioRa = yeuCau.gioRaDeXuat ?? banGhi?.gioRa ?? null;
     if (!gioVao) throw new LoiUngDung(409, 'Ngày này không có giờ vào, không thể duyệt yêu cầu chỉ sửa giờ ra');
+    if (yeuCau.ngayCanDieuChinh < ngayHomNay() && !gioRa) {
+      throw new LoiUngDung(409, 'Điều chỉnh công cho ngày trước hôm nay cần có đủ giờ vào và giờ ra');
+    }
     if (gioRa && gioRa <= gioVao) throw new LoiUngDung(409, 'Sau khi điều chỉnh giờ ra không sau giờ vào, không thể duyệt');
     const chiSo = tinhChiSoCong(yeuCau.ngayCanDieuChinh, gioVao, gioRa);
     if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
@@ -571,7 +624,7 @@ async function duyetYeuCau(nguoiDung, id, diaChiIP) {
 async function tuChoiYeuCau(nguoiDung, id, { lyDoTuChoi }, diaChiIP) {
   const { nhanVienId, maNhanVien } = await kiemTraQuyenDuyet(nguoiDung, id);
   await chayTransaction(async (ketNoi) => {
-    const yeuCau = await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
+    const { yeuCau } = await khoaYeuCauChoDuyet(nguoiDung, id, nhanVienId, ketNoi);
     await chanThangDaChot(yeuCau.ngayCanDieuChinh, ketNoi);
     await chamCongRepository.capNhatKetQuaDuyet(
       id,

@@ -3,7 +3,7 @@ const { chayTransaction } = require('../config/ketNoiCsdl');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
-const { themNhatKy, layDanhSachNhatKy } = require('../repositories/nhatKyRepository');
+const { themNhatKy, layDanhSachNhatKy, demDangNhapThatBaiGanDay } = require('../repositories/nhatKyRepository');
 const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_ADMIN_TAO } = require('../utils/matKhauTam');
 const { TRANG_THAI_TAI_KHOAN } = require('../utils/trangThai');
 
@@ -134,7 +134,14 @@ async function moKhoaTaiKhoan(nguoiDung, nguoiDungId, lyDo, diaChiIP) {
   chanTuThaoTac(nguoiDung, nguoiDungId, 'Không thể tự mở khóa tài khoản của mình');
   await chayTransaction(async (ketNoi) => {
     const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
-    if (tk.trangThai !== 'KHOA') throw new LoiUngDung(400, 'Tài khoản đang hoạt động');
+    // Lỗi 3 (rà soát đợt 2): cho phép Admin mở khóa tạm 15 phút (khi đăng nhập sai >= 10 lần) mà không phải reset mật khẩu
+    if (tk.trangThai !== 'KHOA') {
+      const { soLanSai } = await demDangNhapThatBaiGanDay(nguoiDungId, 15, ketNoi);
+      if (soLanSai < 10) throw new LoiUngDung(400, 'Tài khoản đang hoạt động');
+      const chiTiet = `Mở khóa tạm bởi nguoiDungId=${nguoiDung.nguoiDungId}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
+      await themNhatKy(nguoiDungId, 'MO_KHOA_TAI_KHOAN', diaChiIP, chiTiet, ketNoi);
+      return;
+    }
     // Người đã nghỉ việc phải được HR cho quay lại làm việc (kiểm tra định biên) thay vì mở khóa trực tiếp
     if (tk.trangThaiLamViec === 'DA_NGHI_VIEC') {
       throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, HR cần chuyển trạng thái quay lại làm việc trước');
@@ -231,9 +238,9 @@ async function layNhatKy(nguoiDung, boLoc) {
 const EMAIL_HOP_LE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEN_DANG_NHAP_HOP_LE = /^[a-zA-Z0-9._-]{3,50}$/;
 
-// H5: Admin tạo tài khoản độc lập (VD: Admin kỹ thuật chưa cần hồ sơ nhân viên)
+// H5 & Lỗi 1 (rà soát đợt 2): Admin tạo tài khoản độc lập, chuẩn hóa tên đăng nhập chữ thường đồng nhất với nhanVienService
 async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
-  const tenDangNhap = typeof body?.tenDangNhap === 'string' ? body.tenDangNhap.trim() : '';
+  const tenDangNhap = typeof body?.tenDangNhap === 'string' ? body.tenDangNhap.trim().toLowerCase() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!TEN_DANG_NHAP_HOP_LE.test(tenDangNhap)) {
     throw new LoiUngDung(400, 'Tên đăng nhập gồm 3-50 ký tự chữ, số hoặc dấu . _ -');
@@ -258,7 +265,7 @@ async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
   const idMoi = await chayTransaction(async (ketNoi) => {
     const trung = await nguoiDungRepository.timTheoTenHoacEmail(tenDangNhap, email, ketNoi);
     if (trung) {
-      throw new LoiUngDung(409, trung.tenDangNhap === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
+      throw new LoiUngDung(409, trung.tenDangNhap.toLowerCase() === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
     }
     const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi);
     if ((await nguoiDungRepository.thayVaiTro(nguoiDungMoiId, dsVaiTro, ketNoi)) !== dsVaiTro.length) {
@@ -283,6 +290,8 @@ async function suaTaiKhoan(nguoiDung, nguoiDungId, body, diaChiIP) {
   }
   await chayTransaction(async (ketNoi) => {
     const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+    // Lỗi 5 (rà soát đợt 2): bỏ qua no-op update nếu email không thay đổi, tránh ghi nhật ký thừa
+    if ((tk.email || '').toLowerCase() === email) return;
     const trung = await nguoiDungRepository.timEmailTrungKhacId(email, nguoiDungId, ketNoi);
     if (trung) throw new LoiUngDung(409, 'Email đã được sử dụng bởi tài khoản khác');
     await nguoiDungRepository.capNhatEmail(nguoiDungId, email, ketNoi);

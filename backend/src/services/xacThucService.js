@@ -124,9 +124,9 @@ async function kiemTraPhien(token) {
 
 async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
   const taiKhoan = await nguoiDungRepository.timDeDangNhap(tenDangNhap);
-  // C2.2: Khóa tạm theo tài khoản từ nhatkyhethong (chống brute-force đổi IP liên tục)
+  // C2.2 & Lỗi 3 (rà soát đợt 2): Khóa tạm theo tài khoản đang hoạt động (không ghi DANG_NHAP_TAM_KHOA cho tài khoản đã KHOA)
   const batKhoaTam = process.env.NODE_ENV !== 'test' || process.env.BAT_KHOA_TAM_DANG_NHAP === '1';
-  if (taiKhoan && batKhoaTam) {
+  if (taiKhoan && taiKhoan.trangThai === 'DANG_HOAT_DONG' && batKhoaTam) {
     const { soLanSai, daGhiTamKhoa } = await demDangNhapThatBaiGanDay(taiKhoan.id, PHUT_KHOA_TAM_DANG_NHAP);
     if (soLanSai >= SO_LAN_DANG_NHAP_SAI_KHOA_TAM) {
       // Vẫn chạy bcrypt.compare(HASH_GIA) để đồng nhất thời gian phản hồi và hãm tốc độ flood; chỉ ghi 1 dòng log/đợt
@@ -207,8 +207,12 @@ async function doiMatKhau(nguoiDungId, matKhauCu, matKhauMoi, diaChiIP) {
   const matKhauMoiMaHoa = await bcrypt.hash(matKhauMoi, SO_VONG_BAM);
   // Transaction: bản ghi DOI_MAT_KHAU quyết định cờ mật khẩu tạm nên phải ghi cùng lúc với mật khẩu
   await chayTransaction(async (ketNoi) => {
-    // bcrypt chạy ngoài transaction (chậm); trong transaction đọc lại có khóa: mật khẩu vừa bị cấp lại/đổi ở
-    // phiên khác thì mật khẩu cũ đã kiểm tra không còn giá trị -> từ chối
+    // bcrypt chạy ngoài transaction (chậm); trong transaction đọc lại có khóa: kiểm tra cả trạng thái tài khoản
+    // (tránh đổi mật khẩu sau khi Admin vừa khóa) lẫn mật khẩu cũ chưa bị thay ở phiên khác
+    const trangThai = await nguoiDungRepository.khoaVaLayTrangThai(nguoiDungId, ketNoi);
+    if (trangThai !== 'DANG_HOAT_DONG') {
+      throw new LoiUngDung(401, 'Tài khoản đã bị khóa hoặc không còn tồn tại');
+    }
     if ((await nguoiDungRepository.layMatKhauMaHoa(nguoiDungId, ketNoi)) !== matKhauMaHoa) {
       throw new LoiUngDung(409, 'Mật khẩu vừa được thay đổi ở phiên khác, vui lòng đăng nhập lại');
     }
