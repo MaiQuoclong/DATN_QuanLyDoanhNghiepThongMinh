@@ -251,14 +251,18 @@ async function trinhKy(nguoiDung, id, body, diaChiIP) {
     const dx = await khoaDeXuatChoXuLy(nguoiDung, id, ketNoi, ['CHO_DUYET', 'CHO_KY']);
     const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi, dx.loaiDeXuat);
     const nk = await kiemTraNguoiKyDuocTrinh(nguoiDung, nguoiKyDuyetId, dx.nhanVienId, ketNoi);
+    // Ghi lại nội dung gốc của các trường HR đã chỉnh để tra cứu (C6.5: ẩn giá trị số tiền nhạy cảm trong nhật ký)
+    const daDoi = Object.keys(chinhSua).filter((k) => String(chinhSua[k]) !== String(dx[k]));
+    // Lỗi 5 (rà soát đợt 2): chặn no-op khi đề xuất đã CHO_KY đúng Giám đốc đó và không có trường nào thay đổi
+    if (dx.trangThai === 'CHO_KY' && dx.nguoiXuLyId === nguoiKyDuyetId && !daDoi.length && (!ghiChuXuLy || ghiChuXuLy === dx.ghiChuXuLy)) {
+      throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
+    }
     // Ghi chú trống thì giữ ghi chú cũ (VD lý do Giám đốc trả lại)
     await ktklRepository.capNhatDeXuat(
       id,
       { ...chinhSua, trangThai: 'CHO_KY', nguoiXuLyId: nguoiKyDuyetId, ...(ghiChuXuLy ? { ghiChuXuLy } : {}) },
       ketNoi,
     );
-    // Ghi lại nội dung gốc của các trường HR đã chỉnh để tra cứu (C6.5: ẩn giá trị số tiền nhạy cảm trong nhật ký)
-    const daDoi = Object.keys(chinhSua).filter((k) => String(chinhSua[k]) !== String(dx[k]));
     const goc = daDoi.length
       ? `; nội dung gốc: ${daDoi.map((k) => (k === 'soTienDeXuat' ? 'soTienDeXuat=(đã chỉnh)' : `${k}=${dx[k]}`)).join(' | ')}`
       : '';
@@ -507,14 +511,17 @@ async function ghiQuyetDinh(nguoiDung, noiDung, nhanVienId, nguoiKyDuyetId, diaC
       canhBao = [canhBao, 'Nhân viên không có hợp đồng hiệu lực trong tháng ban hành nên số tiền sẽ không được tính vào lương']
         .filter(Boolean)
         .join('. ');
-    } else if (!bangNhap && noiDung.loaiQuyetDinh === 'KY_LUAT' && noiDung.soTien > 0.3 * dsHd[0].luongCoBan) {
-      // E6: Cảnh báo sớm trần khấu trừ phạt kỷ luật tối đa 30% theo Điều 102 & 127 BLLĐ 2019
-      canhBao = [
-        canhBao,
-        'Lưu ý: mức phạt vượt 30% lương cơ bản — khi tính lương hệ thống sẽ giới hạn khấu trừ tối đa 30% lương thực trả theo BLLĐ 2019',
-      ]
-        .filter(Boolean)
-        .join('. ');
+    } else if (!bangNhap && noiDung.loaiQuyetDinh === 'KY_LUAT') {
+      // E6 & Lỗi 4 (rà soát đợt 2): cộng dồn tổng mức phạt KY_LUAT trong tháng để cảnh báo sớm trần 30% BLLĐ 2019
+      const tongKyLuatThang = await ktklRepository.tongKyLuatTrongThang(nhanVienId, tuNgay, denNgay, ketNoi);
+      if (tongKyLuatThang > 0.3 * dsHd[0].luongCoBan) {
+        canhBao = [
+          canhBao,
+          'Lưu ý: tổng mức phạt trong tháng vượt 30% lương cơ bản — khi tính lương hệ thống sẽ giới hạn khấu trừ tối đa 30% lương thực trả theo BLLĐ 2019',
+        ]
+          .filter(Boolean)
+          .join('. ');
+      }
     }
   }
   return { id, soQuyetDinh, canhBao };
