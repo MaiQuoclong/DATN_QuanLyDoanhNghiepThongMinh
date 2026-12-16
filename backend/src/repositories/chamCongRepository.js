@@ -232,10 +232,10 @@ async function coBanGhiChamCongTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi =
 // FOR UPDATE chỉ có tác dụng trong transaction (rà soát F4): bắt buộc truyền connection của transaction, không mặc định pool
 async function coBangLuongThang(thang, nam, ketNoi) {
   if (!ketNoi || ketNoi === pool) throw new Error('coBangLuongThang cần connection của transaction');
-  const [dong] = await ketNoi.execute('SELECT id, maBangLuong FROM bangtonghopluong WHERE thang = ? AND nam = ? LIMIT 1 FOR UPDATE', [
-    thang,
-    nam,
-  ]);
+  const [dong] = await ketNoi.execute(
+    'SELECT id, maBangLuong, trangThai FROM bangtonghopluong WHERE thang = ? AND nam = ? LIMIT 1 FOR UPDATE',
+    [thang, nam],
+  );
   return dong[0] ?? null;
 }
 
