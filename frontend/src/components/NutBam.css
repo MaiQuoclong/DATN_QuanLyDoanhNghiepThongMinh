@@ -42,6 +42,10 @@
   color: var(--mauThanhTren);
 }
 
+.nutBam.vang:hover:not(:disabled) {
+  background: var(--mauNhanDam);
+}
+
 .nutBam.ma {
   background: transparent;
   color: var(--mauChuPhu);

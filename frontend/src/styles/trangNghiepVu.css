@@ -81,7 +81,14 @@ textarea {
 }
 .thongBao.canhBao {
   background: var(--mauCanhBaoNhat);
-  color: #92400e;
+  color: var(--mauCanhBaoDam);
+}
+
+.luoiThe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .theNoiDung {
@@ -131,6 +138,12 @@ textarea {
   gap: 18px;
   border-bottom: 1px solid var(--mauVien);
   margin-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabGachChan::-webkit-scrollbar {
+  display: none;
 }
 
 .tabGachChan button {
@@ -140,6 +153,8 @@ textarea {
   background: transparent;
   color: var(--mauChuPhu);
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 

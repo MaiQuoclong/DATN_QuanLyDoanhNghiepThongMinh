@@ -8,6 +8,7 @@ import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
+import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -247,6 +248,7 @@ function BangLoaiNghiPhep({ laHR }) {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
+  const [xacNhanDoiTrangThai, setXacNhanDoiTrangThai] = useState(null);
   const [dangDoiTrangThai, setDangDoiTrangThai] = useState(false);
   const nghiPhep = useThamSo()?.nghiPhep; // rà soát D3: mã loại theo sự kiện / ốm đau lấy từ backend
 
@@ -352,7 +354,7 @@ function BangLoaiNghiPhep({ laHR }) {
           moTa={
             <>
               Trạng thái: {dangSua.trangThai === 'DANG_AP_DUNG' ? 'đang áp dụng' : 'ngừng áp dụng'}.{' '}
-              <button type="button" className="lienKet" disabled={dangDoiTrangThai} onClick={() => doiTrangThai(dangSua)}>
+              <button type="button" className="lienKet" disabled={dangDoiTrangThai} onClick={() => setXacNhanDoiTrangThai(dangSua)}>
                 {dangSua.trangThai === 'DANG_AP_DUNG' ? 'Ngừng áp dụng' : 'Áp dụng lại'}
               </button>
             </>
@@ -377,6 +379,27 @@ function BangLoaiNghiPhep({ laHR }) {
             tai();
           }}
           onDong={() => setDangSua(null)}
+        />
+      )}
+      {xacNhanDoiTrangThai && (
+        <HopThoaiXacNhan
+          tieuDe={
+            xacNhanDoiTrangThai.trangThai === 'DANG_AP_DUNG'
+              ? `Ngừng áp dụng loại ${xacNhanDoiTrangThai.maLoai}`
+              : `Áp dụng lại loại ${xacNhanDoiTrangThai.maLoai}`
+          }
+          noiDung={
+            xacNhanDoiTrangThai.trangThai === 'DANG_AP_DUNG'
+              ? `Bạn có chắc muốn ngừng áp dụng loại nghỉ "${xacNhanDoiTrangThai.tenLoai}"? Nhân viên sẽ không thể tạo đơn mới với loại này.`
+              : `Áp dụng lại loại nghỉ "${xacNhanDoiTrangThai.tenLoai}" để nhân viên có thể tạo đơn?`
+          }
+          nhanXacNhan={xacNhanDoiTrangThai.trangThai === 'DANG_AP_DUNG' ? 'Ngừng áp dụng' : 'Áp dụng lại'}
+          bienTheXacNhan={xacNhanDoiTrangThai.trangThai === 'DANG_AP_DUNG' ? 'vang' : 'chinh'}
+          onXacNhan={async () => {
+            await doiTrangThai(xacNhanDoiTrangThai);
+            setXacNhanDoiTrangThai(null);
+          }}
+          onDong={() => setXacNhanDoiTrangThai(null)}
         />
       )}
     </>

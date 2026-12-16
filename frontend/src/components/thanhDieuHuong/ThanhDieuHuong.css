@@ -18,6 +18,18 @@
   width: 320px;
 }
 
+@media (max-width: 640px) {
+  .popoverTienIch,
+  .popoverChuong {
+    position: fixed;
+    top: calc(var(--caoThanhTren) + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: calc(100vw - 24px);
+  }
+}
+
 .tieuDePopover {
   padding: 8px 10px;
   margin-bottom: 4px;

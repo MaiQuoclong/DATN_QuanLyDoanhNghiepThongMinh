@@ -13,7 +13,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #fafbfc;
+  background: var(--mauNenBang);
   border-bottom: 1px solid var(--mauVien);
   text-align: left;
   padding: 0;
@@ -52,7 +52,7 @@
 }
 
 .bangDuLieu tbody tr:hover {
-  background: #fafbfc;
+  background: var(--mauNenBang);
 }
 
 .bangDuLieu .canPhai {

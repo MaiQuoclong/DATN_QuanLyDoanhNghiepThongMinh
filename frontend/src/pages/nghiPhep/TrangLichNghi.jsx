@@ -183,18 +183,45 @@ function TrangLichNghi() {
                   const dsDon = ngayNghi ? [] : donTrongNgay(nguoi, ngay);
                   const coChoDuyet = dsDon.some((d) => d.trangThai === 'CHO_DUYET');
                   const lop = dsDon.length ? (coChoDuyet ? 'choDuyet' : 'daDuyet') : ngayNghi ? 'cuoiTuan' : '';
+                  const nhanDon = dsDon.length ? dsDon.map((d) => `${d.maDon} · ${d.tenLoai}`).join(' | ') : undefined;
                   return (
                     <td
                       key={ngay}
                       className={lop}
-                      title={dsDon.length ? dsDon.map((d) => `${d.maDon} · ${d.tenLoai}`).join(' | ') : undefined}
+                      title={nhanDon}
+                      aria-label={dsDon.length === 1 ? `${nguoi.hoVaTen}, ngày ${ngay}: ${nhanDon}` : undefined}
+                      tabIndex={dsDon.length === 1 ? 0 : undefined}
+                      role={dsDon.length === 1 ? 'button' : undefined}
                       onClick={dsDon.length === 1 ? () => setDangXem(dsDon[0]) : undefined}
+                      onKeyDown={
+                        dsDon.length === 1
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setDangXem(dsDon[0]);
+                              }
+                            }
+                          : undefined
+                      }
                     >
                       {dsDon.length === 1 && dsDon[0].soNgayNghi === 0.5 && '½'}
                       {/* 2 đơn nửa ngày: mỗi nửa ô mở đúng đơn của nó */}
                       {dsDon.length > 1 &&
                         dsDon.map((d) => (
-                          <span key={d.id} className="nuaO" role="button" onClick={() => setDangXem(d)}>
+                          <span
+                            key={d.id}
+                            className="nuaO"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${nguoi.hoVaTen}, ngày ${ngay}: ${d.maDon} · ${d.tenLoai}`}
+                            onClick={() => setDangXem(d)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setDangXem(d);
+                              }
+                            }}
+                          >
                             ½
                           </span>
                         ))}

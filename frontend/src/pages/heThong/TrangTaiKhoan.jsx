@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Lock, Unlock, ShieldCheck, KeyRound, Plus, Mail } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { NHAN_VAI_TRO } from '../../config/danhSachMenu';
 import BangDuLieu from '../../components/BangDuLieu';
 import ThanhLoc from '../../components/ThanhLoc';
@@ -183,6 +184,9 @@ function TrangTaiKhoan() {
   const [matKhauTam, setMatKhauTam] = useState(null);
   const [dangCapMatKhau, setDangCapMatKhau] = useState(false);
 
+  const moTaoMoi = useCallback(() => setThaoTac('taoMoi'), []);
+  useMoKhiCoThamSo('tao', moTaoMoi);
+
   const tai = useCallback(() => {
     goiApi
       .get('/nguoiDung', { params: locThamSo({ tuKhoa, ...loc, trang, kichThuoc: 20 }) })
@@ -267,6 +271,7 @@ function TrangTaiKhoan() {
         cot={COT}
         khoaDong="nguoiDungId"
         duLieu={ketQua?.items ?? []}
+        dangTai={ketQua === null && !loi}
         onHanhDong={(d) => {
           setDangChon(d);
           setThaoTac('menu');

@@ -17,12 +17,19 @@
   border-radius: 8px;
   color: var(--mauChuPhu);
   min-width: 220px;
+  max-width: 100%;
+}
+
+.oTimKiem:focus-within {
+  border-color: var(--mauChinh);
+  box-shadow: 0 0 0 3px var(--mauChinhNhat);
 }
 
 .oTimKiem input {
   border: 0;
   outline: none;
   flex: 1;
+  min-width: 0;
   font-size: 13px;
   background: transparent;
 }
@@ -35,6 +42,14 @@
   background: var(--mauThe);
   font-size: 13px;
   color: var(--mauChu);
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .oTimKiem {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
 }
 
 .thanhLocPhai {
