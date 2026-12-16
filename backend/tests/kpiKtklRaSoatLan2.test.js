@@ -64,8 +64,8 @@ describe('Rà soát đợt 2 — Module KPI, Khen thưởng & Kỷ luật (5 l�
     kyIdsCanXoa.push(kyId);
 
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_KPI2', 'Test KPI Lỗi 2', '1995-01-01', '2025-04-05', 'CHINH_THUC', 3)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_KPI2', 'Test KPI Lỗi 2', 'NAM', '1995-01-01', '2025-04-05', 'CHINH_THUC', 3)`,
     );
     const nvId = rNv.insertId;
     nvIdsCanXoa.push(nvId);

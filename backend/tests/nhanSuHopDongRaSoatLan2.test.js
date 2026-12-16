@@ -60,8 +60,8 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
         LIMIT 1`,
     );
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_NS1', 'Test NS Lỗi 1-5', '1995-01-01', '2023-01-01', 'CHINH_THUC', ?)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_NS1', 'Test NS Lỗi 1-5', 'NAM', '1995-01-01', '2023-01-01', 'CHINH_THUC', ?)`,
       [vtTrong.id],
     );
     const nvId = rNv.insertId;
@@ -126,8 +126,8 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
     await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (4, 'CHOT_CONG_THANG', ?)", [thang]);
 
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_NS2', 'Test NS Lỗi 2', '2020-05-01', 'CHINH_THUC', 1)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_NS2', 'Test NS Lỗi 2', 'NAM', '1995-01-01', '2020-05-01', 'CHINH_THUC', 1)`,
     );
     const nvId = rNv.insertId;
     nvIdsCanXoa.push(nvId);
@@ -164,8 +164,8 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
 
   test('Lỗi 3: Không thể lách H2 lập HĐ THU_VIEC cho NV chính thức đang TAM_NGHI', async () => {
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_NS3', 'Test NS Lỗi 3', '2023-01-01', 'CHINH_THUC', 1)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_NS3', 'Test NS Lỗi 3', 'NAM', '1995-01-01', '2023-01-01', 'CHINH_THUC', 1)`,
     );
     const nvId = rNv.insertId;
     nvIdsCanXoa.push(nvId);
@@ -217,8 +217,8 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
     expect(phongKhac).toBeTruthy();
 
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_NS4', 'Test NS Lỗi 4', '1995-01-01', '2023-01-01', 'CHINH_THUC', ?)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_NS4', 'Test NS Lỗi 4', 'NAM', '1995-01-01', '2023-01-01', 'CHINH_THUC', ?)`,
       [vt1],
     );
     const nvId = rNv.insertId;
@@ -242,8 +242,8 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
 
   test('Lỗi 6: capNhatHoSo chặn sửa ngayVaoLam sau ngày chấm công sớm nhất và trả canhBao khi đổi ngayVaoLam', async () => {
     const [rNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_NS6', 'Test NS Lỗi 6', '1995-01-01', '2025-03-01', 'CHINH_THUC', 1)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_NS6', 'Test NS Lỗi 6', 'NAM', '1995-01-01', '2025-03-01', 'CHINH_THUC', 1)`,
     );
     const nvId = rNv.insertId;
     nvIdsCanXoa.push(nvId);

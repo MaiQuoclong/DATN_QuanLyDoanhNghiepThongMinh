@@ -120,8 +120,8 @@ describe('Rà soát đợt 2 — Module Lương (7 lỗi)', () => {
 
     // Tạo NV thử việc 03/08-07/08 (5 ngày làm việc, đủ 5 công), lên chính thức 10/08-31/12 (16 ngày làm việc, đi làm 4 công -> 21-4=17 >= 14 -> BHXH = 0)
     const [kqNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_L3', 'Test Lỗi 3', '2020-08-01', 'CHINH_THUC', 1)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_L3', 'Test Lỗi 3', 'NAM', '1995-01-01', '2020-08-01', 'CHINH_THUC', 1)`,
     );
     const nvId = kqNv.insertId;
     nvIdsCanXoa.push(nvId);
@@ -211,8 +211,8 @@ describe('Rà soát đợt 2 — Module Lương (7 lỗi)', () => {
 
     // NV0005-test nghỉ việc 2020-09-30 (HĐ kết thúc 2020-09-30), có QĐ thưởng ngày 2020-10-05
     const [kqNv] = await pool.execute(
-      `INSERT INTO nhanvien (maNhanVien, hoVaTen, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
-       VALUES ('NV_TEST_L5', 'Test Lỗi 5', '2020-01-01', 'DA_NGHI_VIEC', 1)`,
+      `INSERT INTO nhanvien (maNhanVien, hoVaTen, gioiTinh, ngaySinh, ngayVaoLam, trangThaiLamViec, chucDanhPhongBanId)
+       VALUES ('NV_TEST_L5', 'Test Lỗi 5', 'NAM', '1995-01-01', '2020-01-01', 'DA_NGHI_VIEC', 1)`,
     );
     const nvId = kqNv.insertId;
     nvIdsCanXoa.push(nvId);
