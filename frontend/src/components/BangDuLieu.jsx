@@ -86,7 +86,13 @@ function BangDuLieu({ cot, duLieu, khoaDong = 'id', onHanhDong, thongBaoRong = '
               ))}
               {onHanhDong && (
                 <td className="cotHanhDong">
-                  <button type="button" className="nutHanhDong" onClick={(e) => onHanhDong(dong, e)}>
+                  <button
+                    type="button"
+                    className="nutHanhDong"
+                    aria-label="Hành động"
+                    title="Hành động"
+                    onClick={(e) => onHanhDong(dong, e)}
+                  >
                     <MoreHorizontal size={16} />
                   </button>
                 </td>

@@ -345,14 +345,16 @@ a.lienKetThe .theChiSo:hover {
 /* Chấm trạng thái kết nối nhỏ gọn ở đầu trang */
 .cumTrangThaiDauTrang {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 6px 12px;
   border-radius: 8px;
   background: var(--mauThe);
   border: 1px solid var(--mauVien);
   font-size: 12px;
   color: var(--mauChuPhu);
+  max-width: 100%;
 }
 
 .mucDichVu {

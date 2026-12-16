@@ -61,10 +61,10 @@ function HopThoaiBieuMau({
   return (
     <HopThoai
       tieuDe={tieuDe}
-      onDong={onDong}
+      onDong={dangGui ? undefined : onDong}
       chanTrang={
         <>
-          <NutBam bienThe="phu" type="button" onClick={onDong}>
+          <NutBam bienThe="phu" type="button" disabled={dangGui} onClick={onDong}>
             Hủy
           </NutBam>
           <NutBam bienThe={bienTheNut} type="submit" form={formId} disabled={dangGui || Boolean(thongBaoDong?.khoaGui)}>

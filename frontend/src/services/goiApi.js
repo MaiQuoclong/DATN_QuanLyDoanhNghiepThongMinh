@@ -40,7 +40,19 @@ goiApi.interceptors.response.use(
     if (trangThai === 403 && body?.maLoi === MA_LOI_CAN_DOI_MAT_KHAU) {
       window.dispatchEvent(new Event(SU_KIEN_CAN_DOI_MAT_KHAU));
     }
-    return Promise.reject(body ?? { success: false, code: 0, message: 'Không kết nối được máy chủ', data: null });
+    const bodyHopLe = body && typeof body === 'object' && typeof body.message === 'string' && body.message.trim() !== '' ? body : null;
+    if (bodyHopLe) {
+      return Promise.reject(bodyHopLe);
+    }
+    const thongBaoMacDinh =
+      loi.code === 'ECONNABORTED'
+        ? 'Hết thời gian chờ phản hồi từ máy chủ, vui lòng thử lại'
+        : trangThai >= 500
+          ? 'Máy chủ đang gặp sự cố, vui lòng thử lại sau'
+          : trangThai >= 400
+            ? 'Yêu cầu không hợp lệ hoặc vượt quá giới hạn cho phép'
+            : 'Không kết nối được máy chủ';
+    return Promise.reject({ success: false, code: trangThai ?? 0, message: thongBaoMacDinh, data: null });
   },
 );
 

@@ -61,7 +61,9 @@ function OChonNhanVien({ value, onChange, loc = {}, batBuoc }) {
     <>
       <input type="search" value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)} placeholder="Gõ tên hoặc mã nhân viên để tìm" />
       <select value={value} onChange={onChange} required={batBuoc}>
-        <option value="">{luaChon.length ? '-- Chọn nhân viên --' : 'Không có nhân viên phù hợp'}</option>
+        <option value="">
+          {!daTai ? 'Đang tải danh sách nhân viên...' : luaChon.length ? '-- Chọn nhân viên --' : 'Không có nhân viên phù hợp'}
+        </option>
         {luaChon.map((nv) => (
           <option key={nv.id} value={nv.id}>
             {`${nv.hoVaTen} (${nv.maNhanVien}) - ${nv.tenChucDanh ?? ''} - ${nv.tenPhongBan ?? ''}`}

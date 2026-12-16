@@ -16,6 +16,7 @@ const XEP_LOAI = [
 // Tab Báo cáo: xếp loại KPI theo kỳ và phòng ban (HR, giamDoc toàn công ty; quanLy phòng mình)
 function TrangBaoCaoKpi() {
   const [dsKy, setDsKy] = useState([]);
+  const [dangTaiKy, setDangTaiKy] = useState(true);
   const [kyId, setKyId] = useState('');
   const [baoCao, setBaoCao] = useState(null);
   const [loi, setLoi] = useState('');
@@ -29,7 +30,8 @@ function TrangBaoCaoKpi() {
         const ky = kq.data.find((k) => k.soPhieuDaDuyet > 0) ?? kq.data[0];
         if (ky) setKyId(String(ky.id));
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => setLoi(e.message))
+      .finally(() => setDangTaiKy(false));
   }, []);
 
   useEffect(() => {
@@ -84,7 +86,7 @@ function TrangBaoCaoKpi() {
         </label>
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
-      {!loi && dsKy.length === 0 && <div className="thongBao canhBao">Chưa có kỳ đánh giá nào</div>}
+      {!loi && !dangTaiKy && dsKy.length === 0 && <div className="thongBao canhBao">Chưa có kỳ đánh giá nào</div>}
       {tong && (
         <>
           <div

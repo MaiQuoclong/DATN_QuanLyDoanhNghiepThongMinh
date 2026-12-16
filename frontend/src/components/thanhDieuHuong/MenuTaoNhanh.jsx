@@ -37,6 +37,7 @@ function MenuTaoNhanh({ dangMo, onDoi }) {
         type="button"
         className="nutTienIch vang"
         title="Tạo nhanh"
+        aria-label="Tạo nhanh"
         aria-haspopup="menu"
         aria-expanded={dangMo}
         onClick={() => {
