@@ -207,7 +207,8 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
             hopDongRepository.daCoHopDongChinhThuc(nhanVienId, ketNoi),
             nhatKyRepository.layChiTietHanhDongGanNhat(HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, mauTimDoiTrangThai(nhanVien.maNhanVien), ketNoi),
           ]);
-          daChinhThuc = coHdChinhThuc || Boolean(nkGanNhat?.chiTiet?.startsWith(tienToDoiTrangThai(nhanVien.maNhanVien, 'CHINH_THUC', 'TAM_NGHI')));
+          daChinhThuc =
+            coHdChinhThuc || Boolean(nkGanNhat?.chiTiet?.startsWith(tienToDoiTrangThai(nhanVien.maNhanVien, 'CHINH_THUC', 'TAM_NGHI')));
         }
         if (daChinhThuc) {
           throw new LoiUngDung(409, 'Nhân viên đã là nhân viên chính thức, không thể lập hợp đồng thử việc');

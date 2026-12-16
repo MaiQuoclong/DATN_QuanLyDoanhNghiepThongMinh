@@ -265,10 +265,7 @@ async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
   const idMoi = await chayTransaction(async (ketNoi) => {
     const trung = await nguoiDungRepository.timTheoTenHoacEmail(tenDangNhap, email, ketNoi);
     if (trung) {
-      throw new LoiUngDung(
-        409,
-        trung.tenDangNhap.toLowerCase() === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng',
-      );
+      throw new LoiUngDung(409, trung.tenDangNhap.toLowerCase() === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
     }
     const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi);
     if ((await nguoiDungRepository.thayVaiTro(nguoiDungMoiId, dsVaiTro, ketNoi)) !== dsVaiTro.length) {

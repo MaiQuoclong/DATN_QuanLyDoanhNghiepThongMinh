@@ -62,7 +62,9 @@ describe('Rà soát đợt 2 — Module Xác thực & Phân quyền (5 lỗi)', 
     try {
       // Tạo 10 bản ghi DANG_NHAP_THAT_BAI cho giamdoc (nguoiDungId = 2)
       for (let i = 0; i < 10; i += 1) {
-        await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (2, 'DANG_NHAP_THAT_BAI', 'tenDangNhap=giamdoc')");
+        await pool.execute(
+          "INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (2, 'DANG_NHAP_THAT_BAI', 'tenDangNhap=giamdoc')",
+        );
       }
       // Đăng nhập bị chặn 429
       const kq429 = await dangNhap('giamdoc');
@@ -82,16 +84,14 @@ describe('Rà soát đợt 2 — Module Xác thực & Phân quyền (5 lỗi)', 
 
   test('Lỗi 5: suaTaiKhoan bỏ qua no-op update khi email không thay đổi, không ghi nhật ký thừa', async () => {
     const [[tkHr]] = await pool.execute("SELECT id, email FROM nguoidung WHERE tenDangNhap = 'hr'");
-    const [[demTruoc]] = await pool.execute(
-      "SELECT COUNT(*) AS so FROM nhatkyhethong WHERE hanhDong = 'SUA_TAI_KHOAN' AND id > ?",
-      [mocNhatKy],
-    );
+    const [[demTruoc]] = await pool.execute("SELECT COUNT(*) AS so FROM nhatkyhethong WHERE hanhDong = 'SUA_TAI_KHOAN' AND id > ?", [
+      mocNhatKy,
+    ]);
     const kq = await goi('patch', `/nguoiDung/${tkHr.id}`, token.admin).send({ email: tkHr.email });
     expect(kq.status).toBe(200);
-    const [[demSau]] = await pool.execute(
-      "SELECT COUNT(*) AS so FROM nhatkyhethong WHERE hanhDong = 'SUA_TAI_KHOAN' AND id > ?",
-      [mocNhatKy],
-    );
+    const [[demSau]] = await pool.execute("SELECT COUNT(*) AS so FROM nhatkyhethong WHERE hanhDong = 'SUA_TAI_KHOAN' AND id > ?", [
+      mocNhatKy,
+    ]);
     expect(Number(demSau.so)).toBe(Number(demTruoc.so));
   });
 });

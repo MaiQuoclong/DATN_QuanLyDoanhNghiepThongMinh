@@ -276,9 +276,10 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   if (thang >= thangHienTai()) throw new LoiUngDung(409, 'Chỉ lập bảng lương cho tháng đã kết thúc');
   const [nam, soThang] = thang.split('-').map(Number);
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
-  await chanThangChuaChot(thang, pool); // kiểm tra sớm ngoài transaction (không chốt snapshot sớm)
   const id = await chayTransaction(async (ketNoi) => {
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
+    // Lỗi 1 (rà soát đợt 2): kiểm tra chốt công ngay sau khóa hợp đồng để bảo toàn snapshot REPEATABLE READ và chặn tháng chưa chốt
+    await chanThangChuaChot(thang, ketNoi);
     let bangId;
     try {
       bangId = await luongRepository.themBang({ maBangLuong, thang: soThang, nam, nguoiLapId: nguoiDung.nhanVienId }, ketNoi);
@@ -286,9 +287,6 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
       if (loi.code === 'ER_DUP_ENTRY') throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương`);
       throw loi;
     }
-    // Lỗi 1 (rà soát đợt 2): câu SELECT thường ĐẦU TIÊN trong transaction chạy sau khi themBang đã qua gap lock,
-    // nên snapshot REPEATABLE READ thấy ngay MO_CHOT_CONG_THANG nếu HR khác vừa mở chốt trước đó (không khóa supremum nhatkyhethong)
-    await chanThangChuaChot(thang, ketNoi);
     const soPhieu = await sinhPhieu(bangId, thang, ketNoi);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,

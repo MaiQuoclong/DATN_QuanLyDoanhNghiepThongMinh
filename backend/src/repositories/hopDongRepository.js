@@ -99,10 +99,9 @@ async function timHopDongChongLan(nhanVienId, ngayBatDau, ngayKetThuc, boQuaId, 
 
 // Lỗi 3 (rà soát đợt 2): kiểm tra nhân viên đã từng có hợp đồng chính thức (XĐTH/KXĐ) hay chưa
 async function daCoHopDongChinhThuc(nhanVienId, ketNoi = pool) {
-  const [dong] = await ketNoi.execute(
-    "SELECT 1 FROM hopdonglaodong WHERE nhanVienId = ? AND loaiHopDong <> 'THU_VIEC' LIMIT 1",
-    [nhanVienId],
-  );
+  const [dong] = await ketNoi.execute("SELECT 1 FROM hopdonglaodong WHERE nhanVienId = ? AND loaiHopDong <> 'THU_VIEC' LIMIT 1", [
+    nhanVienId,
+  ]);
   return dong.length > 0;
 }
 

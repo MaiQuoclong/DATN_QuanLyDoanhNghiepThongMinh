@@ -95,9 +95,10 @@ describe('Rà soát đợt 2 — Module Nhân sự & Hợp đồng (6 lỗi)', (
     expect(hdCuSau.trangThai).toBe('HIEU_LUC');
 
     // HĐ tương lai đã bị tự chấm dứt về ngayTuongLai
-    const [[hdTlSau]] = await pool.execute("SELECT trangThai, DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc FROM hopdonglaodong WHERE id = ?", [
-      hdTuongLai.insertId,
-    ]);
+    const [[hdTlSau]] = await pool.execute(
+      "SELECT trangThai, DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc FROM hopdonglaodong WHERE id = ?",
+      [hdTuongLai.insertId],
+    );
     expect(hdTlSau.trangThai).toBe('DA_CHAM_DUT');
     expect(hdTlSau.ngayKetThuc).toBe(ngayTuongLai);
 

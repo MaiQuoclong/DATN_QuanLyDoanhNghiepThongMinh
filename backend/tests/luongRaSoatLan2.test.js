@@ -163,10 +163,10 @@ describe('Rà soát đợt 2 — Module Lương (7 lỗi)', () => {
     const bangId = kqLap.body.data.id;
     bangIdsCanXoa.push(bangId);
 
-    const [[phieu]] = await pool.execute('SELECT id, soNgayCongThucTe, khauTruBaoHiem FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?', [
-      bangId,
-      nvId,
-    ]);
+    const [[phieu]] = await pool.execute(
+      'SELECT id, soNgayCongThucTe, khauTruBaoHiem FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?',
+      [bangId, nvId],
+    );
     expect(Number(phieu.soNgayCongThucTe)).toBe(9);
     expect(Number(phieu.khauTruBaoHiem)).toBe(0);
 
@@ -248,10 +248,10 @@ describe('Rà soát đợt 2 — Module Lương (7 lỗi)', () => {
     bangIdsCanXoa.push(bangId);
 
     // Lỗi 5: NV_TEST_L5 phải có phiếu lương quyết toán 3.000.000 đ (0 ngày công)
-    const [[phieuL5]] = await pool.execute('SELECT soNgayCongThucTe, thuongKPI FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?', [
-      bangId,
-      nvId,
-    ]);
+    const [[phieuL5]] = await pool.execute(
+      'SELECT soNgayCongThucTe, thuongKPI FROM phieuluongnhanvien WHERE bangTongHopLuongId = ? AND nhanVienId = ?',
+      [bangId, nvId],
+    );
     expect(phieuL5).toBeTruthy();
     expect(Number(phieuL5.soNgayCongThucTe)).toBe(0);
     expect(Number(phieuL5.thuongKPI)).toBe(3000000);

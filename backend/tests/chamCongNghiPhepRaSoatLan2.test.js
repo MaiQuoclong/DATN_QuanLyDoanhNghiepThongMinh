@@ -62,10 +62,9 @@ describe('Rà soát đợt 2 — Module Chấm công & Nghỉ phép (6 lỗi)', 
     expect(kqDuyet.status).toBe(200);
     expect(kqDuyet.body.data.trangThai).toBe('HOP_LE');
 
-    const [logs] = await pool.execute(
-      "SELECT chiTiet FROM nhatkyhethong WHERE id > ? AND hanhDong = 'DUYET_OT' ORDER BY id DESC LIMIT 1",
-      [mocNhatKy],
-    );
+    const [logs] = await pool.execute("SELECT chiTiet FROM nhatkyhethong WHERE id > ? AND hanhDong = 'DUYET_OT' ORDER BY id DESC LIMIT 1", [
+      mocNhatKy,
+    ]);
     expect(logs[0]?.chiTiet).toMatch(/tự duyệt: không còn giám đốc khác/i);
     await pool.execute("UPDATE nhanvien SET trangThaiLamViec = 'CHINH_THUC' WHERE id = 8");
   });
