@@ -10,6 +10,21 @@ const app = express();
 // Chỉ tin X-Forwarded-For từ proxy cục bộ (Vite dev) để lấy đúng IP client ghi nhatkyhethong
 // mà client không tự giả IP được; triển khai sau reverse proxy khác thì đổi giá trị này.
 app.set('trust proxy', 'loopback');
+app.disable('x-powered-by');
+
+// Rà soát F9: header bảo mật cơ bản (tương đương phần cốt lõi của helmet cho API JSON, không thêm thư viện).
+// API chỉ trả JSON/tệp tải về nên CSP chặn mọi nguồn; trang giao diện do Vite/web server khác phục vụ.
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  });
+  if (process.env.NODE_ENV === 'production') res.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  next();
+});
 // Chỉ cho các origin khai báo trong CORS_NGUON (phân cách bằng dấu phẩy) gọi API kèm cookie.
 // Khi dev, frontend đi qua proxy Vite (cùng origin) nên không cần CORS; mặc định chỉ mở cho Vite.
 const nguonChoPhep = (process.env.CORS_NGUON || 'http://localhost:5173')

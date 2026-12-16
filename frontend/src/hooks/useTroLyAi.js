@@ -3,6 +3,8 @@ import goiApi from '../services/goiApi';
 
 // Backend chờ ai-service tối đa AI_TIMEOUT_MS (30s) → chờ dư một chút để nhận thông báo lỗi thân thiện của backend
 const THOI_GIAN_CHO_HOI_DAP = 40000;
+// Xác nhận bản nháp gọi nghiệp vụ tạo đơn ở backend (có transaction) → không dùng timeout mặc định 10s (rà soát B10)
+const THOI_GIAN_CHO_XAC_NHAN = 30000;
 
 // Trạng thái trang Trợ lý AI: danh sách phiên, phiên đang mở, tin nhắn, gửi câu hỏi.
 // Phiên "mới" (phienDangChon = null) chỉ được tạo ở server khi gửi câu hỏi đầu tiên, tránh sinh phiên rỗng.
@@ -58,7 +60,22 @@ export default function useTroLyAi() {
     setDangTaiTin(false);
   }, []);
 
+  // Tải lại tin nhắn của phiên mà không xóa khung chat (tránh nháy màn hình)
+  // luotGui: tăng mỗi lần gửi; kết quả đồng bộ chỉ áp dụng khi chưa có lượt gửi mới (tránh ghi đè tin vừa gửi)
+  const luotGui = useRef(0);
+  const dongBoTinNhan = useCallback(async (phienId) => {
+    const luot = luotGui.current;
+    try {
+      const kq = await goiApi.get(`/troLyAi/phien/${phienId}/tinNhan`);
+      if (phienYeuCau.current === phienId && luotGui.current === luot) setTinNhan(kq.data.tinNhan);
+    } catch {
+      // Đồng bộ phụ: lỗi thì giữ nguyên khung chat hiện tại
+    }
+  }, []);
+
   const boHuy = useRef(null);
+
+  useEffect(() => () => boHuy.current?.abort(), []);
 
   const dungGui = useCallback(() => {
     boHuy.current?.abort();
@@ -68,6 +85,7 @@ export default function useTroLyAi() {
     async (cauHoi) => {
       const noiDung = cauHoi.trim();
       if (!noiDung || dangGui) return false;
+      luotGui.current += 1;
       const phienGui = phienDangChon;
       setLoi('');
       setDangGui(true);
@@ -88,7 +106,11 @@ export default function useTroLyAi() {
         if (phienYeuCau.current !== (phienGui?.id ?? null)) return true;
         phienYeuCau.current = phien.id;
         setPhienDangChon(phien);
+        let conThePhaiDongBo = false;
         setTinNhan((ds) => {
+          // Không có bản nháp mới mà khung đang có thẻ chờ xác nhận (vd. người dùng nhắn "hủy") → server có thể đã
+          // đổi trạng thái thẻ: tải lại tin nhắn để thẻ đúng trạng thái thật (rà soát A1)
+          conThePhaiDongBo = !banNhap && ds.some((t) => t.banNhap?.trangThai === 'CHO_XAC_NHAN');
           // Bản nháp mới thay bản nháp đang chờ cũ của phiên (server đã chuyển bản cũ sang HUY)
           const capNhat = banNhap
             ? ds.map((t) => (t.banNhap?.trangThai === 'CHO_XAC_NHAN' ? { ...t, banNhap: { ...t.banNhap, trangThai: 'HUY' } } : t))
@@ -109,6 +131,7 @@ export default function useTroLyAi() {
             },
           ];
         });
+        if (conThePhaiDongBo) dongBoTinNhan(phien.id);
         return true;
       } catch (e) {
         // Câu hỏi không được lưu ở server: gỡ khỏi khung chat, trả lại ô nhập để người dùng gửi lại
@@ -121,7 +144,7 @@ export default function useTroLyAi() {
         setDangGui(false);
       }
     },
-    [dangGui, phienDangChon, taiDanhSachPhien],
+    [dangGui, phienDangChon, taiDanhSachPhien, dongBoTinNhan],
   );
 
   const doiTenPhien = useCallback(
@@ -152,7 +175,9 @@ export default function useTroLyAi() {
     async (banNhap, thamSoChinhSua) => {
       try {
         const body = thamSoChinhSua ? { thamSoChinhSua } : undefined;
-        const kq = await goiApi.post(`/troLyAi/banNhap/${banNhap.id}/xacNhan`, body);
+        const kq = await goiApi.post(`/troLyAi/banNhap/${banNhap.id}/xacNhan`, body, {
+          timeout: THOI_GIAN_CHO_XAC_NHAN,
+        });
         capNhatBanNhap(banNhap.id, {
           trangThai: 'DA_TAO',
           ketQua: kq.data,

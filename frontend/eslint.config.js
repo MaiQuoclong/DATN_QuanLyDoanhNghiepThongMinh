@@ -28,6 +28,6 @@ export default [
       'prefer-const': 'error',
     },
   },
-  { files: ['vite.config.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['vite.config.js', 'tests/**/*.js'], languageOptions: { globals: { ...globals.node } } },
   prettier,
 ];

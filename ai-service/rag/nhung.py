@@ -16,7 +16,9 @@ from cauHinh import layCauHinh
 MO_HINH_GIA = "gia"
 SO_CHIEU_GIA = 256
 
-_khoa = threading.Lock()
+_khoaNap = threading.Lock()  # C7.6: tách riêng khóa nạp model vào cache
+_khoaEncode = threading.Lock()  # C7.6: Rust fast tokenizer (XLMRobertaTokenizerFast) không thread-safe khi encode đồng thời
+KICH_THUOC_LO = 8  # nhả _khoaEncode giữa các lô nhỏ để nhungCauHoi xen vào được khi đang lập chỉ mục tài liệu dài
 _boNhoMoHinh: dict[str, object] = {}
 
 
@@ -36,7 +38,9 @@ def _nhungGia(vanBan: str) -> list[float]:
 
 
 def _layMoHinh(ten: str):
-    with _khoa:
+    if ten in _boNhoMoHinh:
+        return _boNhoMoHinh[ten]
+    with _khoaNap:
         if ten not in _boNhoMoHinh:
             try:
                 from sentence_transformers import SentenceTransformer
@@ -54,8 +58,16 @@ def _nhung(danhSach: list[str], tienTo: str) -> list[list[float]]:
     if ten == MO_HINH_GIA:
         return [_nhungGia(v) for v in danhSach]
     moHinh = _layMoHinh(ten)
-    vectors = moHinh.encode([f"{tienTo}{v}" for v in danhSach], normalize_embeddings=True, batch_size=16)
-    return [list(map(float, v)) for v in vectors]
+    ketQua: list[list[float]] = []
+    try:
+        for i in range(0, len(danhSach), KICH_THUOC_LO):
+            lo = [f"{tienTo}{v}" for v in danhSach[i : i + KICH_THUOC_LO]]
+            with _khoaEncode:
+                vectors = moHinh.encode(lo, normalize_embeddings=True, batch_size=KICH_THUOC_LO)
+            ketQua.extend(list(map(float, v)) for v in vectors)
+    except Exception as loi:
+        raise LoiNhung("Lỗi tạo vector nhúng cho văn bản") from loi
+    return ketQua
 
 
 def nhungDoan(danhSach: list[str]) -> list[list[float]]:

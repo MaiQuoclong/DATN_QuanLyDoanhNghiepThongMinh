@@ -1,9 +1,25 @@
 import { Printer } from 'lucide-react';
 import NutBam from '../NutBam';
 import { dinhDangNgay, dinhDangTien } from '../../utils/dinhDang';
+import useThamSo from '../../hooks/useThamSo';
+
+const phanTram = (tyLe) => `${(tyLe * 100).toLocaleString('vi-VN')}%`;
+const trieu = (so) => `${(so / 1e6).toLocaleString('vi-VN')}tr`;
+
+// Rà soát D1: mô tả tỷ lệ BH, trần đóng, giảm trừ, hệ số OT theo tham số backend; chưa tải được thì bỏ phần mô tả
+function moTaThamSo(luong) {
+  if (!luong) return { ot: '', baoHiem: '', thue: '' };
+  const { tyLeBaoHiem: bh } = luong;
+  return {
+    ot: ` — ${[luong.heSoLamThem, luong.heSoLamThemCuoiTuan, luong.heSoLamThemNgayLe].map(phanTram).join('/')}`,
+    baoHiem: ` (BHXH ${phanTram(bh.bhxh)} · BHYT ${phanTram(bh.bhyt)} · BHTN ${phanTram(bh.bhtn)}, trần ${trieu(luong.mucTranDongBaoHiem)})`,
+    thue: ` (giảm trừ bản thân ${trieu(luong.giamTruBanThan)}, miễn phần chênh OT)`,
+  };
+}
 
 // Bảng chi tiết một phiếu lương: minh bạch công/OT/BHXH/Thuế TNCN + nút In/Lưu PDF (E4, C1)
 function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
+  const moTa = moTaThamSo(useThamSo()?.luong);
   const cc = phieu.chiTietCong;
   const moTaCong = cc
     ? `${phieu.soNgayCongThucTe} / ${phieu.ngayCongChuan} (đi làm ${cc.soNgayDiLam} ngày · nghỉ có lương ${cc.soNgayNghiCoLuong} ngày${cc.tongGioOt > 0 ? ` · OT ${cc.tongGioOt}h` : ''})`
@@ -13,7 +29,7 @@ function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
     ['Lương cơ bản (hợp đồng)', dinhDangTien(phieu.luongCoBan)],
     ['Ngày công thực tế / chuẩn', moTaCong],
     ['Lương theo ngày công', dinhDangTien(phieu.luongTheoCong)],
-    ['Lương làm thêm (OT — 150%/200%/300%)', dinhDangTien(phieu.luongLamThemOT)],
+    [`Lương làm thêm (OT${moTa.ot})`, dinhDangTien(phieu.luongLamThemOT)],
     ...(phieu.thuongKpi !== undefined
       ? [
           ['Thưởng KPI (nghiệm thu trong tháng)', dinhDangTien(phieu.thuongKpi)],
@@ -23,11 +39,14 @@ function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
       : [['Thưởng / phạt (KPI, khen thưởng, kỷ luật)', dinhDangTien(phieu.thuongKPI)]]),
     ['Phụ cấp', dinhDangTien(phieu.tongPhuCap)],
     ['Tổng thu nhập', <strong key="tn">{dinhDangTien(phieu.tongThuNhap)}</strong>],
-    ['Bảo hiểm (BHXH 8% · BHYT 1,5% · BHTN 1%, trần 46,8tr)', `− ${dinhDangTien(phieu.khauTruBaoHiem)}`],
-    ['Thuế TNCN (giảm trừ bản thân 11tr, miễn phần chênh OT)', `− ${dinhDangTien(phieu.khauTruThueTNCN)}`],
+    [`Bảo hiểm${moTa.baoHiem}`, `− ${dinhDangTien(phieu.khauTruBaoHiem)}`],
+    [`Thuế TNCN${moTa.thue}`, `− ${dinhDangTien(phieu.khauTruThueTNCN)}`],
   ];
   const cacQuyetDinh = phieu.cacQuyetDinhKtkl ?? [];
-  const tongQuyetDinh = cacQuyetDinh.reduce((s, q) => s + (q.loaiQuyetDinh === 'KHEN_THUONG' ? q.soTien : -q.soTien), 0);
+  const tongQuyetDinh = cacQuyetDinh.reduce(
+    (s, q) => s + (q.loaiQuyetDinh === 'KHEN_THUONG' ? Number(q.soTien || 0) : -Number(q.soTien || 0)),
+    0,
+  );
   const chenhLech = phieu.thuongPhatKhac !== undefined ? Number(phieu.thuongPhatKhac) - tongQuyetDinh : 0;
 
   return (

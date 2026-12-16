@@ -43,6 +43,7 @@ function TrangHoSoCuaToi() {
 
   const luu = async (e) => {
     e.preventDefault();
+    if (dangGui) return;
     setDangGui(true);
     setLoiForm('');
     try {

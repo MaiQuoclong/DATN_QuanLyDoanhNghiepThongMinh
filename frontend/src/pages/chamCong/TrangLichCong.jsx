@@ -15,13 +15,15 @@ function TheChamCongHomNay({ homNay, onDaChamCong }) {
   const [dangGui, setDangGui] = useState(false);
   const [thongBao, setThongBao] = useState(null);
   const banGhi = homNay?.banGhi;
+  const caQuaDem = homNay?.caQuaDemChuaChot;
 
   const cham = async (loai) => {
+    if (dangGui) return;
     setDangGui(true);
     setThongBao(null);
     try {
       const kq = await goiApi.post(`/chamCong/${loai}`);
-      setThongBao({ loai: 'thanhCong', noiDung: kq.message });
+      setThongBao({ loai: 'thanhCong', noiDung: kq.data?.canhBao || kq.message });
       onDaChamCong();
     } catch (loi) {
       setThongBao({ loai: 'loi', noiDung: loi.message });
@@ -63,6 +65,11 @@ function TheChamCongHomNay({ homNay, onDaChamCong }) {
           </div>
         </div>
         <div className="hangNutPhai">
+          {!banGhi && caQuaDem && (
+            <NutBam bieuTuong={LogOut} bienThe="vang" disabled={dangGui} onClick={() => cham('checkOut')}>
+              Chốt ca hôm qua ({dinhDangGio(caQuaDem.gioVao)})
+            </NutBam>
+          )}
           {!banGhi && (
             <NutBam bieuTuong={LogIn} disabled={dangGui} onClick={() => cham('checkIn')}>
               Check-in

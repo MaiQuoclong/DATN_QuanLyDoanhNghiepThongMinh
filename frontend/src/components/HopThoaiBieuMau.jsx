@@ -7,7 +7,8 @@ import OChonNhanVien from './OChonNhanVien';
 // truong: [{ ten, nhan, kieu?: 'text'|'date'|'number'|'select'|'textarea'|'nhanVien'|'tep',
 //            chapNhan? (kieu 'tep': thuộc tính accept, giá trị trường là File hoặc ''),
 //            luaChon?: [{giaTri, nhan}] hoặc hàm (giaTriForm) => [...] khi lựa chọn phụ thuộc trường khác,
-//            locNhanVien? (kieu 'nhanVien', xem OChonNhanVien), batBuoc?, rongHet?, goiY?, ghiChu? }]
+//            locNhanVien? (kieu 'nhanVien', xem OChonNhanVien), batBuoc?, rongHet?, goiY?, ghiChu?,
+//            giaTriNhoNhat? (kieu 'number', mặc định 0; null = cho phép số âm) }]
 // loiNgoai: lỗi của trang phát sinh khi hộp thoại đang mở (để không bị lớp phủ che).
 // thongBaoTheoGiaTri?: (giaTri) => { loai: 'loi'|'canhBao'|'thanhCong', noiDung, khoaGui? } | null — thông báo động theo
 //   giá trị đang nhập (khoaGui = true thì khóa nút gửi; chỉ là gợi ý phía giao diện, backend vẫn kiểm tra).
@@ -40,6 +41,7 @@ function HopThoaiBieuMau({
       await onGui(giaTri);
     } catch (loiApi) {
       setLoi(loiApi.message ?? 'Có lỗi xảy ra');
+    } finally {
       setDangGui(false);
     }
   };
@@ -77,44 +79,53 @@ function HopThoaiBieuMau({
       {loiNgoai && loiNgoai !== loi && <div className="thongBao loi">{loiNgoai}</div>}
       {thongBaoDong && <div className={`thongBao ${thongBaoDong.loai}`}>{thongBaoDong.noiDung}</div>}
       <form id={formId} className="bieuMau" onSubmit={gui}>
-        {truong.map(({ ten, nhan, kieu = 'text', luaChon = [], locNhanVien, chapNhan, batBuoc, rongHet, goiY, ghiChu }) => (
-          <label key={ten} className={`truongForm ${rongHet || ['textarea', 'nhanVien', 'tep'].includes(kieu) ? 'rongHet' : ''}`}>
-            {nhan}
-            {batBuoc && ' *'}
-            {kieu === 'nhanVien' && <OChonNhanVien value={giaTri[ten]} onChange={doi(ten)} loc={locNhanVien} batBuoc={batBuoc} />}
-            {kieu === 'select' && (
-              <select value={giaTri[ten]} onChange={doi(ten)} required={batBuoc}>
-                <option value="">-- Chọn --</option>
-                {layLuaChon(luaChon, giaTri).map((lc) => (
-                  <option key={lc.giaTri} value={lc.giaTri}>
-                    {lc.nhan}
-                  </option>
-                ))}
-              </select>
-            )}
-            {kieu === 'textarea' && <textarea value={giaTri[ten]} onChange={doi(ten)} required={batBuoc} placeholder={goiY} />}
-            {kieu === 'tep' && (
-              <input
-                type="file"
-                accept={chapNhan}
-                required={batBuoc}
-                onChange={(e) => setGiaTri((cu) => ({ ...cu, [ten]: e.target.files?.[0] ?? '' }))}
-              />
-            )}
-            {!['select', 'textarea', 'nhanVien', 'tep'].includes(kieu) && (
-              <input
-                type={kieu}
-                value={giaTri[ten]}
-                onChange={doi(ten)}
-                required={batBuoc}
-                placeholder={goiY}
-                min={kieu === 'number' ? 0 : undefined}
-                step={kieu === 'number' ? 'any' : undefined}
-              />
-            )}
-            {ghiChu && <small className="chuPhu">{ghiChu}</small>}
-          </label>
-        ))}
+        {truong.map(
+          ({ ten, nhan, kieu = 'text', luaChon = [], locNhanVien, chapNhan, batBuoc, rongHet, goiY, ghiChu, giaTriNhoNhat = 0 }) => (
+            <label key={ten} className={`truongForm ${rongHet || ['textarea', 'nhanVien', 'tep'].includes(kieu) ? 'rongHet' : ''}`}>
+              {nhan}
+              {batBuoc && ' *'}
+              {kieu === 'nhanVien' && (
+                <OChonNhanVien
+                  value={giaTri[ten]}
+                  onChange={doi(ten)}
+                  loc={typeof locNhanVien === 'function' ? locNhanVien(giaTri) : locNhanVien}
+                  batBuoc={batBuoc}
+                />
+              )}
+              {kieu === 'select' && (
+                <select value={giaTri[ten]} onChange={doi(ten)} required={batBuoc}>
+                  <option value="">-- Chọn --</option>
+                  {layLuaChon(luaChon, giaTri).map((lc) => (
+                    <option key={lc.giaTri} value={lc.giaTri}>
+                      {lc.nhan}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {kieu === 'textarea' && <textarea value={giaTri[ten]} onChange={doi(ten)} required={batBuoc} placeholder={goiY} />}
+              {kieu === 'tep' && (
+                <input
+                  type="file"
+                  accept={chapNhan}
+                  required={batBuoc}
+                  onChange={(e) => setGiaTri((cu) => ({ ...cu, [ten]: e.target.files?.[0] ?? '' }))}
+                />
+              )}
+              {!['select', 'textarea', 'nhanVien', 'tep'].includes(kieu) && (
+                <input
+                  type={kieu}
+                  value={giaTri[ten]}
+                  onChange={doi(ten)}
+                  required={batBuoc}
+                  placeholder={goiY}
+                  min={kieu === 'number' && giaTriNhoNhat !== null ? giaTriNhoNhat : undefined}
+                  step={kieu === 'number' ? 'any' : undefined}
+                />
+              )}
+              {ghiChu && <small className="chuPhu">{ghiChu}</small>}
+            </label>
+          ),
+        )}
       </form>
     </HopThoai>
   );

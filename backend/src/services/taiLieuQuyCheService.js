@@ -2,7 +2,9 @@ const crypto = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
 const LoiUngDung = require('../utils/LoiUngDung');
+const { chayTransaction } = require('../config/ketNoiCsdl');
 const ghiNhatKy = require('../utils/ghiNhatKy');
+const nhatKyRepository = require('../repositories/nhatKyRepository');
 const taiLieuQuyCheRepository = require('../repositories/taiLieuQuyCheRepository');
 const aiClientService = require('./aiClientService');
 const { layDuoiTep } = require('../middlewares/taiTep');
@@ -189,8 +191,14 @@ async function taiLen(nguoiDung, { maTaiLieu, tieuDe }, tep, diaChiIP) {
 // Sau đó xóa vector: ai-service tắt thì chỉ cảnh báo, vector mồ côi được dọn ở lần lập chỉ mục kế tiếp
 // (taiLieuIdsHienCo) và trích dẫn của tài liệu không còn bản ghi bị lọc khi hỏi đáp.
 async function xoa(nguoiDung, id, diaChiIP) {
-  const taiLieu = await layTaiLieu(id);
-  if (!(await taiLieuQuyCheRepository.xoa(id))) throw new LoiUngDung(404, 'Không tìm thấy tài liệu quy chế');
+  // Khóa dòng tài liệu (FOR UPDATE) trong transaction để tuần tự hóa thao tác xóa/cập nhật đồng thời
+  const taiLieu = await chayTransaction(async (ketNoi) => {
+    const hienTai = await taiLieuQuyCheRepository.khoaTheoId(id, ketNoi);
+    if (!hienTai) throw new LoiUngDung(404, 'Không tìm thấy tài liệu quy chế');
+    await taiLieuQuyCheRepository.xoa(id, ketNoi);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'XOA_TAI_LIEU', diaChiIP ?? null, `${hienTai.maTaiLieu} (id ${id})`, ketNoi);
+    return hienTai;
+  });
   const tuyetDoi = giaiDuongDanTep(taiLieu.duongDanTep);
   if (tuyetDoi && !laTepMau(taiLieu.duongDanTep)) {
     try {
@@ -206,19 +214,17 @@ async function xoa(nguoiDung, id, diaChiIP) {
     if (!(loi instanceof LoiUngDung)) throw loi;
     canhBao = 'Đã xóa tài liệu nhưng chưa xóa được chỉ mục của Trợ lý AI; chỉ mục sẽ được dọn ở lần lập chỉ mục tiếp theo';
   }
-  await ghiNhatKy(nguoiDung.nguoiDungId, 'XOA_TAI_LIEU', diaChiIP, `${taiLieu.maTaiLieu} (id ${id})`);
   return { id, canhBao };
 }
 
 // S5: HR cập nhật phiên bản tệp mới (và tùy chọn đổi tiêu đề) trực tiếp trên cùng tài liệu, giữ nguyên maTaiLieu.
-// Ghi `.tmp` -> UPDATE -> rename -> xóa tệp cũ (nếu không phải tệp mẫu) -> lập lại chỉ mục Chroma.
+// Ghi `.tmp` -> transaction khóa FOR UPDATE + UPDATE + rename + nhật ký -> xóa tệp cũ (nếu không phải tệp mẫu) -> lập lại chỉ mục Chroma.
 async function capNhat(nguoiDung, id, body, tep, diaChiIP) {
   if (!nguoiDung.nhanVienId) {
     throw new LoiUngDung(403, 'Tài khoản chưa gắn hồ sơ nhân viên nên không thể cập nhật tài liệu');
   }
-  const taiLieuCu = await layTaiLieu(id);
-  const tieuDeMoi = typeof body?.tieuDe === 'string' && body.tieuDe.trim() ? body.tieuDe.trim() : taiLieuCu.tieuDe;
-  if (tieuDeMoi.length > 255) throw new LoiUngDung(400, 'Tiêu đề tối đa 255 ký tự');
+  const tieuDeGui = typeof body?.tieuDe === 'string' && body.tieuDe.trim() ? body.tieuDe.trim() : null;
+  if (tieuDeGui && tieuDeGui.length > 255) throw new LoiUngDung(400, 'Tiêu đề tối đa 255 ký tự');
 
   const duongDanMoi = `${crypto.randomUUID()}${tep.duoiTep}`;
   const tuyetDoiMoi = giaiDuongDanTep(duongDanMoi);
@@ -226,32 +232,39 @@ async function capNhat(nguoiDung, id, body, tep, diaChiIP) {
   const tepTam = `${tuyetDoiMoi}.tmp`;
   await fs.writeFile(tepTam, tep.buffer, { flag: 'wx' });
 
+  let taiLieuCu;
+  let taiLieuMoi;
+  let daRename = false;
   try {
-    const soDong = await taiLieuQuyCheRepository.capNhat(id, {
-      tieuDe: tieuDeMoi,
-      duongDanTep: duongDanMoi,
-      nguoiTaiLenId: nguoiDung.nhanVienId,
+    const ketQua = await chayTransaction(async (ketNoi) => {
+      const cu = await taiLieuQuyCheRepository.khoaTheoId(id, ketNoi);
+      if (!cu) throw new LoiUngDung(404, 'Không tìm thấy tài liệu quy chế');
+      const tieuDeMoi = tieuDeGui ?? cu.tieuDe;
+      await taiLieuQuyCheRepository.capNhat(
+        id,
+        {
+          tieuDe: tieuDeMoi,
+          duongDanTep: duongDanMoi,
+          nguoiTaiLenId: nguoiDung.nhanVienId,
+        },
+        ketNoi,
+      );
+      await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'CAP_NHAT_TAI_LIEU', diaChiIP ?? null, `${cu.maTaiLieu} (id ${id})`, ketNoi);
+      const moi = await taiLieuQuyCheRepository.layTheoId(id, ketNoi);
+      // Đặt fs.rename ở bước cuối cùng của transaction + cờ daRename để retry deadlock không gặp ENOENT
+      if (!daRename) {
+        await fs.rename(tepTam, tuyetDoiMoi);
+        daRename = true;
+      }
+      return { cu, moi };
     });
-    if (!soDong) {
-      await fs.rm(tepTam, { force: true });
-      throw new LoiUngDung(404, 'Không tìm thấy tài liệu quy chế');
-    }
+    taiLieuCu = ketQua.cu;
+    taiLieuMoi = ketQua.moi;
   } catch (loi) {
-    await fs.rm(tepTam, { force: true });
+    await Promise.allSettled([fs.rm(tepTam, { force: true }), fs.rm(tuyetDoiMoi, { force: true })]);
     throw loi;
   }
-  try {
-    await fs.rename(tepTam, tuyetDoiMoi);
-  } catch (loi) {
-    // Khôi phục đường dẫn tệp cũ nếu rename lỗi
-    await taiLieuQuyCheRepository.capNhat(id, {
-      tieuDe: taiLieuCu.tieuDe,
-      duongDanTep: taiLieuCu.duongDanTep,
-      nguoiTaiLenId: taiLieuCu.nguoiTaiLenId,
-    });
-    await fs.rm(tepTam, { force: true });
-    throw loi;
-  }
+
   const tuyetDoiCu = giaiDuongDanTep(taiLieuCu.duongDanTep);
   if (tuyetDoiCu && !laTepMau(taiLieuCu.duongDanTep)) {
     try {
@@ -260,8 +273,6 @@ async function capNhat(nguoiDung, id, body, tep, diaChiIP) {
       console.error(`[taiLieuQuyChe] Không xóa được tệp cũ ${taiLieuCu.duongDanTep}: ${loi.message}`);
     }
   }
-  await ghiNhatKy(nguoiDung.nguoiDungId, 'CAP_NHAT_TAI_LIEU', diaChiIP, `${taiLieuCu.maTaiLieu} (id ${id})`);
-  const taiLieuMoi = await layTaiLieu(id);
 
   let chiMuc = null;
   let canhBao = null;

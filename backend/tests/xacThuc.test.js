@@ -629,3 +629,37 @@ describe('xacThucJwt + phanQuyen cho 5 vai trò (router thử)', () => {
     }
   });
 });
+
+describe('C2.2: Khóa tạm theo tài khoản khi đăng nhập sai nhiều lần liên tiếp', () => {
+  afterEach(async () => {
+    delete process.env.BAT_KHOA_TAM_DANG_NHAP;
+    await pool.execute(
+      "DELETE FROM nhatkyhethong WHERE id > ? AND nguoiDungId = ? AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA', 'RESET_MAT_KHAU_TAM', 'MO_KHOA_TAI_KHOAN')",
+      [idNhatKyMoc, ID_NHANVIEN2],
+    );
+  });
+
+  test('sai >= 10 lần trong 15 phút bị chặn 429, chỉ ghi 1 dòng DANG_NHAP_TAM_KHOA, và tự mở sau mốc reset', async () => {
+    process.env.BAT_KHOA_TAM_DANG_NHAP = '1';
+    for (let i = 0; i < 10; i += 1) {
+      await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (?, 'DANG_NHAP_THAT_BAI', 'test')", [
+        ID_NHANVIEN2,
+      ]);
+    }
+    const biKhoa1 = await dangNhap('nhanvien2', MAT_KHAU);
+    expect(biKhoa1.status).toBe(429);
+    expect(biKhoa1.body.message).toMatch(/tạm thời bị khóa/i);
+
+    // Gọi lần nữa vẫn bị 429 nhưng không spam thêm bản ghi DANG_NHAP_TAM_KHOA
+    const biKhoa2 = await dangNhap('nhanvien2', MAT_KHAU);
+    expect(biKhoa2.status).toBe(429);
+    expect(await demNhatKy(ID_NHANVIEN2, 'DANG_NHAP_TAM_KHOA')).toBe(1);
+
+    // Sau khi có mốc MO_KHOA_TAI_KHOAN (hoặc RESET_MAT_KHAU_TAM), bộ đếm sai được đặt lại
+    await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (?, 'MO_KHOA_TAI_KHOAN', 'test')", [
+      ID_NHANVIEN2,
+    ]);
+    const moLai = await dangNhap('nhanvien2', MAT_KHAU);
+    expect(moLai.status).toBe(200);
+  });
+});

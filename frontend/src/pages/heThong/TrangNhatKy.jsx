@@ -4,15 +4,15 @@ import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import PhanTrang from '../../components/PhanTrang';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
-import { NHAN_HANH_DONG } from '../../utils/nhanHanhDong';
+import useThamSo from '../../hooks/useThamSo';
 
-const COT = [
+const taoCot = (nhanHanhDong) => [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
   { khoa: 'tenDangNhap', tieuDe: 'Tài khoản', hienThi: (d) => d.tenDangNhap ?? '—' },
   {
     khoa: 'hanhDong',
     tieuDe: 'Hành động',
-    hienThi: (d) => (NHAN_HANH_DONG[d.hanhDong] ? `${NHAN_HANH_DONG[d.hanhDong]} (${d.hanhDong})` : d.hanhDong),
+    hienThi: (d) => (nhanHanhDong[d.hanhDong] ? `${nhanHanhDong[d.hanhDong]} (${d.hanhDong})` : d.hanhDong),
   },
   { khoa: 'chiTiet', tieuDe: 'Chi tiết', sapXep: false, hienThi: (d) => d.chiTiet ?? '—' },
   { khoa: 'diaChiIP', tieuDe: 'IP' },
@@ -22,6 +22,7 @@ const COT = [
 function TrangNhatKy() {
   const { nguoiDung } = useXacThuc();
   const laAdmin = nguoiDung?.vaiTro?.includes('Admin');
+  const nhanHanhDong = useThamSo()?.nhanHanhDong ?? {};
   const [loc, setLoc] = useState({ tuKhoa: '', hanhDong: '', nguoiDungId: '', tuNgay: '', denNgay: '' });
   const [dsTaiKhoan, setDsTaiKhoan] = useState([]);
   const [trang, setTrang] = useState(1);
@@ -30,10 +31,20 @@ function TrangNhatKy() {
 
   useEffect(() => {
     if (!laAdmin) return;
-    goiApi
-      .get('/nguoiDung', { params: { trang: 1, kichThuoc: 200 } })
-      .then((kq) => setDsTaiKhoan(kq.data?.items ?? []))
-      .catch(() => {});
+    // Rà soát B8: API phân trang tối đa 100 dòng/trang → tải lần lượt đủ mọi trang để lọc được mọi tài khoản
+    let daHuy = false;
+    (async () => {
+      const tatCa = [];
+      for (let trangTai = 1; ; trangTai += 1) {
+        const kq = await goiApi.get('/nguoiDung', { params: { trang: trangTai, kichThuoc: 100 } });
+        tatCa.push(...(kq.data?.items ?? []));
+        if (!kq.data?.items?.length || tatCa.length >= (kq.data?.phanTrang?.tongSo ?? 0)) break;
+      }
+      if (!daHuy) setDsTaiKhoan(tatCa);
+    })().catch(() => {});
+    return () => {
+      daHuy = true;
+    };
   }, [laAdmin]);
 
   const tai = useCallback(() => {
@@ -74,7 +85,7 @@ function TrangNhatKy() {
         />
         <select className="oLoc" value={loc.hanhDong} onChange={doi('hanhDong')} title="Lọc theo hành động">
           <option value="">Tất cả hành động</option>
-          {Object.entries(NHAN_HANH_DONG).map(([ma, nhan]) => (
+          {Object.entries(nhanHanhDong).map(([ma, nhan]) => (
             <option key={ma} value={ma}>
               {nhan} ({ma})
             </option>
@@ -95,7 +106,12 @@ function TrangNhatKy() {
         <input type="date" className="oLoc" value={loc.denNgay} onChange={doi('denNgay')} title="Đến ngày" />
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
-      <BangDuLieu cot={COT} duLieu={ketQua?.items ?? []} dangTai={ketQua === null && !loi} thongBaoRong="Không có bản ghi" />
+      <BangDuLieu
+        cot={taoCot(nhanHanhDong)}
+        duLieu={ketQua?.items ?? []}
+        dangTai={ketQua === null && !loi}
+        thongBaoRong="Không có bản ghi"
+      />
       <PhanTrang phanTrang={ketQua?.phanTrang} onDoiTrang={setTrang} />
     </div>
   );

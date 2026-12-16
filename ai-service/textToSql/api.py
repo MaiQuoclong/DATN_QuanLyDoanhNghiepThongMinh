@@ -3,6 +3,8 @@
 POST /noiBo/baoCao/truyVan: cheDoPhamVi + phongBanIds do Express tính từ JWT (không tin câu hỏi).
 """
 
+from datetime import date
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -25,6 +27,10 @@ class YeuCauTruyVan(BaseModel):
 def truyVan(yeuCau: YeuCauTruyVan):
     if not yeuCau.cauHoi.strip():
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
+    try:
+        date.fromisoformat(yeuCau.ngayHienTai)
+    except ValueError as loi:
+        raise HTTPException(status_code=400, detail="Ngày hiện tại không hợp lệ") from loi
     try:
         data = xuLyBaoCao(
             yeuCau.cauHoi,

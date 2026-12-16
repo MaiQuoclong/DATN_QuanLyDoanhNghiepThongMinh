@@ -11,7 +11,7 @@ import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
-import { dinhDangThoiGian, dinhDangTien, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
+import { dinhDangThoiGian, dinhDangTien, locThamSo, ngayHomNay, thanhLuaChon } from '../../utils/dinhDang';
 import { NHAN_LOAI_KTKL } from './TrangQuyetDinh';
 import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
 
@@ -43,7 +43,11 @@ const truongDeXuat = ({ coNhanVien, dsNguoiKy, boQuaNhanVienId }) => [
           nhan: 'Nhân viên',
           kieu: 'nhanVien',
           batBuoc: true,
-          locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+          locNhanVien: (g) => ({
+            // E6: Khen thưởng cho phép chọn cả NV TAM_NGHI (thành tích kỳ trước); Kỷ luật chỉ THU_VIEC/CHINH_THUC
+            trangThai: g.loaiDeXuat === 'KY_LUAT' ? ['THU_VIEC', 'CHINH_THUC'] : ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'],
+            ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}),
+          }),
         },
       ]
     : []),
@@ -61,8 +65,8 @@ const khacGoc = (goc) => (k, v) => (k === 'soTienDeXuat' ? Number(v || 0) !== Nu
 function TrangDeXuat() {
   const { nguoiDung } = useXacThuc();
   const coHoSo = Boolean(nguoiDung?.nhanVienId);
-  const laHR = nguoiDung.vaiTro.includes('HR');
-  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const laHR = nguoiDung.vaiTro.includes('HR') && coHoSo;
+  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc') && coHoSo;
   const duocTao = coHoSo && (laHR || nguoiDung.vaiTro.some((v) => ['quanLy', 'giamDoc'].includes(v)));
   const [kq, setKq] = useState(null);
   const [tuKhoa, setTuKhoa] = useState('');
@@ -338,8 +342,8 @@ function TrangDeXuat() {
         <HopThoaiBieuMau
           tieuDe={`Ký quyết định từ đề xuất #${dangXem.id}`}
           moTa={`${NHAN_LOAI_KTKL[dangXem.loaiDeXuat]} ${dinhDangTien(dangXem.soTienDeXuat)} cho ${dangXem.maNhanVien} - ${dangXem.hoVaTen}.`}
-          giaTriBanDau={{ ngayBanHanh: new Date().toLocaleDateString('en-CA') }}
-          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || new Date().toLocaleDateString('en-CA'), thongTinThang)}
+          giaTriBanDau={{ ngayBanHanh: ngayHomNay() }}
+          thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh || ngayHomNay(), thongTinThang)}
           truong={[
             { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true },
             { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN', rongHet: true },
@@ -347,8 +351,14 @@ function TrangDeXuat() {
           ]}
           nhanNutGui="Ký và ban hành"
           onGui={async (g) => {
-            // Gửi kèm phiên bản đã xem: HR vừa chỉnh nội dung thì backend trả 409, không ký nội dung chưa xem
-            const r = await goiApi.post(`/deXuatKhenThuongKyLuat/${dangXem.id}/ky`, { ...locThamSo(g), ngayCapNhat: dangXem.ngayCapNhat });
+            // C6.1: Gửi kèm ngayCapNhat + nội dung cốt lõi đã xem để chặn race condition trong cùng 1 giây DATETIME
+            const r = await goiApi.post(`/deXuatKhenThuongKyLuat/${dangXem.id}/ky`, {
+              ...locThamSo(g),
+              ngayCapNhat: dangXem.ngayCapNhat,
+              soTienDaXem: dangXem.soTienDeXuat,
+              tieuDeDaXem: dangXem.tieuDe,
+              loaiDeXuatDaXem: dangXem.loaiDeXuat,
+            });
             xong([r.message, r.data.canhBao].filter(Boolean).join('. '));
           }}
           onDong={() => setCheDo(null)}

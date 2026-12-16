@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import goiApi from '../../services/goiApi';
 import { Link } from 'react-router-dom';
 import { Check, Pencil, X } from 'lucide-react';
 import NutBam from '../NutBam';
@@ -34,15 +35,26 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
   const [dangSua, setDangSua] = useState(false);
   const [banSua, setBanSua] = useState(null);
   const [loi, setLoi] = useState('');
+  const [dsLoaiNghi, setDsLoaiNghi] = useState([]);
   const { loai, thamSo, trangThai, ketQua } = banNhap;
   const laNghiPhep = loai === 'NGHI_PHEP';
+  // Sau khi gửi: hiển thị dữ liệu thực đã gửi (người dùng có thể đã sửa trên thẻ)
+  const tsHienThi = { ...thamSo, ...(ketQua?.thamSoDaGui ?? {}) };
   const [nhanTrangThai, maMau] = NHAN_TRANG_THAI[trangThai] ?? [trangThai, 'BAN_NHAP'];
 
   const moSua = () => {
     setLoi('');
+    // Rà soát G1: cho đổi loại nghỉ ngay trên thẻ (danh sách loại đang áp dụng)
+    if (laNghiPhep && !dsLoaiNghi.length) {
+      goiApi
+        .get('/loaiNghiPhep', { params: { trangThai: 'DANG_AP_DUNG' } })
+        .then((kq) => setDsLoaiNghi(kq.data ?? []))
+        .catch(() => setDsLoaiNghi([]));
+    }
     setBanSua(
       laNghiPhep
         ? {
+            maLoaiNghiPhep: thamSo.maLoaiNghiPhep ?? '',
             ngayBatDau: thamSo.ngayBatDau ?? '',
             ngayKetThuc: thamSo.ngayKetThuc ?? '',
             nuaNgay: Boolean(thamSo.nuaNgay),
@@ -63,10 +75,13 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
     let thamSoChinhSua;
     if (dangSua && banSua) {
       if (laNghiPhep) {
-        if (!banSua.ngayBatDau || !banSua.ngayKetThuc) return setLoi('Vui lòng chọn đầy đủ từ ngày và đến ngày');
+        if (!banSua.ngayBatDau || (!banSua.nuaNgay && !banSua.ngayKetThuc)) {
+          return setLoi('Vui lòng chọn đầy đủ từ ngày và đến ngày');
+        }
         if (!banSua.nuaNgay && banSua.ngayKetThuc < banSua.ngayBatDau) return setLoi('Đến ngày không được trước từ ngày');
         if (banSua.lyDo.trim().length < 5) return setLoi('Lý do cần tối thiểu 5 ký tự');
         thamSoChinhSua = {
+          ...(banSua.maLoaiNghiPhep ? { maLoaiNghiPhep: banSua.maLoaiNghiPhep } : {}),
           ngayBatDau: banSua.ngayBatDau,
           ngayKetThuc: banSua.nuaNgay ? banSua.ngayBatDau : banSua.ngayKetThuc,
           nuaNgay: Boolean(banSua.nuaNgay),
@@ -117,7 +132,26 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
       {dangSua && banSua && trangThai === 'CHO_XAC_NHAN' ? (
         laNghiPhep ? (
           <>
-            <DongThongTin nhan="Loại nghỉ">{banNhap.tenLoai ?? thamSo.maLoaiNghiPhep}</DongThongTin>
+            <DongThongTin nhan="Loại nghỉ">
+              {dsLoaiNghi.length ? (
+                <select
+                  className="oNhapXemTruoc"
+                  value={banSua.maLoaiNghiPhep}
+                  onChange={(e) => setBanSua((s) => ({ ...s, maLoaiNghiPhep: e.target.value }))}
+                >
+                  {!dsLoaiNghi.some((l) => l.maLoai === banSua.maLoaiNghiPhep) && (
+                    <option value={banSua.maLoaiNghiPhep}>{banNhap.tenLoai ?? banSua.maLoaiNghiPhep}</option>
+                  )}
+                  {dsLoaiNghi.map((l) => (
+                    <option key={l.maLoai} value={l.maLoai}>
+                      {l.tenLoai}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                (banNhap.tenLoai ?? thamSo.maLoaiNghiPhep)
+              )}
+            </DongThongTin>
             <DongThongTin nhan="Từ ngày">
               <input
                 type="date"
@@ -200,21 +234,25 @@ function TheXemTruocDon({ banNhap, onXacNhan, onHuy }) {
         )
       ) : laNghiPhep ? (
         <>
-          <DongThongTin nhan="Loại nghỉ">{banNhap.tenLoai ?? thamSo.maLoaiNghiPhep}</DongThongTin>
+          <DongThongTin nhan="Loại nghỉ">
+            {tsHienThi.maLoaiNghiPhep !== thamSo.maLoaiNghiPhep
+              ? (dsLoaiNghi.find((l) => l.maLoai === tsHienThi.maLoaiNghiPhep)?.tenLoai ?? tsHienThi.maLoaiNghiPhep)
+              : (banNhap.tenLoai ?? thamSo.maLoaiNghiPhep)}
+          </DongThongTin>
           <DongThongTin nhan="Thời gian">
-            {ngayKemThu(thamSo.ngayBatDau)}
-            {thamSo.ngayKetThuc !== thamSo.ngayBatDau && ` → ${ngayKemThu(thamSo.ngayKetThuc)}`}
-            {thamSo.nuaNgay && ' (nửa ngày)'}
+            {ngayKemThu(tsHienThi.ngayBatDau)}
+            {tsHienThi.ngayKetThuc !== tsHienThi.ngayBatDau && ` → ${ngayKemThu(tsHienThi.ngayKetThuc)}`}
+            {tsHienThi.nuaNgay && ' (nửa ngày)'}
           </DongThongTin>
           {banNhap.soNgayNghi !== undefined && <DongThongTin nhan="Số ngày dự kiến">{banNhap.soNgayNghi}</DongThongTin>}
-          <DongThongTin nhan="Lý do">{thamSo.lyDo}</DongThongTin>
+          <DongThongTin nhan="Lý do">{tsHienThi.lyDo}</DongThongTin>
         </>
       ) : (
         <>
-          <DongThongTin nhan="Ngày">{ngayKemThu(thamSo.ngayCanDieuChinh)}</DongThongTin>
-          {thamSo.gioVaoDeXuat && <DongThongTin nhan="Giờ vào">{thamSo.gioVaoDeXuat}</DongThongTin>}
-          {thamSo.gioRaDeXuat && <DongThongTin nhan="Giờ ra">{thamSo.gioRaDeXuat}</DongThongTin>}
-          <DongThongTin nhan="Lý do">{thamSo.lyDoGiaiTrinh}</DongThongTin>
+          <DongThongTin nhan="Ngày">{ngayKemThu(tsHienThi.ngayCanDieuChinh)}</DongThongTin>
+          {tsHienThi.gioVaoDeXuat && <DongThongTin nhan="Giờ vào">{tsHienThi.gioVaoDeXuat}</DongThongTin>}
+          {tsHienThi.gioRaDeXuat && <DongThongTin nhan="Giờ ra">{tsHienThi.gioRaDeXuat}</DongThongTin>}
+          <DongThongTin nhan="Lý do">{tsHienThi.lyDoGiaiTrinh}</DongThongTin>
         </>
       )}
       {!dangSua && laNghiPhep && banNhap.soNgayNghi === 0 && trangThai === 'CHO_XAC_NHAN' && (

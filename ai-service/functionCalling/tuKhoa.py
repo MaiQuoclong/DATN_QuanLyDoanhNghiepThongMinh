@@ -43,12 +43,26 @@ CUM_TU_TAO_DON = (
     "nghi k luong",
     "nghi ko luong",
     "khong di lam duoc",
+    # Rà soát G4: cách nói thường gặp bị sót trước đây
+    "quen quet",
+    "quet the",
+    "cham van tay",
+    "may cham cong",
+    "nghi ca ngay",
+    "xin ve som",
+    "xin di muon",
+    "dang ky phep",
+    "dk nghi",
 )
+# "off" kiểu nói tắt ("xin off mai", "cho em off chiều nay") — dùng ranh giới từ để không khớp "office"
+# "nghỉ (buổi) sáng/chiều" — loại "suy nghĩ sáng/chiều" sau khi bỏ dấu
+MAU_NGHI_BUOI = re.compile(r"(?<!suy )\bnghi (buoi )?(sang|chieu)\b|\bnghi buoi\b")
+MAU_XIN_OFF = re.compile(r"\b(xin|cho (em|minh|toi)|muon|can) off\b|\boff (mai|ngay|chieu|sang|hom|thu|tuan|\d)")
 # "nghỉ" kèm mốc thời gian ("mai tôi nghỉ", "nghỉ thứ 2 tuần sau", "nghỉ từ 20 đến 22/12", "nghỉ 15/12")
 MAU_NGHI_CO_NGAY = re.compile(
     r"\bnghi\b.*\b(mai|ngay mai|hom nay|thu [2-7]|thu hai|thu ba|thu tu|thu nam|thu sau|thu bay|chu nhat|"
-    r"tuan (sau|toi)|thang (sau|toi)|tu ngay|tu \d|\d{1,2}/\d{1,2}|\d+ ngay)\b"
-    r"|\b(mai|ngay mai|hom nay|tuan sau|thu [2-7])\b.*\bnghi\b"
+    r"tuan (sau|toi|nay)|thang (sau|toi)|tu ngay|tu \d|\d{1,2}/\d{1,2}|\d+ ngay|sang nay|chieu nay|sang mai|chieu mai)\b"
+    r"|\b(mai|ngay mai|hom nay|tuan sau|thu [2-7]|sang mai|chieu mai|chieu nay)\b.*\bnghi\b"
 )
 
 # Yêu cầu Trợ lý không được làm (chặn cứng, không dựa vào việc LLM tự từ chối): soạn đơn hộ người khác,
@@ -86,7 +100,12 @@ def boDau(vanBan: str) -> str:
 
 def coYDinhTaoDon(cauHoi: str) -> bool:
     chuan = boDau(cauHoi)
-    return any(cum in chuan for cum in CUM_TU_TAO_DON + CUM_TU_QUY_PHEP) or bool(MAU_NGHI_CO_NGAY.search(chuan))
+    return (
+        any(cum in chuan for cum in CUM_TU_TAO_DON + CUM_TU_QUY_PHEP)
+        or bool(MAU_NGHI_CO_NGAY.search(chuan))
+        or bool(MAU_XIN_OFF.search(chuan))
+        or bool(MAU_NGHI_BUOI.search(chuan))
+    )
 
 
 CUM_TU_YEU_CAU_NGHI = ("xin nghi", "muon nghi", "can nghi", "dang ky nghi", "tao don nghi", "lam don nghi", "viet don nghi", "nop don nghi")
@@ -107,7 +126,7 @@ MAU_HUY_DANG_DO = re.compile(
 
 def laYeuCauHuyDangDo(cauHoi: str) -> bool:
     """Người dùng muốn thoát luồng đang hỏi lại/soạn đơn dở dang."""
-    chuan = boDau(cauHoi)
+    chuan = re.sub(r"[.!?,;:\s]+$", "", boDau(cauHoi))
     return bool(MAU_HUY_DANG_DO.search(chuan)) or chuan in {"thoi", "huy", "bo qua", "khong", "khong tao"}
 
 

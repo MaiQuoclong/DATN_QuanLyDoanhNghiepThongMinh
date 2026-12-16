@@ -1,40 +1,23 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const hopDongRepository = require('../repositories/hopDongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const luongService = require('./luongService');
 const { LOAI_HOP_DONG } = require('../utils/trangThai');
+const { ngayHomNayCong, congThang, ngayDauThangSau } = require('../utils/ngayThang');
+const { HANH_DONG_HOP_DONG, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, chiTietHopDong, chiTietDoiTrangThaiLamViec } = require('../utils/mauNhatKy');
 
 // Bộ luật Lao động 2019: thử việc tối đa 180 ngày (Điều 25), hợp đồng xác định thời hạn tối đa 36 tháng (Điều 20)
 const SO_NGAY_THU_VIEC_TOI_DA = 180;
 const SO_THANG_XAC_DINH_TOI_DA = 36;
 const SO_NGAY_BAT_DAU_TRUOC_TOI_DA = 180; // ngày bắt đầu không quá nửa năm sau hôm nay
 
-function ngayHomNayCong(soNgay = 0) {
-  const ngay = new Date();
-  ngay.setDate(ngay.getDate() + soNgay);
-  return ngay.toLocaleDateString('sv-SE'); // YYYY-MM-DD theo giờ máy chủ
-}
-
 function congNgay(ngay, soNgay) {
   const d = new Date(`${ngay}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + soNgay);
   return d.toISOString().slice(0, 10);
-}
-
-// Cộng tháng, ngày cuối tháng không tồn tại thì lùi về ngày cuối của tháng đích (31/01 + 1 tháng = 28/02)
-function congThang(ngay, soThang) {
-  const [nam, thang, ngayTrongThang] = ngay.split('-').map(Number);
-  const tongThang = thang - 1 + soThang;
-  const namMoi = nam + Math.floor(tongThang / 12);
-  const thangMoi = (tongThang % 12) + 1;
-  const ngayCuoiThang = new Date(Date.UTC(namMoi, thangMoi, 0)).getUTCDate();
-  return `${namMoi}-${String(thangMoi).padStart(2, '0')}-${String(Math.min(ngayTrongThang, ngayCuoiThang)).padStart(2, '0')}`;
-}
-
-function ngayDauThangSau(ngay) {
-  return `${congThang(ngay, 1).slice(0, 7)}-01`;
 }
 
 function xemToanCongTy(vaiTro) {
@@ -114,7 +97,7 @@ async function ghiDauVet(nguoiDung, { hopDongCu, hopDongMoi, hanhDongLichSu, han
     nguoiDung.nguoiDungId,
     hanhDongNhatKy,
     diaChiIP,
-    `${hopDongMoi.maHopDong} (${hopDongMoi.maNhanVien}): ${chiTiet}${lyDo ? `. Lý do: ${lyDo}` : ''}`,
+    chiTietHopDong(hopDongMoi.maHopDong, hopDongMoi.maNhanVien, `${chiTiet}${lyDo ? `. Lý do: ${lyDo}` : ''}`),
     ketNoi,
   );
 }
@@ -213,6 +196,14 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
         throw new LoiUngDung(409, 'Nhân viên đã là nhân viên chính thức, không thể lập hợp đồng thử việc');
       }
       if (ngayBatDau < nhanVien.ngayVaoLam) throw new LoiUngDung(400, 'Ngày bắt đầu hợp đồng không được trước ngày vào làm');
+      const canChuyenChinhThuc = nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && body.chuyenChinhThuc === true;
+      // C3.2: kiểm tra trước khi lấy mã & INSERT để không giữ gap lock / hao AUTO_INCREMENT khi từ chối
+      if (canChuyenChinhThuc && ngayBatDau > ngayHomNayCong(0)) {
+        throw new LoiUngDung(
+          400,
+          'Chỉ có thể chuyển sang chính thức ngay khi hợp đồng đã bắt đầu hiệu lực (ngày bắt đầu không sau hôm nay)',
+        );
+      }
       await chanChongLan(nhanVienId, ngayBatDau, ngayKetThuc, null, ketNoi);
 
       const nam = ngayBatDau.slice(0, 4);
@@ -228,14 +219,14 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
         duongDanFileHopDong: body.duongDanFileHopDong?.trim() || null,
       };
       const idMoi = await hopDongRepository.them(hopDong, ketNoi);
-      // H2: nếu nhân viên đang THU_VIEC và ký hợp đồng chính thức có cờ chuyenChinhThuc -> tự chuyển sang CHINH_THUC
-      if (nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && body.chuyenChinhThuc === true) {
+      // H2 & C3.2: nếu nhân viên đang THU_VIEC và ký hợp đồng chính thức có cờ chuyenChinhThuc -> chuyển sang CHINH_THUC
+      if (canChuyenChinhThuc) {
         await nhanVienRepository.capNhat(nhanVienId, { trangThaiLamViec: 'CHINH_THUC' }, ketNoi);
         await nhatKyRepository.themNhatKy(
           nguoiDung.nguoiDungId,
-          'DOI_TRANG_THAI_LAM_VIEC',
+          HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
           diaChiIP,
-          `${nhanVien.maNhanVien}: THU_VIEC -> CHINH_THUC (ký hợp đồng ${hopDong.maHopDong})`,
+          chiTietDoiTrangThaiLamViec(nhanVien.maNhanVien, 'THU_VIEC', 'CHINH_THUC', ` (ký hợp đồng ${hopDong.maHopDong})`),
           ketNoi,
         );
       }
@@ -245,7 +236,7 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
           hopDongCu: null,
           hopDongMoi: { ...hopDong, id: idMoi, trangThai: 'HIEU_LUC', maNhanVien: nhanVien.maNhanVien },
           hanhDongLichSu: 'TAO_MOI',
-          hanhDongNhatKy: 'THEM_HOP_DONG',
+          hanhDongNhatKy: HANH_DONG_HOP_DONG.TAO_MOI,
           lyDo: body.lyDo?.trim() || null,
           chiTiet: `${loaiHopDong} ${ngayBatDau} -> ${ngayKetThuc ?? 'không thời hạn'}`,
         },
@@ -280,7 +271,7 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ngayKetThuc: ngayKetThucMoi, trangThai: 'HIEU_LUC' },
         hanhDongLichSu: 'GIA_HAN',
-        hanhDongNhatKy: 'GIA_HAN_HOP_DONG',
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.GIA_HAN,
         lyDo: lyDo?.trim() || null,
         chiTiet: `ngày kết thúc ${hopDong.ngayKetThuc} -> ${ngayKetThucMoi}`,
       },
@@ -294,6 +285,8 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
 
 // Điều chỉnh lương cơ bản, phụ cấp, file đính kèm của hợp đồng đang hiệu lực (phụ lục hợp đồng)
 async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
+  const lyDoSach = typeof body?.lyDo === 'string' ? body.lyDo.trim() : '';
+  if (!lyDoSach) throw new LoiUngDung(400, 'Lý do điều chỉnh hợp đồng không được để trống');
   const canhBao = await chayTransaction(async (ketNoi) => {
     const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
     if (hopDong.trangThai !== 'HIEU_LUC') throw new LoiUngDung(409, 'Chỉ điều chỉnh được hợp đồng đang hiệu lực');
@@ -317,7 +310,7 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
         moTa.push('duongDanFileHopDong: đã thay đổi');
       }
     }
-    if (moTa.length === 0) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (moTa.length === 0) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
 
     await hopDongRepository.capNhat(id, truong, ketNoi);
     await ghiDauVet(
@@ -326,8 +319,8 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ...truong },
         hanhDongLichSu: 'DIEU_CHINH',
-        hanhDongNhatKy: 'DIEU_CHINH_HOP_DONG',
-        lyDo: body.lyDo.trim(),
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.DIEU_CHINH,
+        lyDo: lyDoSach,
         chiTiet: moTa.join('; '),
       },
       diaChiIP,
@@ -340,9 +333,13 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
 
 // Chấm dứt: ngày chấm dứt thành ngày kết thúc thực tế của hợp đồng
 async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
+  const lyDoSach = typeof lyDo === 'string' ? lyDo.trim() : '';
+  if (!lyDoSach) throw new LoiUngDung(400, 'Lý do chấm dứt hợp đồng không được để trống');
   const canhBao = await chayTransaction(async (ketNoi) => {
     const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
     if (hopDong.trangThai === 'DA_CHAM_DUT') throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt trước đó');
+    // C3.1: đồng nhất với giaHanHopDong & dieuChinhHopDong — không chấm dứt hợp đồng đã hết hạn
+    if (hopDong.trangThai === 'HET_HAN') throw new LoiUngDung(409, 'Hợp đồng đã hết hạn, không thể chấm dứt');
     if (ngayChamDut < hopDong.ngayBatDau) throw new LoiUngDung(400, 'Ngày chấm dứt không được trước ngày bắt đầu hợp đồng');
     if (hopDong.ngayKetThuc && ngayChamDut > hopDong.ngayKetThuc) {
       throw new LoiUngDung(400, 'Ngày chấm dứt không được sau ngày kết thúc hợp đồng');
@@ -358,8 +355,8 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
         hopDongCu: hopDong,
         hopDongMoi: { ...hopDong, ngayKetThuc: ngayChamDut, trangThai: 'DA_CHAM_DUT' },
         hanhDongLichSu: 'CHAM_DUT',
-        hanhDongNhatKy: 'CHAM_DUT_HOP_DONG',
-        lyDo: lyDo.trim(),
+        hanhDongNhatKy: HANH_DONG_HOP_DONG.CHAM_DUT,
+        lyDo: lyDoSach,
         chiTiet: `chấm dứt từ ${ngayChamDut}`,
       },
       diaChiIP,

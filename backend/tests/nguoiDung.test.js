@@ -443,9 +443,9 @@ describe('PUT /api/v1/nguoiDung/:id/vaiTro', () => {
     const rong = await goi('put', `/nguoiDung/${kq.insertId}/vaiTro`, token).send({ vaiTro: [] });
     expect(rong.status).toBe(400);
     expect(await layVaiTro(kq.insertId)).toEqual(['giamDoc']);
-    const ok = await goi('put', `/nguoiDung/${kq.insertId}/vaiTro`, token).send({ vaiTro: ['HR'] });
+    const ok = await goi('put', `/nguoiDung/${kq.insertId}/vaiTro`, token).send({ vaiTro: ['quanLy'] });
     expect(ok.status).toBe(200);
-    expect(await layVaiTro(kq.insertId)).toEqual(['HR']); // không có hồ sơ -> không thêm nhanVien
+    expect(await layVaiTro(kq.insertId)).toEqual(['quanLy']); // không có hồ sơ -> không thêm nhanVien
   });
 
   test.each([[{ vaiTro: 'HR' }], [{ vaiTro: ['Boss'] }], [{ vaiTro: ['HR', 'admin'] }], [{ vaiTro: [1] }], [{}], [{ vaiTro: null }]])(
@@ -699,5 +699,45 @@ describe('Chặn Origin lạ cho request ghi', () => {
     const res = await goi('get', '/nguoiDung', await layToken('admin')).set('Origin', NGUON_LA);
     expect(res.status).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('C2.1 (SoD): Chặn Admin tạo tài khoản độc lập mang vai trò giamDoc hoặc HR', () => {
+  test.each([[['giamDoc']], [['HR']], [['Admin', 'giamDoc']]])('Admin tạo tài khoản độc lập với vaiTro=%j bị chặn 403', async (vaiTro) => {
+    const res = await goi('post', '/nguoiDung', await layToken('admin')).send({
+      tenDangNhap: 'admin_sod_test',
+      email: 'admin_sod_test@congty.vn',
+      vaiTro,
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/tách bạch nhiệm vụ/i);
+  });
+
+  test('Admin vẫn tạo được tài khoản kỹ thuật độc lập với vaiTro=[Admin] (hạn 24h) và không lách được qua PUT /vaiTro', async () => {
+    const token = await layToken('admin');
+    const res = await goi('post', '/nguoiDung', token).send({
+      tenDangNhap: 'admin_kythuat_c2',
+      email: 'admin_kythuat_c2@congty.vn',
+      vaiTro: ['Admin'],
+    });
+    expect(res.status).toBe(201);
+    const idMoi = res.body.data.taiKhoan.nguoiDungId;
+    expect(res.body.data.taiKhoan.vaiTro).toEqual(['Admin']);
+    try {
+      // C2.4: kiểm tra chiTiet log dùng tiền tố Admin tạo (hạn 24h, không phải 72h)
+      const [[nk]] = await pool.execute(
+        "SELECT chiTiet FROM nhatkyhethong WHERE nguoiDungId = ? AND hanhDong = 'RESET_MAT_KHAU_TAM' ORDER BY id DESC LIMIT 1",
+        [idMoi],
+      );
+      expect(nk.chiTiet).toMatch(/^Mật khẩu tạm khi Admin tạo tài khoản /);
+
+      // C2.1: chặn lách 2 bước bằng PUT /vaiTro gán thêm giamDoc hoặc HR cho tài khoản độc lập
+      const lachGd = await goi('put', `/nguoiDung/${idMoi}/vaiTro`, token).send({ vaiTro: ['Admin', 'giamDoc'] });
+      expect(lachGd.status).toBe(403);
+      const lachHr = await goi('put', `/nguoiDung/${idMoi}/vaiTro`, token).send({ vaiTro: ['HR'] });
+      expect(lachHr.status).toBe(403);
+    } finally {
+      await pool.execute('DELETE FROM nguoidung WHERE id = ?', [idMoi]);
+    }
   });
 });

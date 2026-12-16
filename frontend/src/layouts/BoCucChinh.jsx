@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Search, KeyRound, LogOut, User } from 'lucide-react';
 import { useXacThuc } from '../context/NguCanhXacThuc';
@@ -7,6 +7,7 @@ import useBamNgoai from '../hooks/useBamNgoai';
 import useViecCanChuY from '../hooks/useViecCanChuY';
 import { NhaCungCapViecCanChuY } from '../context/NguCanhViecCanChuY';
 import RanhGioiLoi from '../components/RanhGioiLoi';
+import { layChuCaiDau } from '../utils/dinhDang';
 import MenuTaoNhanh from '../components/thanhDieuHuong/MenuTaoNhanh';
 import HopTimNhanh from '../components/thanhDieuHuong/HopTimNhanh';
 import ChuongViecCanChuY from '../components/thanhDieuHuong/ChuongViecCanChuY';
@@ -15,11 +16,6 @@ import './BoCucChinh.css';
 // Phím / mở Tìm nhanh chỉ khi không đang gõ trong ô nhập (để không chặn ký tự '/')
 function dangNhapLieu(phanTu) {
   return Boolean(phanTu && (['INPUT', 'TEXTAREA', 'SELECT'].includes(phanTu.tagName) || phanTu.isContentEditable));
-}
-
-function layChuCaiDau(hoVaTen = '') {
-  const tu = hoVaTen.trim().split(/\s+/);
-  return ((tu[0]?.[0] ?? '') + (tu.length > 1 ? tu.at(-1)[0] : '')).toUpperCase() || '?';
 }
 
 // Layout: thanh trên cùng tối (logo, tên module, tab con, tiện ích) + thanh icon bên trái
@@ -155,7 +151,6 @@ function BoCucChinh() {
           >
             <BieuTuong size={21} />
             <span className="nhanMuc">{tenNgan ?? ten}</span>
-            <span className="chuGoiY">{ten}</span>
           </NavLink>
         ))}
       </aside>
@@ -164,8 +159,10 @@ function BoCucChinh() {
 
       <main className="noiDung">
         <NhaCungCapViecCanChuY giaTri={viec}>
-          <RanhGioiLoi>
-            <Outlet />
+          <RanhGioiLoi key={pathname}>
+            <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--mauChuPhu)' }}>Đang tải trang...</div>}>
+              <Outlet />
+            </Suspense>
           </RanhGioiLoi>
         </NhaCungCapViecCanChuY>
       </main>

@@ -94,7 +94,7 @@ async function truyVan(nguoiDung, cauHoi, ip) {
           // Để AI hiểu "tôi/của tôi" (chỉ là gợi ý lọc; phạm vi dữ liệu vẫn do cheDoPhamVi quyết định)
           nhanVienIdNguoiHoi: nguoiDung.nhanVienId ?? null,
           // ai-service bỏ (504 → 503) nếu xử lý xong sau lúc backend ngừng chờ; trừ 2s dự phòng truyền mạng
-          hanChot: Date.now() + layThoiGianChoAi() - 2000,
+          hanChot: Date.now() + Math.max(1000, layThoiGianChoAi() - 2000),
         },
       });
       ketQua = chuanHoaKetQua(duLieu ?? {});

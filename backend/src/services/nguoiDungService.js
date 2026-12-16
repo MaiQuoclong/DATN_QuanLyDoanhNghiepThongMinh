@@ -4,12 +4,14 @@ const nguoiDungRepository = require('../repositories/nguoiDungRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const { themNhatKy, layDanhSachNhatKy } = require('../repositories/nhatKyRepository');
-const { taoMatKhauTam, bamMatKhau } = require('../utils/matKhauTam');
+const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_ADMIN_TAO } = require('../utils/matKhauTam');
 const { TRANG_THAI_TAI_KHOAN } = require('../utils/trangThai');
 
 const MA_VAI_TRO = ['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien'];
 // HR chỉ cấp mật khẩu tạm cho tài khoản không có các vai trò này (docs/phan-quyen.md quy tắc 9)
 const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
+// C2.1 (SoD): Tài khoản độc lập do Admin tạo không được gán trực tiếp vai trò xem lương/hợp đồng (tránh Admin tạo tài khoản ảo lách SoD)
+const VAI_TRO_CAM_TAO_DOC_LAP = ['giamDoc', 'HR'];
 // Nhật ký nhạy cảm về lương/hợp đồng/KTKL: Admin thuần (không có giamDoc/HR) không được thấy chi tiết số tiền/nội dung
 const HANH_DONG_NHAY_CAM_CHI_TIET = new Set([
   'SUA_PHIEU_LUONG',
@@ -163,6 +165,14 @@ async function capNhatVaiTro(nguoiDung, nguoiDungId, dsVaiTro, diaChiIP) {
     if (nguoiDung.nguoiDungId === nguoiDungId && tuCapThem) {
       throw new LoiUngDung(403, 'Không được tự cấp thêm vai trò cho chính mình');
     }
+    // C2.1 (SoD): chặn lách 2 bước (tạo tài khoản độc lập rồi gán thêm giamDoc/HR)
+    const themVaiTroCamDocLap = [...vaiTroMoi].some((vt) => !vaiTroCu.includes(vt) && VAI_TRO_CAM_TAO_DOC_LAP.includes(vt));
+    if (!tk.nhanVienId && themVaiTroCamDocLap) {
+      throw new LoiUngDung(
+        403,
+        'Không được gán vai trò Giám đốc hoặc Nhân sự cho tài khoản độc lập chưa có hồ sơ nhân viên (nguyên tắc tách bạch nhiệm vụ)',
+      );
+    }
     if (vaiTroCu.includes('Admin') && !vaiTroMoi.has('Admin')) {
       if (nguoiDung.nguoiDungId === nguoiDungId) throw new LoiUngDung(403, 'Không thể tự gỡ vai trò Admin của mình');
       if (tk.trangThai === 'DANG_HOAT_DONG') await chanMatAdminCuoiCung(ketNoi);
@@ -206,6 +216,8 @@ async function layTaiKhoan(nguoiDungId) {
 
 async function layNhatKy(nguoiDung, boLoc) {
   const { trang, kichThuoc } = boLoc;
+  // Route cho Admin, giamDoc. Nhánh HR KHÔNG thừa (rà soát F12): tài khoản kiêm Admin + HR vào được route và được xem
+  // chi tiết như HR; chỉ Admin thuần (không giamDoc/HR) bị ẩn phần nhạy cảm.
   const xemChiTietNhayCam = nguoiDung?.vaiTro?.includes('giamDoc') || nguoiDung?.vaiTro?.includes('HR');
   const { items, tongSo } = await layDanhSachNhatKy({ ...boLoc, timChiTiet: Boolean(xemChiTietNhayCam) });
   const ketQuaItems = xemChiTietNhayCam
@@ -219,7 +231,7 @@ async function layNhatKy(nguoiDung, boLoc) {
 const EMAIL_HOP_LE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEN_DANG_NHAP_HOP_LE = /^[a-zA-Z0-9._-]{3,50}$/;
 
-// H5: Admin tạo tài khoản độc lập (VD: Admin kỹ thuật, Ban giám đốc chưa cần hồ sơ nhân viên)
+// H5: Admin tạo tài khoản độc lập (VD: Admin kỹ thuật chưa cần hồ sơ nhân viên)
 async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
   const tenDangNhap = typeof body?.tenDangNhap === 'string' ? body.tenDangNhap.trim() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -232,6 +244,12 @@ async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
   const dsVaiTro = Array.isArray(body?.vaiTro) ? [...new Set(body.vaiTro)] : [];
   if (!dsVaiTro.length || dsVaiTro.some((vt) => !MA_VAI_TRO.includes(vt))) {
     throw new LoiUngDung(400, `Vai trò phải là mảng không rỗng gồm các giá trị: ${MA_VAI_TRO.join(', ')}`);
+  }
+  if (dsVaiTro.some((vt) => VAI_TRO_CAM_TAO_DOC_LAP.includes(vt))) {
+    throw new LoiUngDung(
+      403,
+      'Không được tạo tài khoản độc lập mang vai trò Giám đốc hoặc Nhân sự (nguyên tắc tách bạch nhiệm vụ); hãy tạo hồ sơ nhân viên trước rồi phân quyền',
+    );
   }
 
   const matKhauTam = taoMatKhauTam();
@@ -246,7 +264,7 @@ async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
     if ((await nguoiDungRepository.thayVaiTro(nguoiDungMoiId, dsVaiTro, ketNoi)) !== dsVaiTro.length) {
       throw new Error('Số vai trò gán được không khớp bảng vaitro');
     }
-    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Mật khẩu tạm khi Admin tạo tài khoản ${tenDangNhap}`, ketNoi);
+    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `${TIEN_TO_MAT_KHAU_TAM_ADMIN_TAO} ${tenDangNhap}`, ketNoi);
     await themNhatKy(nguoiDung.nguoiDungId, 'TAO_TAI_KHOAN', diaChiIP, `${tenDangNhap} (${dsVaiTro.join(',')})`, ketNoi);
     return nguoiDungMoiId;
   });

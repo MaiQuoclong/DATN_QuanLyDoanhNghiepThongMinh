@@ -68,15 +68,19 @@ function HopThoaiVaiTro({ taiKhoan, onDong, onXong }) {
     >
       {loi && <div className="thongBao loi">{loi}</div>}
       <div className="danhSachChon">
-        {DS_VAI_TRO.map((vt) => (
-          <label key={vt}>
-            <input type="checkbox" checked={chon.includes(vt)} onChange={() => doi(vt)} />
-            {NHAN_VAI_TRO[vt]}
-          </label>
-        ))}
+        {DS_VAI_TRO.map((vt) => {
+          const camGanDocLap = !taiKhoan.nhanVienId && ['giamDoc', 'HR'].includes(vt) && !taiKhoan.vaiTro.includes(vt);
+          return (
+            <label key={vt} title={camGanDocLap ? 'Tài khoản độc lập chưa có hồ sơ nhân viên không được gán vai trò này' : undefined}>
+              <input type="checkbox" checked={chon.includes(vt)} disabled={camGanDocLap} onChange={() => doi(vt)} />
+              {NHAN_VAI_TRO[vt]}
+            </label>
+          );
+        })}
       </div>
       <p className="chuPhu">
-        Tài khoản có hồ sơ nhân viên luôn giữ vai trò Nhân viên. Quản lý gắn với trưởng bộ phận do Giám đốc bổ nhiệm.
+        Tài khoản có hồ sơ nhân viên luôn giữ vai trò Nhân viên. Quản lý gắn với trưởng bộ phận do Giám đốc bổ nhiệm. Tài khoản độc lập
+        không được gán mới vai trò Giám đốc hoặc Nhân sự.
       </p>
     </HopThoai>
   );
@@ -148,19 +152,17 @@ function HopThoaiTaoTaiKhoan({ onDong, onDaTao }) {
             <div className="truongForm rongHet">
               Vai trò *
               <div className="danhSachChon">
-                {DS_VAI_TRO.map((vt) => (
+                {DS_VAI_TRO.filter((vt) => vt !== 'giamDoc' && vt !== 'HR').map((vt) => (
                   <label key={vt}>
                     <input type="checkbox" checked={vaiTro.includes(vt)} onChange={() => doiVaiTro(vt)} />
                     {NHAN_VAI_TRO[vt]}
                   </label>
                 ))}
               </div>
-              {vaiTro.some((vt) => vt !== 'Admin') && (
-                <small className="chuPhu" style={{ marginTop: 4 }}>
-                  Lưu ý: Tài khoản độc lập chưa gắn hồ sơ nhân viên sẽ không thao tác được hợp đồng hoặc duyệt đơn. Nhân sự thực tế nên tạo
-                  từ trang Nhân viên.
-                </small>
-              )}
+              <small className="chuPhu" style={{ marginTop: 4 }}>
+                Tài khoản độc lập dùng cho quản trị kỹ thuật. Để cấp vai trò Giám đốc hoặc Nhân sự (xem lương/hợp đồng), hãy tạo hồ sơ từ
+                trang Nhân viên rồi phân quyền theo nguyên tắc tách bạch nhiệm vụ.
+              </small>
             </div>
           </form>
         </>
@@ -275,9 +277,12 @@ function TrangTaiKhoan() {
       {thaoTac === 'menu' && dangChon && (
         <HopThoai tieuDe={dangChon.tenDangNhap} onDong={dong} rong={420}>
           <div style={{ display: 'grid', gap: 8 }}>
-            <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
-              Phân quyền
-            </NutBam>
+            {/* Rà soát A6: tách người phân quyền và người được phân quyền — Admin khác sửa vai trò của mình */}
+            {!laMinh && (
+              <NutBam bienThe="phu" bieuTuong={ShieldCheck} onClick={() => setThaoTac('vaiTro')}>
+                Phân quyền
+              </NutBam>
+            )}
             <NutBam bienThe="phu" bieuTuong={Mail} onClick={() => setThaoTac('suaEmail')}>
               Sửa email
             </NutBam>
@@ -305,7 +310,7 @@ function TrangTaiKhoan() {
         <HopThoaiBieuMau
           tieuDe={`Sửa email của ${dangChon.tenDangNhap}`}
           giaTriBanDau={{ email: dangChon.email ?? '' }}
-          truong={[{ ten: 'email', nhan: 'Email mới', batBuoc: true, rongHet: true }]}
+          truong={[{ ten: 'email', nhan: 'Email mới', kieu: 'email', batBuoc: true, rongHet: true }]}
           nhanNutGui="Lưu email"
           onGui={async (g) => {
             await goiApi.patch(`/nguoiDung/${dangChon.nguoiDungId}`, g);

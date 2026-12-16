@@ -15,9 +15,9 @@ import PhanTrang from '../../components/PhanTrang';
 import TheThongKe from '../../components/TheThongKe';
 import ThanhLoc from '../../components/ThanhLoc';
 import ChiTietPhieuLuong from '../../components/luong/ChiTietPhieuLuong';
-import { dinhDangTien, dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
+import { dinhDangTien, dinhDangThoiGian, locThamSo, namHienTai as layNamHienTai } from '../../utils/dinhDang';
 
-const namHienTai = new Date().getFullYear();
+const namHienTai = layNamHienTai();
 const kyLuong = (b) => `${String(b.thang).padStart(2, '0')}/${b.nam}`;
 const LUOI_THE = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 16 };
 const trieuDong = (so) => `${Math.round(so / 1e6).toLocaleString('vi-VN')} tr`;
@@ -65,6 +65,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   // Khóa nút khi đang gửi để bấm đúp không gửi 2 lần (lần 2 bị 409 che mất thông báo thành công)
   const [dangGui, setDangGui] = useState(false);
   const thucHien = async (hanhDong) => {
+    if (dangGui) return;
     setDangGui(true);
     try {
       const kq = await goiApi.post(`/bangLuong/${bangId}/${hanhDong}`);
@@ -258,6 +259,9 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
             {
               ten: 'thuongKPI',
               nhan: 'Thưởng / phạt',
+              // Rà soát B11: ô số nhưng cho phép âm (khoản phạt)
+              kieu: 'number',
+              giaTriNhoNhat: null,
               ghiChu: 'Tổng thưởng KPI + khen thưởng − kỷ luật; số âm nếu là khoản phạt',
               batBuoc: true,
             },

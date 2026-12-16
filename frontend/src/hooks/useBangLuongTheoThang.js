@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import goiApi from '../services/goiApi';
+import { namHienTai } from '../utils/dinhDang';
 
 // Trạng thái bảng lương theo tháng (GET /bangLuong?nam=, chỉ HR/giamDoc) để báo trước quyết định KT/KL rơi vào lương tháng nào.
 // Mỗi lần hộp thoại mở thì xóa bộ đệm và tải lại; chỉ tải năm hiện tại ±1 (tránh gọi API khi đang gõ dở năm). Dữ liệu có thể cũ vài giây — backend vẫn chặn 409 khi bảng đã gửi/duyệt.
 // Trả hàm thongTinThang('YYYY-MM') -> { dangTai } | { loi } | { bang: {maBangLuong, trangThai} | null }
-const namHienTai = () => Number(new Date().toLocaleDateString('en-CA').slice(0, 4));
 
 function useBangLuongTheoThang(batDau = true) {
   const [theoNam, setTheoNam] = useState({});

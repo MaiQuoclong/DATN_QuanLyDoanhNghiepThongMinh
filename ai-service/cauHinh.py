@@ -69,7 +69,7 @@ class CauHinh:
 def layCauHinh() -> CauHinh:
     return CauHinh(
         cong=int(os.getenv("CONG", "8000")),
-        khoaNoiBo=os.getenv("AI_SERVICE_KEY", ""),
+        khoaNoiBo=os.getenv("AI_SERVICE_KEY", "").strip(),
         # anthropic (mặc định) | openai_tuong_thich (Gemini AI Studio, Groq, OpenRouter, Ollama...)
         nhaCungCapLlm=_nhaCungCapLlm(),
         anthropicApiKey=os.getenv("ANTHROPIC_API_KEY", ""),

@@ -7,6 +7,10 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
+# C10.3: Hướng dẫn chạy 9 test tích hợp MariaDB thật (@pytest.mark.csdl) ở máy local (XAMPP cổng 3307):
+#   1) Dựng CSDL & tài khoản aiReadonly: `cd backend && npm run khoiTaoCsdl`
+#   2) Chạy pytest kèm biến môi trường:
+#      CSDL_HOST_TEST=127.0.0.1 CSDL_CONG_TEST=3307 CSDL_MAT_KHAU_TEST=<AI_CSDL_MAT_KHAU> .venv/Scripts/python -m pytest -m csdl -v
 def pytest_configure(config):
     config.addinivalue_line("markers", "csdl: test tích hợp MariaDB thật (cần CSDL_MAT_KHAU_TEST)")
 
@@ -26,7 +30,8 @@ def cachLyMoiTruong(tmp_path, monkeypatch):
     monkeypatch.setenv("NHA_CUNG_CAP_LLM", "anthropic")
     monkeypatch.setenv("LLM_API_KEY", "")
     monkeypatch.setenv("LLM_BASE_URL", "")
-    monkeypatch.setenv("MO_HINH_LLM", "claude-haiku-5-5")
+    # C10.6: dùng tên model giả rõ nghĩa cho môi trường test
+    monkeypatch.setenv("MO_HINH_LLM", "mock-llm-test")
     monkeypatch.setenv("LLM_TIMEOUT_GIAY", "25")
     monkeypatch.setenv("NGUONG_DIEM_RAG", "0.3")
 

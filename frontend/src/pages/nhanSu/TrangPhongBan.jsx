@@ -384,6 +384,8 @@ function TrangPhongBan() {
               await goiApi.post(`/phongBan/${chiTiet.id}/mienNhiem`);
               xong();
             } catch (e) {
+              // Rà soát B2: đóng hộp xác nhận để thông báo lỗi của trang không bị che
+              setThaoTac(null);
               setLoi(e.message);
             }
           }}

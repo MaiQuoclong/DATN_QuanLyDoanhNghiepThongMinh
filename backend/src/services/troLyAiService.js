@@ -123,7 +123,7 @@ async function hoiDap(nguoiDung, { phienId, cauHoi }) {
         taiLieuHienCo,
         // ai-service bỏ (không gọi LLM, không ghi lịch sử) nếu xử lý xong sau lúc backend đã ngừng chờ:
         // tránh câu hỏi người dùng thấy là lỗi lại xuất hiện trong lịch sử. Trừ 2s dự phòng truyền mạng.
-        hanChot: Date.now() + layThoiGianChoAi() - 2000,
+        hanChot: Date.now() + Math.max(1000, layThoiGianChoAi() - 2000),
       },
     });
   } catch (loi) {
@@ -172,11 +172,10 @@ async function hoiDap(nguoiDung, { phienId, cauHoi }) {
 // ai-service chỉ soạn bản nháp (SQLite); đơn trong MySQL do service nghiệp vụ sẵn có tạo khi người dùng xác nhận,
 // nên mọi kiểm tra (quỹ phép, chồng lấn, ngày lễ, tháng đã chốt...) giống hệt tạo qua form.
 
-// Quỹ phép năm hiện tại (kèm hạn mức các loại nghỉ có giới hạn năm) gửi ai-service để trả lời "còn mấy ngày phép"
+// Quỹ phép năm hiện tại (kèm năm kế tiếp nếu có và hạn mức các loại nghỉ có giới hạn năm) gửi ai-service
 async function layQuyPhepChoAi(nguoiDung) {
   if (!nguoiDung.nhanVienId) return null;
-  try {
-    const { nam, quy, soNgayChoDuyet, soNgayConLai, hanMucTheoLoai } = await nghiPhepService.layQuyCuaToi(nguoiDung);
+  const chuanHoa = ({ nam, quy, soNgayChoDuyet, soNgayConLai, hanMucTheoLoai }) => {
     if (!quy && !(hanMucTheoLoai && hanMucTheoLoai.length)) return null;
     return {
       nam,
@@ -186,6 +185,22 @@ async function layQuyPhepChoAi(nguoiDung) {
       soNgayConLai,
       hanMucTheoLoai: hanMucTheoLoai ?? [],
     };
+  };
+  try {
+    const namHienTai = Number(ngayHomNay().slice(0, 4));
+    // C7.3: Đọc song song quỹ năm hiện tại và năm kế tiếp để không tăng độ trễ chat
+    const [kqHienTai, kqNamSau] = await Promise.allSettled([
+      nghiPhepService.layQuyCuaToi(nguoiDung, namHienTai),
+      nghiPhepService.layQuyCuaToi(nguoiDung, namHienTai + 1),
+    ]);
+    if (kqHienTai.status !== 'fulfilled') throw kqHienTai.reason;
+    const ketQua = chuanHoa(kqHienTai.value);
+    if (!ketQua) return null;
+    if (kqNamSau.status === 'fulfilled') {
+      const quyNamSau = chuanHoa(kqNamSau.value);
+      if (quyNamSau) ketQua.quyNamSau = quyNamSau;
+    }
+    return ketQua;
   } catch (loi) {
     console.error(`[troLyAi] Không đọc được quỹ phép: ${loi.message}`);
     return null;
@@ -299,17 +314,21 @@ function gopThamSoChinhSua(loai, thamSoGoc, thamSoChinhSua) {
   }
   const ketQua = { ...thamSoGoc };
   if (loai === 'NGHI_PHEP') {
-    for (const truong of ['ngayBatDau', 'ngayKetThuc', 'lyDo']) {
+    // Rà soát G1: cho đổi loại nghỉ (maLoaiNghiPhep được taoDonTuBanNhap đối chiếu loại đang áp dụng)
+    for (const truong of ['maLoaiNghiPhep', 'ngayBatDau', 'ngayKetThuc', 'lyDo']) {
       if (thamSoChinhSua[truong] !== undefined) {
         if (typeof thamSoChinhSua[truong] !== 'string') throw new LoiUngDung(400, `Trường ${truong} không hợp lệ`);
         ketQua[truong] = thamSoChinhSua[truong].trim();
       }
     }
+    // Mã loại luôn chữ hoa (themLoai chuẩn hóa như vậy)
+    if (typeof ketQua.maLoaiNghiPhep === 'string') ketQua.maLoaiNghiPhep = ketQua.maLoaiNghiPhep.toUpperCase();
     if (thamSoChinhSua.nuaNgay !== undefined) {
       if (typeof thamSoChinhSua.nuaNgay !== 'boolean') throw new LoiUngDung(400, 'Trường nuaNgay không hợp lệ');
       ketQua.nuaNgay = thamSoChinhSua.nuaNgay;
-      if (ketQua.nuaNgay) ketQua.ngayKetThuc = ketQua.ngayBatDau;
     }
+    // Rà soát G1: nghỉ nửa ngày (cũ hoặc mới) luôn kết thúc cùng ngày bắt đầu, kể cả khi chỉ sửa ngayBatDau
+    if (ketQua.nuaNgay) ketQua.ngayKetThuc = ketQua.ngayBatDau;
     return ketQua;
   }
   if (loai === 'DIEU_CHINH_CONG') {

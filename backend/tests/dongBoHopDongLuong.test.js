@@ -189,11 +189,33 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
 
   test('bảng không có phiếu và nhân viên không đủ điều kiện (nghỉ trước tháng đó): không cảnh báo bảng lương', async () => {
     const nv = await taoNhanVien();
-    const hd = await taoHopDong(nv.id, { loaiHopDong: 'XAC_DINH_THOI_HAN', ngayKetThuc: '2019-12-31' });
+    const hd = await taoHopDong(nv.id);
     const bang = await taoBang('2019-10'); // không có phiếu của nhân viên; sau chấm dứt không còn đủ điều kiện
     const res = await goi('post', `/hopDong/${hd.id}/chamDut`).send({ ngayChamDut: '2019-06-30', lyDo: 'Nghỉ' });
     expect(res.status).toBe(200);
     expect(res.body.data.canhBao ?? '').not.toContain(bang.ma);
+  });
+
+  test('C3.3: đổi trạng thái DA_NGHI_VIEC tự chấm dứt HĐ hiệu lực -> cảnh báo bảng lương tháng sau, không báo giả HĐ đã hết hạn', async () => {
+    const nv1 = await taoNhanVien(ngay(-60));
+    await taoHopDong(nv1.id, { loaiHopDong: 'XAC_DINH_THOI_HAN', ngayBatDau: ngay(-60), ngayKetThuc: ngay(120) });
+    const bangThangSau = await taoBang(thangCua(ngay(45)), 'BAN_NHAP', nv1.id);
+    const res1 = await goi('post', `/nhanVien/${nv1.id}/doiTrangThai`).send({
+      trangThaiLamViec: 'DA_NGHI_VIEC',
+      lyDo: 'Nghỉ theo nguyện vọng',
+    });
+    expect(res1.status).toBe(200);
+    expect(res1.body.data.canhBao ?? '').toContain(bangThangSau.ma);
+
+    const nv2 = await taoNhanVien(ngay(-120));
+    await taoHopDong(nv2.id, { loaiHopDong: 'XAC_DINH_THOI_HAN', ngayBatDau: ngay(-120), ngayKetThuc: ngay(-40) });
+    const bangQuaKhu = await taoBang(thangCua(ngay(-40)), 'BAN_NHAP', nv2.id);
+    const res2 = await goi('post', `/nhanVien/${nv2.id}/doiTrangThai`).send({
+      trangThaiLamViec: 'DA_NGHI_VIEC',
+      lyDo: 'Nghỉ việc sau khi hết hạn HĐ',
+    });
+    expect(res2.status).toBe(200);
+    expect(res2.body.data.canhBao ?? '').not.toContain(bangQuaKhu.ma);
   });
 
   test('gia hạn: cảnh báo tháng nằm trong phần kéo dài thêm', async () => {
@@ -236,11 +258,11 @@ describe('Chặn gửi duyệt bảng nháp cũ hơn hợp đồng', () => {
 
   test('đổi hợp đồng chỉ file hoặc ở tháng khác: không chặn', async () => {
     const nv = await taoNhanVien();
-    const hd = await taoHopDong(nv.id, { loaiHopDong: 'XAC_DINH_THOI_HAN', ngayKetThuc: '2019-12-31' });
+    const hd = await taoHopDong(nv.id);
     const bang = await taoBang('2019-03', 'BAN_NHAP', nv.id);
     await ghiLanTinh(bang.ma);
     await goi('post', `/hopDong/${hd.id}/dieuChinh`).send({ duongDanFileHopDong: '/f/x.pdf', lyDo: 'File' });
-    // Chấm dứt từ 2019-10: chỉ ảnh hưởng tháng 11-12, không ảnh hưởng bảng tháng 3
+    // Chấm dứt từ 2019-10: chỉ ảnh hưởng tháng 11 trở đi, không ảnh hưởng bảng tháng 3
     expect((await goi('post', `/hopDong/${hd.id}/chamDut`).send({ ngayChamDut: '2019-10-31', lyDo: 'Nghỉ' })).status).toBe(200);
     expect((await goi('post', `/bangLuong/${bang.id}/guiDuyet`)).status).toBe(200);
   });

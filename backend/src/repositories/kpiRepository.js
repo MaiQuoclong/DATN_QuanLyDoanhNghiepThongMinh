@@ -252,7 +252,9 @@ function dieuKienPhieu({ kyDanhGiaId, phongBanId, trangThai, xepLoaiChung, tuKho
 async function layDanhSachPhieu(boLoc) {
   const { where, thamSo } = dieuKienPhieu(boLoc);
   const [[dem]] = await pool.execute(`SELECT COUNT(*) AS tongSo ${TU_PHIEU} ${where}`, thamSo);
-  const gioiHan = boLoc.soLuong ? `LIMIT ${Number(boLoc.soLuong)} OFFSET ${Number(boLoc.viTri ?? 0)}` : '';
+  const soLuong = Math.max(0, parseInt(boLoc.soLuong, 10) || 0);
+  const viTri = Math.max(0, parseInt(boLoc.viTri, 10) || 0);
+  const gioiHan = soLuong ? `LIMIT ${soLuong} OFFSET ${viTri}` : '';
   const [dong] = await pool.execute(
     `SELECT ${COT_PHIEU} ${TU_PHIEU} ${where} ORDER BY k.ngayBatDau DESC, pb.tenPhongBan, nv.maNhanVien ${gioiHan}`,
     thamSo,
@@ -358,6 +360,25 @@ async function layNhanVienChuaCoPhieu(kyDanhGiaId, { phongBanId, phamViPhongBanI
   return dong;
 }
 
+// Thời điểm hiện tại theo đồng hồ CSDL (cùng nguồn với thoiGianTao của nhật ký)
+async function layThoiGianHienTai(ketNoi = pool) {
+  const [[d]] = await ketNoi.query('SELECT NOW() AS bayGio');
+  return d.bayGio;
+}
+
+// Nhân viên nghỉ việc: phiếu CHO_DUYET thuộc kỳ đang mở về BAN_NHAP (không chặn đóng kỳ), nối ghi chú vào nhận xét
+async function chuyenPhieuChoDuyetVeNhapKhiNghiViec(nhanVienId, ghiChu, ketNoi) {
+  const [kq] = await ketNoi.execute(
+    `UPDATE phieudanhgiakpi p
+       JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
+        SET p.trangThai = 'BAN_NHAP',
+            p.nhanXetQuanLy = CONCAT(COALESCE(NULLIF(p.nhanXetQuanLy, ''), ''), CASE WHEN COALESCE(p.nhanXetQuanLy, '') = '' THEN '' ELSE '\n' END, ?)
+      WHERE p.nhanVienId = ? AND p.trangThai = 'CHO_DUYET' AND k.trangThai = 'DANG_MO'`,
+    [ghiChu, nhanVienId],
+  );
+  return kq.affectedRows;
+}
+
 module.exports = {
   layDanhSachKy,
   layKyTheoId,
@@ -388,4 +409,6 @@ module.exports = {
   xoaPhieu,
   layNhanVienChuaCoPhieu,
   laGiamDoc,
+  layThoiGianHienTai,
+  chuyenPhieuChoDuyetVeNhapKhiNghiViec,
 };

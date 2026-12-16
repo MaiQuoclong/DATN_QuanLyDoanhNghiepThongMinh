@@ -95,7 +95,8 @@ const NGUON = [
     apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'giamDoc'),
     dem: async (nd) => {
       const ds = await luongService.layDanhSachBang({ trangThai: 'CHO_DUYET' });
-      return ds.filter((b) => b.nguoiLapId !== nd.nhanVienId).length;
+      const duocDuyet = await Promise.all(ds.map((b) => luongService.duocDuyetBang(nd, b)));
+      return duocDuyet.filter(Boolean).length;
     },
   },
 ];

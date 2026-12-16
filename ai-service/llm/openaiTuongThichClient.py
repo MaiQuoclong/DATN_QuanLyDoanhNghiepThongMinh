@@ -115,6 +115,9 @@ def goiLlmVoiCongCu(
 ) -> dict | None:
     them = {"tools": _chuyenCongCu(congCu), "tool_choice": "auto"}
     thongDiep = _goi(heThong, tinNhan, soTokenToiDa, thoiGianCho, them)
+    if thongDiep["_lyDoDung"] == "length":
+        # Rà soát G3: bị cắt giữa chừng thì JSON tham số tool dở dang, không dùng được
+        raise LoiLlm("LLM hết hạn mức token trước khi trả lời xong")
     dsGoi = thongDiep.get("tool_calls")
     for goi in dsGoi if isinstance(dsGoi, list) else []:
         hamGoi = goi.get("function") if isinstance(goi, dict) else None

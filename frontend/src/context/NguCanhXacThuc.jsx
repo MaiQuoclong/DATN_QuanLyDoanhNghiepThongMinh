@@ -1,7 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import goiApi, { SU_KIEN_CAN_DOI_MAT_KHAU, SU_KIEN_HET_PHIEN } from '../services/goiApi';
 
 const NguCanhXacThuc = createContext(null);
+
+// Rà soát B9: lịch sử Báo cáo AI (có thể chứa số liệu lương) nằm trong sessionStorage → xóa khi phiên kết thúc
+const TIEN_TO_LUU_PHIEN = 'smartHrm_baoCaoAi_';
+function xoaDuLieuLuuPhien() {
+  try {
+    Object.keys(sessionStorage)
+      .filter((khoa) => khoa.startsWith(TIEN_TO_LUU_PHIEN))
+      .forEach((khoa) => sessionStorage.removeItem(khoa));
+  } catch {
+    // Trình duyệt chặn sessionStorage: không có gì để xóa
+  }
+}
 
 // Giữ thông tin người dùng; token nằm trong cookie httpOnly nên client không lưu.
 // Mở trang / F5 thì gọi /xacThuc/toi: còn cookie hợp lệ -> khôi phục phiên, không thì về đăng nhập.
@@ -9,13 +21,21 @@ export function NhaCungCapXacThuc({ children }) {
   const [nguoiDung, setNguoiDung] = useState(null);
   const [dangTai, setDangTai] = useState(true);
   const [lyDoHetPhien, setLyDoHetPhien] = useState('');
+  const daDangNhapRef = useRef(false);
+  useEffect(() => {
+    daDangNhapRef.current = Boolean(nguoiDung);
+  }, [nguoiDung]);
 
-  const xoaPhien = useCallback(() => setNguoiDung(null), []);
+  const xoaPhien = useCallback(() => {
+    xoaDuLieuLuuPhien();
+    setNguoiDung(null);
+  }, []);
   const xuLyHetPhien = useCallback(() => {
-    setNguoiDung((cu) => {
-      if (cu) setLyDoHetPhien('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
-      return null;
-    });
+    xoaDuLieuLuuPhien();
+    if (daDangNhapRef.current) {
+      setLyDoHetPhien('Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
+    }
+    setNguoiDung(null);
   }, []);
 
   const taiThongTin = useCallback(() => goiApi.get('/xacThuc/toi').then((ketQua) => setNguoiDung(ketQua.data)), []);

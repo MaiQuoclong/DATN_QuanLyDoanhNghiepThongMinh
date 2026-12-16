@@ -142,16 +142,26 @@ Quy tắc:
 
 
 def _docJson(vanBan: str) -> dict:
-    khop = re.search(r"\{.*\}", vanBan, re.S)
-    if not khop:
-        raise LoiSqlKhongHopLe("Không sinh được câu truy vấn cho câu hỏi này")
-    try:
-        duLieu = json.loads(khop.group(0))
-    except json.JSONDecodeError as loi:
-        raise LoiSqlKhongHopLe("Không sinh được câu truy vấn cho câu hỏi này") from loi
-    if not isinstance(duLieu, dict):
-        raise LoiSqlKhongHopLe("Không sinh được câu truy vấn cho câu hỏi này")
-    return duLieu
+    """C7.5: Dùng JSONDecoder.raw_decode ưu tiên object chứa 'sql'/'tuChoi', tránh hỏng khi có '{...}' phụ ngoài JSON."""
+    giaiMa = json.JSONDecoder()
+    viTri = vanBan.find("{")
+    duPhong: dict | None = None
+    while viTri != -1:
+        try:
+            duLieu, ketThuc = giaiMa.raw_decode(vanBan, viTri)
+            if isinstance(duLieu, dict):
+                if "sql" in duLieu or "tuChoi" in duLieu:
+                    return duLieu
+                if duPhong is None:
+                    duPhong = duLieu
+                viTri = vanBan.find("{", ketThuc)
+                continue
+        except json.JSONDecodeError:
+            pass
+        viTri = vanBan.find("{", viTri + 1)
+    if duPhong is not None:
+        return duPhong
+    raise LoiSqlKhongHopLe("Không sinh được câu truy vấn cho câu hỏi này")
 
 
 def _thoiGianCon(hanChot: int | None) -> float | None:
@@ -195,6 +205,10 @@ def xuLyBaoCao(
     lyDoNhanh = lyDoTuChoiNhanh(cauHoi)
     if lyDoNhanh:
         return _phanHoi(TU_CHOI, lyDo=lyDoNhanh)
+    if cheDoPhamVi == "PHONG_BAN" and not phongBanIds:
+        return _phanHoi(TU_CHOI, lyDo="Bạn chưa phụ trách phòng ban nào để lập báo cáo phạm vi phòng ban.")
+    if cheDoPhamVi == "CA_NHAN" and not nhanVienIdNguoiHoi:
+        return _phanHoi(TU_CHOI, lyDo="Tài khoản chưa liên kết hồ sơ nhân viên nên không có dữ liệu cá nhân để truy vấn.")
     cauHinh = layCauHinh()
     heThong = _heThong(cheDoPhamVi, ngayHienTai, nhanVienIdNguoiHoi)
     # Khử thẻ: câu hỏi không đóng/mở được <cau_hoi> để giả làm chỉ dẫn hệ thống (giống rag/hoiDap._khuThe)

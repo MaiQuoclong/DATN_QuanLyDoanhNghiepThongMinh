@@ -3,6 +3,7 @@
 Chạy: .venv/Scripts/python main.py
 """
 
+import logging
 import sys
 import threading
 from contextlib import asynccontextmanager
@@ -77,6 +78,7 @@ async def xuLyLoiDuLieu(_request: Request, _loi: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def xuLyLoiChung(_request: Request, _loi: Exception):
+    logging.getLogger(__name__).exception("Lỗi không xác định tại ai-service")
     return _phanHoiLoi(500, "Lỗi nội bộ AI service")
 
 

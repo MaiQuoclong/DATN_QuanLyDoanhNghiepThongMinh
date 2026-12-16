@@ -83,6 +83,7 @@ function layBoLocYeuCau(req) {
     trangThai: layGiaTriTrongDanhSach(req.query.trangThai, TRANG_THAI_DIEU_CHINH_CONG, 'Trạng thái'),
     phongBanId: laySoNguyenDuong(req.query.phongBanId, undefined, 'Phòng ban'),
     tuKhoa: layTuKhoa(req.query.tuKhoa),
+    chiDuocDuyet: req.query.chiDuocDuyet === '1' || req.query.chiDuocDuyet === 'true',
     trang,
     kichThuoc,
   };

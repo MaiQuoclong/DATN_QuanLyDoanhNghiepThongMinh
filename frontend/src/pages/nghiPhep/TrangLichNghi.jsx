@@ -4,7 +4,7 @@ import useThongBao from '../../hooks/useThongBao';
 import useNgayLe from '../../hooks/useNgayLe';
 import TheThongKe from '../../components/TheThongKe';
 import HopThoaiChiTietDon from '../../components/nghiPhep/HopThoaiChiTietDon';
-import { layThu, thangHienTai } from '../../utils/dinhDang';
+import { layThu, ngayHomNay, thangHienTai } from '../../utils/dinhDang';
 import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import './TrangLichNghi.css';
@@ -63,7 +63,7 @@ function TrangLichNghi() {
   const cacNgay = useMemo(() => layCacNgay(thang), [thang]);
   const { ngayLe, loi: loiNgayLe } = useNgayLe([thang.slice(0, 4)]);
   const laNgayNghi = (ngay) => ['T7', 'CN'].includes(layThu(ngay)) || ngayLe.has(ngay);
-  const homNay = new Date().toLocaleDateString('sv-SE');
+  const homNay = ngayHomNay();
 
   // Gom đơn theo nhân viên: { nhanVienId: { hoVaTen, maNhanVien, tenPhongBan, don: [...] } }
   const hang = useMemo(() => {

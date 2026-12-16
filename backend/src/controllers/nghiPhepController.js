@@ -46,7 +46,11 @@ async function layDanhSachQuy(req, res) {
 
 async function capQuyNam(req, res) {
   const ketQua = await nghiPhepService.capQuyNam(req.nguoiDung, req.body, req.ip);
-  return thanhCong(res, ketQua, `Đã cấp quỹ phép năm ${ketQua.nam} cho ${ketQua.soNhanVien} nhân viên`);
+  const ghiChuTamNghi =
+    ketQua.soNhanVienTamNghi > 0
+      ? ` (trong đó có ${ketQua.soNhanVienTamNghi} nhân viên đang tạm nghỉ — HR vui lòng rà soát điều chỉnh nếu cần)`
+      : '';
+  return thanhCong(res, ketQua, `Đã cấp quỹ phép năm ${ketQua.nam} cho ${ketQua.soNhanVien} nhân viên${ghiChuTamNghi}`);
 }
 
 async function suaQuy(req, res) {
@@ -64,6 +68,8 @@ function layBoLocDon(req) {
     loaiNghiPhepId: laySoNguyenDuong(req.query.loaiNghiPhepId, undefined, 'Loại nghỉ phép'),
     phongBanId: laySoNguyenDuong(req.query.phongBanId, undefined, 'Phòng ban'),
     tuKhoa: layTuKhoa(req.query.tuKhoa),
+    // Rà soát B5: chiDuocDuyet=1 → chỉ đơn người xem duyệt được (khung "Đơn chờ duyệt" ở Tổng quan khớp số chuông)
+    chiDuocDuyet: req.query.chiDuocDuyet === '1' || req.query.chiDuocDuyet === 'true',
     trang,
     kichThuoc,
   };
@@ -95,6 +101,11 @@ async function layLichNghi(req, res) {
   return thanhCong(res, ketQua, 'Lấy lịch nghỉ thành công');
 }
 
+async function layHanMucChoDuyet(req, res) {
+  const kq = await nghiPhepService.layHanMucChoDuyet(req.nguoiDung, layIdTuDuongDan(req, 'Mã đơn'));
+  return thanhCong(res, kq, 'Lấy hạn mức nghỉ của nhân viên thành công');
+}
+
 async function duyetDon(req, res) {
   const don = await nghiPhepService.duyetDon(req.nguoiDung, layIdTuDuongDan(req, 'Mã đơn'), req.ip);
   return thanhCong(res, don, `Đã duyệt đơn ${don.maDon}`);
@@ -124,6 +135,7 @@ module.exports = {
   layDanhSachDon,
   layLichNghi,
   duyetDon,
+  layHanMucChoDuyet,
   tuChoiDon,
   huyDonDaDuyet,
 };

@@ -42,7 +42,9 @@ function TrangTroLyAi() {
       <div className="dauTrangNghiepVu">
         <div>
           <h1 className="tieuDeTrang">Trợ lý AI</h1>
-          <div className="chuPhu">Tra cứu nội quy, quy chế công ty; câu trả lời kèm trích dẫn Điều/khoản</div>
+          <div className="chuPhu">
+            Tra cứu nội quy, quy chế công ty kèm trích dẫn Điều/khoản, kiểm tra quỹ phép và soạn nhanh đơn nghỉ phép / điều chỉnh công
+          </div>
         </div>
         <NutBam bieuTuong={MessageSquarePlus} onClick={troLy.moPhienMoi}>
           Cuộc trò chuyện mới

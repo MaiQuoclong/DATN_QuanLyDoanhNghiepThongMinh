@@ -462,7 +462,7 @@ INSERT INTO quyetdinhkhenthuongkyluat (id, soQuyetDinh, nhanVienId, loaiQuyetDin
    'Đi muộn quá 5 lần trong tháng không có lý do', @thu2ThangChot, 2);
 
 -- ---------------------------------------------------------------------
--- 13. KPI: kỳ đánh giá, chỉ tiêu, phiếu (ngày theo CURDATE() để demo luôn đúng)
+-- 12. KPI: kỳ đánh giá, chỉ tiêu, phiếu (ngày theo CURDATE() để demo luôn đúng)
 --     Kỳ 1 = quý trước (DA_DONG, đã nghiệm thu), Kỳ 2 = quý hiện tại (DANG_MO).
 --     Điểm tổng = trung bình có trọng số điểm nghiệm thu; xếp loại theo THAM_SO_KPI (backend/src/config/thamSoNghiepVu.js):
 --     >= 9 XUAT_SAC, >= 8 TOT, >= 6.5 KHA, >= 5 TRUNG_BINH, còn lại YEU.
@@ -550,7 +550,7 @@ INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet, thoiGianTao
   (4, 'MO_KY_KPI', '127.0.0.1', CONCAT('KPI Quý ', QUARTER(@dauQuyNay), '/', YEAR(@dauQuyNay)), TIMESTAMP(@dauQuyNay, '08:30:00'));
 
 -- ---------------------------------------------------------------------
--- 14. Khen thưởng - Kỷ luật: đề xuất (quanLy/giamDoc) -> HR từ chối hoặc trình ký (CHO_KY) -> Giám đốc được trình ký / trả lại / từ chối
+-- 13. Khen thưởng - Kỷ luật: đề xuất (quanLy/giamDoc) -> HR từ chối hoặc trình ký (CHO_KY) -> Giám đốc được trình ký / trả lại / từ chối
 --     Quyết định 1-2 ở mục 11; quyết định 3 lập từ đề xuất 4. Ngày ban hành ở tháng chưa có bảng lương.
 -- ---------------------------------------------------------------------
 INSERT INTO quyetdinhkhenthuongkyluat (id, soQuyetDinh, nhanVienId, loaiQuyetDinh, tieuDe, soTien, lyDo, ngayBanHanh, nguoiKyDuyetId) VALUES

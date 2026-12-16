@@ -5,12 +5,26 @@ const nguoiDungRepository = require('../repositories/nguoiDungRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const hopDongRepository = require('../repositories/hopDongRepository');
 const nghiPhepRepository = require('../repositories/nghiPhepRepository');
+const kpiRepository = require('../repositories/kpiRepository');
+const chamCongRepository = require('../repositories/chamCongRepository');
+const khenThuongKyLuatRepository = require('../repositories/khenThuongKyLuatRepository');
+const luongService = require('./luongService');
 const { themNhatKy, layHanhDongGanNhat, layChiTietHanhDongGanNhat } = require('../repositories/nhatKyRepository');
-const { taoMatKhauTam, bamMatKhau } = require('../utils/matKhauTam');
+const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
-const { ngayHomNay } = require('../utils/ngayThang');
+const { ngayHomNay, ngayHomNayCong, ngayDauThangSau } = require('../utils/ngayThang');
 const { tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
+const {
+  HANH_DONG_HOP_DONG,
+  HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+  chiTietHopDong,
+  mauTimDoiTrangThai,
+  tienToDoiTrangThai,
+  chiTietDoiTrangThaiLamViec,
+} = require('../utils/mauNhatKy');
+
+const TRANG_THAI_TAO_NHAN_VIEN = ['THU_VIEC', 'CHINH_THUC'];
 
 const TUOI_LAO_DONG_TOI_THIEU = 15; // Bộ luật Lao động 2019: người lao động từ đủ 15 tuổi
 const TUOI_TOI_DA = 80; // chặn ngày sinh nhập nhầm (vd. 1800-01-01)
@@ -63,12 +77,6 @@ function chonTruong(body, danhSachCot) {
 
 function congNam(ngay, soNam) {
   return `${String(Number(ngay.slice(0, 4)) + soNam).padStart(4, '0')}${ngay.slice(4)}`;
-}
-
-function ngayHomNayCong(soNgay) {
-  const ngay = new Date();
-  ngay.setDate(ngay.getDate() + soNgay);
-  return ngay.toLocaleDateString('sv-SE'); // YYYY-MM-DD theo giờ máy chủ
 }
 
 function kiemTraNgayHoSo(ngaySinh, ngayVaoLam) {
@@ -235,8 +243,13 @@ async function themNhanVien(nguoiDung, body, diaChiIP) {
   const hoSo = chonTruong(body, COT_HO_SO_HR);
   hoSo.chucDanhPhongBanId = Number(body.chucDanhPhongBanId);
   hoSo.trangThaiLamViec = body.trangThaiLamViec || 'THU_VIEC';
-  const tenDangNhap = body.tenDangNhap.trim().toLowerCase();
-  const email = body.email.trim().toLowerCase();
+  // C3.5: Phòng thủ đầu vào tại tầng service (kể cả khi không gọi qua route)
+  if (!TRANG_THAI_TAO_NHAN_VIEN.includes(hoSo.trangThaiLamViec)) {
+    throw new LoiUngDung(400, 'Trạng thái khi tạo nhân viên mới phải là THU_VIEC hoặc CHINH_THUC');
+  }
+  const tenDangNhap = typeof body.tenDangNhap === 'string' ? body.tenDangNhap.trim().toLowerCase() : '';
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!tenDangNhap || !email) throw new LoiUngDung(400, 'Tên đăng nhập và email không được để trống');
   kiemTraNgayHoSo(hoSo.ngaySinh, hoSo.ngayVaoLam);
   if (Boolean(String(hoSo.soTaiKhoanNganHang ?? '').trim()) !== Boolean(String(hoSo.tenNganHang ?? '').trim())) {
     throw new LoiUngDung(400, 'Vui lòng nhập đầy đủ cả số tài khoản và tên ngân hàng (hoặc để trống cả hai)');
@@ -279,7 +292,7 @@ async function themNhanVien(nguoiDung, body, diaChiIP) {
       await nghiPhepRepository.capQuyHangLoat(namCapQuy, [{ nhanVienId: idMoi, tongSoNgayPhep: tongNgay }], ketNoi);
     }
 
-    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Mật khẩu tạm khi tạo tài khoản ${hoSo.maNhanVien}`, ketNoi);
+    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${hoSo.maNhanVien}`, ketNoi);
     await themNhatKy(nguoiDung.nguoiDungId, 'THEM_NHAN_VIEN', diaChiIP, `${hoSo.maNhanVien} - ${hoSo.hoVaTen} (${tenDangNhap})`, ketNoi);
     return idMoi;
   });
@@ -356,10 +369,10 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
     if (!(CHUYEN_TRANG_THAI_HOP_LE[trangThaiCu] ?? []).includes(trangThaiLamViec)) {
       throw new LoiUngDung(400, `Không thể chuyển trạng thái từ ${trangThaiCu} sang ${trangThaiLamViec}`);
     }
-    // M4: TAM_NGHI -> THU_VIEC chỉ hợp lệ khi trước khi tạm nghỉ nhân viên đang ở trạng thái THU_VIEC
+    // M4 & C3.4: TAM_NGHI -> THU_VIEC chỉ hợp lệ khi trước khi tạm nghỉ nhân viên đang ở trạng thái THU_VIEC
     if (trangThaiCu === 'TAM_NGHI' && trangThaiLamViec === 'THU_VIEC') {
-      const lanDoiGanNhat = await layChiTietHanhDongGanNhat('DOI_TRANG_THAI_LAM_VIEC', `${hoSo.maNhanVien}: `, ketNoi);
-      const truocDoLaThuViec = lanDoiGanNhat?.chiTiet?.startsWith(`${hoSo.maNhanVien}: THU_VIEC -> TAM_NGHI`);
+      const lanDoiGanNhat = await layChiTietHanhDongGanNhat(HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, mauTimDoiTrangThai(hoSo.maNhanVien), ketNoi);
+      const truocDoLaThuViec = lanDoiGanNhat?.chiTiet?.startsWith(tienToDoiTrangThai(hoSo.maNhanVien, 'THU_VIEC', 'TAM_NGHI'));
       if (!truocDoLaThuViec) {
         throw new LoiUngDung(
           400,
@@ -428,44 +441,33 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
         );
         await themNhatKy(
           nguoiDung.nguoiDungId,
-          'CHAM_DUT_HOP_DONG',
+          HANH_DONG_HOP_DONG.CHAM_DUT,
           diaChiIP ?? null,
-          `${hd.maHopDong} (${hoSo.maNhanVien}): Tự động chấm dứt khi nghỉ việc (${ngayChamDut})`,
+          chiTietHopDong(hd.maHopDong, hoSo.maNhanVien, `Tự động chấm dứt khi nghỉ việc (${ngayChamDut})`),
           ketNoi,
         );
+        // C3.3: Cảnh báo bảng lương các tháng sau tháng chấm dứt bị ảnh hưởng (đồng nhất với hopDongService.chamDutHopDong)
+        const canhBaoLuong = await luongService.canhBaoBangLuongAnhHuong(id, ngayDauThangSau(ngayChamDut), hd.ngayKetThuc, ketNoi);
+        if (canhBaoLuong && !cacCanhBao.includes(canhBaoLuong)) cacCanhBao.push(canhBaoLuong);
       }
       // D1: Tự động hủy các đơn nghỉ phép CHO_DUYET
-      const [kqHuyNghi] = await ketNoi.execute(
-        `UPDATE dondexuatnghiphep
-            SET trangThai = 'DA_HUY', lyDoTuChoi = 'Tự động hủy do nhân viên nghỉ việc'
-          WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'`,
-        [id],
-      );
-      if (kqHuyNghi.affectedRows > 0) cacCanhBao.push(`Đã tự động hủy ${kqHuyNghi.affectedRows} đơn nghỉ phép chờ duyệt`);
+      const soDonHuy = await nghiPhepRepository.huyDonChoDuyetCuaNhanVien(id, 'Tự động hủy do nhân viên nghỉ việc', ketNoi);
+      if (soDonHuy > 0) cacCanhBao.push(`Đã tự động hủy ${soDonHuy} đơn nghỉ phép chờ duyệt`);
       // D1: Tự động chuyển phiếu KPI CHO_DUYET thuộc kỳ đang mở về BAN_NHAP để không chặn đóng kỳ cả công ty
-      const [kqKpi] = await ketNoi.execute(
-        `UPDATE phieudanhgiakpi p
-           JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
-            SET p.trangThai = 'BAN_NHAP',
-                p.nhanXetQuanLy = CONCAT(COALESCE(NULLIF(p.nhanXetQuanLy, ''), ''), CASE WHEN COALESCE(p.nhanXetQuanLy, '') = '' THEN '' ELSE '\n' END, 'Tự động chuyển về bản nháp do nhân viên nghỉ việc')
-          WHERE p.nhanVienId = ? AND p.trangThai = 'CHO_DUYET' AND k.trangThai = 'DANG_MO'`,
-        [id],
+      const soPhieuKpi = await kpiRepository.chuyenPhieuChoDuyetVeNhapKhiNghiViec(
+        id,
+        'Tự động chuyển về bản nháp do nhân viên nghỉ việc',
+        ketNoi,
       );
-      if (kqKpi.affectedRows > 0) cacCanhBao.push(`Đã chuyển ${kqKpi.affectedRows} phiếu KPI chờ duyệt về bản nháp`);
+      if (soPhieuKpi > 0) cacCanhBao.push(`Đã chuyển ${soPhieuKpi} phiếu KPI chờ duyệt về bản nháp`);
       // D1: Đếm yêu cầu điều chỉnh công / đề xuất KTKL còn tồn cần HR/Quản lý xử lý quyết toán
-      const [[demDc]] = await ketNoi.execute(
-        "SELECT COUNT(*) AS so FROM yeucaudieuchinhchamcong WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'",
-        [id],
-      );
-      const [[demKt]] = await ketNoi.execute(
-        "SELECT COUNT(*) AS so FROM dexuatkhenthuongkyluat WHERE nhanVienId = ? AND trangThai IN ('CHO_DUYET', 'CHO_KY')",
-        [id],
-      );
-      if (Number(demDc.so) > 0) cacCanhBao.push(`Còn ${demDc.so} yêu cầu điều chỉnh công chờ duyệt cần xử lý`);
-      if (Number(demKt.so) > 0) cacCanhBao.push(`Còn ${demKt.so} đề xuất KTKL đang chờ xử lý/ký`);
+      const soDieuChinh = await chamCongRepository.demYeuCauChoDuyetCuaNhanVien(id, ketNoi);
+      const soDeXuat = await khenThuongKyLuatRepository.demDeXuatDangXuLyCuaNhanVien(id, ketNoi);
+      if (soDieuChinh > 0) cacCanhBao.push(`Còn ${soDieuChinh} yêu cầu điều chỉnh công chờ duyệt cần xử lý`);
+      if (soDeXuat > 0) cacCanhBao.push(`Còn ${soDeXuat} đề xuất KTKL đang chờ xử lý/ký`);
     }
-    const chiTiet = `${hoSo.maNhanVien}: ${trangThaiCu} -> ${trangThaiLamViec}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
-    await themNhatKy(nguoiDung.nguoiDungId, 'DOI_TRANG_THAI_LAM_VIEC', diaChiIP, chiTiet, ketNoi);
+    const chiTiet = chiTietDoiTrangThaiLamViec(hoSo.maNhanVien, trangThaiCu, trangThaiLamViec, lyDo ? `. Lý do: ${lyDo}` : '');
+    await themNhatKy(nguoiDung.nguoiDungId, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, diaChiIP, chiTiet, ketNoi);
     const hoSoMoi = await nhanVienRepository.layTheoId(id, ketNoi);
     return cacCanhBao.length ? { ...hoSoMoi, canhBao: cacCanhBao.join('. ') } : hoSoMoi;
   });

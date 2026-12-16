@@ -12,11 +12,10 @@ import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import TheThongKe from '../../components/TheThongKe';
 import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
-import { dinhDangNgay, dinhDangTien, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
+import { dinhDangNgay, dinhDangTien, locThamSo, namHienTai, ngayHomNay, thanhLuaChon } from '../../utils/dinhDang';
 
 export const NHAN_LOAI_KTKL = { KHEN_THUONG: 'Khen thưởng', KY_LUAT: 'Kỷ luật' };
 const KICH_THUOC = 20;
-const homNay = () => new Date().toLocaleDateString('en-CA');
 
 // Trường lập quyết định trực tiếp (chỉ Giám đốc, tự ký)
 export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVienId = null } = {}) {
@@ -28,7 +27,11 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
             nhan: 'Nhân viên',
             kieu: 'nhanVien',
             batBuoc: true,
-            locNhanVien: { trangThai: ['THU_VIEC', 'CHINH_THUC'], ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}) },
+            locNhanVien: (g) => ({
+              // E6: Khen thưởng cho phép chọn cả NV TAM_NGHI; Kỷ luật chỉ THU_VIEC/CHINH_THUC
+              trangThai: g.loaiQuyetDinh === 'KY_LUAT' ? ['THU_VIEC', 'CHINH_THUC'] : ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'],
+              ...(boQuaNhanVienId ? { boQuaIds: [boQuaNhanVienId] } : {}),
+            }),
           },
         ]
       : []),
@@ -70,7 +73,7 @@ function TrangQuyetDinh() {
     return () => clearTimeout(hen);
   }, [tai]);
 
-  const nam = new Date().getFullYear();
+  const nam = namHienTai();
   const cot = [
     { khoa: 'soQuyetDinh', tieuDe: 'Số QĐ' },
     { khoa: 'hoVaTen', tieuDe: 'Nhân viên', hienThi: (d) => `${d.maNhanVien} - ${d.hoVaTen}` },
@@ -142,7 +145,10 @@ function TrangQuyetDinh() {
           tieuDe={`Quyết định ${chiTiet.soQuyetDinh}`}
           onDong={() => setChiTiet(null)}
           chanTrang={
-            laGiamDoc && chiTiet.nhanVienId !== nguoiDung.nhanVienId ? (
+            // Rà soát A2: chỉ người ký hủy; người ký không còn hiệu lực (nghỉ/khóa/mất vai trò) thì Giám đốc khác hủy thay
+            duocLap &&
+            chiTiet.nhanVienId !== nguoiDung.nhanVienId &&
+            (chiTiet.nguoiKyDuyetId === nguoiDung.nhanVienId || !chiTiet.nguoiKyConHieuLuc) ? (
               <>
                 <NutBam bienThe="phu" onClick={() => setChiTiet(null)}>
                   Đóng
@@ -193,7 +199,7 @@ function TrangQuyetDinh() {
           tieuDe="Lập quyết định khen thưởng - kỷ luật"
           moTa="Bạn là người ký quyết định này"
           truong={truongQuyetDinh({ boQuaNhanVienId: nguoiDung.nhanVienId })}
-          giaTriBanDau={{ ngayBanHanh: homNay() }}
+          giaTriBanDau={{ ngayBanHanh: ngayHomNay() }}
           nhanNutGui="Ban hành"
           thongBaoTheoGiaTri={(g) => thongDiepThangLuong(g.ngayBanHanh, thongTinThang)}
           onGui={async (g) => {

@@ -243,24 +243,6 @@
   font-weight: 600;
 }
 
-.chuGoiY {
-  position: absolute;
-  left: 72px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--mauThanhTren);
-  color: #fff;
-  font-size: 12px;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-}
-
-.mucIcon:hover .chuGoiY {
-  opacity: 1;
-}
-
 /* ---------- Nội dung ---------- */
 .noiDung {
   padding: calc(var(--caoThanhTren) + 24px) 28px 28px calc(var(--rongThanhIcon) + 28px);
@@ -302,9 +284,6 @@
   }
   .nhanMuc {
     font-size: 10px;
-  }
-  .chuGoiY {
-    display: none;
   }
   .tenModule {
     display: none;

@@ -189,31 +189,42 @@ describe('Nhóm I — Integration tests (C1, C3, C4, N2, H1–H6)', () => {
   });
 
   test('C4: Chặn tạo đơn nghỉ cả ngày trùng ngày đã có bản ghi chấm công', async () => {
-    // Tạo bản ghi chấm công ngày 2026-12-15 (Thứ 3, sau ngày vào làm của NV0005)
+    const { ngayHomNay } = require('../src/utils/ngayThang');
+    const { congNgay, layNgayLamViec } = require('../src/utils/tinhNgayNghi');
+    // Chọn ngày làm việc ở tương lai gần (sau hôm nay >= 7 ngày) để không bao giờ trùng dữ liệu chấm công seed (< CURDATE())
+    const homNay = ngayHomNay();
+    const ngayTest = layNgayLamViec(congNgay(homNay, 7), congNgay(homNay, 21))[0];
     const [r] = await pool.execute(
       `INSERT INTO banghichamcong (nhanVienId, ngayChamCong, gioVao, gioRa, soGioLamThucTe, soGioLamThemOT, trangThai)
-       VALUES (5, '2026-12-15', '08:00:00', '17:00:00', 8.0, 0, 'HOP_LE')`,
+       VALUES (5, ?, '08:00:00', '17:00:00', 8.0, 0, 'HOP_LE')`,
+      [ngayTest],
     );
     dsBanGhiTao.push(r.insertId);
     const taoDon = await goi('post', '/donNghiPhep', token.nhanvien).send({
       loaiNghiPhepId: 5, // Nghỉ không lương
-      ngayBatDau: '2026-12-15',
-      ngayKetThuc: '2026-12-15',
+      ngayBatDau: ngayTest,
+      ngayKetThuc: ngayTest,
       lyDo: 'Xin nghỉ trùng ngày đã chấm công',
     });
     expect(taoDon.status).toBe(409);
   });
 
   test('N2: HR/Quản lý hủy đơn đã duyệt khi công chưa chốt và hoàn quỹ phép năm', async () => {
-    // Tạo đơn nghỉ phép năm (loaiNghiPhepId=1) cho NV0005 vào ngày làm việc trong tương lai gần chưa chốt
-    const [[quyTruoc]] = await pool.execute('SELECT id, soNgayDaNghi FROM quyngayphep WHERE nhanVienId = 5 AND namHieuLuc = 2026');
+    const { ngayHomNay } = require('../src/utils/ngayThang');
+    const { congNgay, layNgayLamViec } = require('../src/utils/tinhNgayNghi');
+    const homNay = ngayHomNay();
+    const namNay = Number(homNay.slice(0, 4));
+    // Chọn ngày làm việc trong tương lai thuộc năm hiện tại (fallback sang đầu năm sau nếu hôm nay là ngày làm việc cuối năm)
+    const ngayTrongNam = layNgayLamViec(congNgay(homNay, 1), `${namNay}-12-31`);
+    const ngayTest = ngayTrongNam[0] ?? layNgayLamViec(`${namNay + 1}-01-02`, `${namNay + 1}-01-15`)[0];
+    const namTest = Number(ngayTest.slice(0, 4));
+    const [[quyTruoc]] = await pool.execute('SELECT id, soNgayDaNghi FROM quyngayphep WHERE nhanVienId = 5 AND namHieuLuc = ?', [namTest]);
     expect(quyTruoc).toBeTruthy();
 
-    // Chọn một ngày thứ 4 trong tháng 2026-12 (2026-12-16)
     const tao = await goi('post', '/donNghiPhep', token.nhanvien).send({
       loaiNghiPhepId: 1,
-      ngayBatDau: '2026-12-16',
-      ngayKetThuc: '2026-12-16',
+      ngayBatDau: ngayTest,
+      ngayKetThuc: ngayTest,
       lyDo: 'Kiểm thử hủy đơn đã duyệt và hoàn quỹ phép',
     });
     expect(tao.status).toBe(201);

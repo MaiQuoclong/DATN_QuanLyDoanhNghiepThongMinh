@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const ktklRepository = require('../repositories/khenThuongKyLuatRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
@@ -49,10 +50,12 @@ function layChuoi(giaTri, nhan, { batBuoc = false, toiThieu = 0, toiDa = 255 } =
 
 function laySoTien(giaTri, nhan, macDinh = 0) {
   if (giaTri === undefined || giaTri === null || giaTri === '') return macDinh;
-  if ((typeof giaTri !== 'number' && typeof giaTri !== 'string') || !/^\d{1,13}(\.\d{1,2})?$/.test(String(giaTri))) {
+  const chuoi = typeof giaTri === 'string' ? giaTri.trim() : String(giaTri);
+  if (chuoi === '') return macDinh;
+  if ((typeof giaTri !== 'number' && typeof giaTri !== 'string') || !/^\d{1,13}(\.\d{1,2})?$/.test(chuoi)) {
     throw new LoiUngDung(400, `${nhan} phải là số tiền không âm, tối đa 2 chữ số thập phân`);
   }
-  const so = Number(giaTri);
+  const so = Number(chuoi);
   if (so > SO_TIEN_TOI_DA) throw new LoiUngDung(400, `${nhan} vượt quá giới hạn`);
   return so;
 }
@@ -166,13 +169,13 @@ async function khoaDeXuatCuaMinh(nguoiDung, id, ketNoi) {
 async function suaDeXuat(nguoiDung, id, body, diaChiIP) {
   canHoSo(nguoiDung);
   const thayDoi = docNoiDungDeXuat(body, true);
-  if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+  if (!Object.keys(thayDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
   return chayTransaction(async (ketNoi) => {
     const dx = await khoaDeXuatCuaMinh(nguoiDung, id, ketNoi);
     const thucSuDoi = Object.fromEntries(
       Object.entries(thayDoi).filter(([k, v]) => (k === 'soTienDeXuat' ? Number(v) !== Number(dx[k]) : v !== dx[k])),
     );
-    if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!Object.keys(thucSuDoi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     // Nhân viên có thể đã chuyển phòng/nghỉ việc sau khi tạo đề xuất: kiểm tra lại phạm vi
     await kiemTraNhanVienDuocDeXuat(nguoiDung, dx.nhanVienId, ketNoi, thucSuDoi.loaiDeXuat ?? dx.loaiDeXuat);
     await ktklRepository.capNhatDeXuat(id, thucSuDoi, ketNoi);
@@ -254,9 +257,11 @@ async function trinhKy(nguoiDung, id, body, diaChiIP) {
       { ...chinhSua, trangThai: 'CHO_KY', nguoiXuLyId: nguoiKyDuyetId, ...(ghiChuXuLy ? { ghiChuXuLy } : {}) },
       ketNoi,
     );
-    // Ghi lại nội dung gốc của các trường HR đã chỉnh để tra cứu (đề xuất chỉ giữ nội dung trình ký)
+    // Ghi lại nội dung gốc của các trường HR đã chỉnh để tra cứu (C6.5: ẩn giá trị số tiền nhạy cảm trong nhật ký)
     const daDoi = Object.keys(chinhSua).filter((k) => String(chinhSua[k]) !== String(dx[k]));
-    const goc = daDoi.length ? `; nội dung gốc: ${daDoi.map((k) => `${k}=${dx[k]}`).join(' | ')}` : '';
+    const goc = daDoi.length
+      ? `; nội dung gốc: ${daDoi.map((k) => (k === 'soTienDeXuat' ? 'soTienDeXuat=(đã chỉnh)' : `${k}=${dx[k]}`)).join(' | ')}`
+      : '';
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
       'TRINH_KY_KTKL',
@@ -285,6 +290,15 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
     if (String(banDaXem) !== String(dx.ngayCapNhat)) {
       throw new LoiUngDung(409, 'Đề xuất vừa được HR chỉnh sửa, vui lòng tải lại và xem nội dung trước khi ký');
     }
+    // C6.1: Khắc phục độ phân giải 1 giây của DATETIME: đối chiếu thêm các trường nội dung nếu client gửi kèm
+    if (
+      (body?.soTienDaXem !== undefined &&
+        (body.soTienDaXem === null || body.soTienDaXem === '' || Number(body.soTienDaXem) !== Number(dx.soTienDeXuat))) ||
+      (body?.tieuDeDaXem !== undefined && String(body.tieuDeDaXem) !== String(dx.tieuDe)) ||
+      (body?.loaiDeXuatDaXem !== undefined && String(body.loaiDeXuatDaXem) !== String(dx.loaiDeXuat))
+    ) {
+      throw new LoiUngDung(409, 'Nội dung đề xuất vừa thay đổi so với bản đã xem, vui lòng tải lại trước khi ký');
+    }
     const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi, dx.loaiDeXuat);
     await kiemTraNguoiKy(nguoiDung.nhanVienId, dx.nhanVienId, ketNoi);
     // M8 & D7: cho phép Giám đốc chọn ngày ban hành tùy chọn khi ký (mặc định hôm nay), không trước ngày vào làm
@@ -312,7 +326,7 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
       nguoiDung.nguoiDungId,
       'KY_QUYET_DINH_KTKL',
       diaChiIP,
-      `${kq.soQuyetDinh} (${noiDung.loaiQuyetDinh} ${nv.maNhanVien}, ${noiDung.soTien}) từ đề xuất #${dx.id}`,
+      `${kq.soQuyetDinh} (${noiDung.loaiQuyetDinh} ${nv.maNhanVien}) từ đề xuất #${dx.id}`,
       ketNoi,
     );
     return { quyetDinh: await ktklRepository.layQuyetDinhTheoId(kq.id, ketNoi), canhBao: kq.canhBao };
@@ -395,7 +409,11 @@ async function khoaThangLuong(ngayBanHanh, ketNoi, thongBaoThangKhoa = null) {
   return bang;
 }
 
-// Ngày ban hành không vượt quá cuối tháng hiện tại và không trước ngày vào làm (D7)
+// Ngày ban hành không vượt quá cuối tháng hiện tại và không trước ngày vào làm (D7).
+// Rà soát F6: cận dưới là ngayVaoLam — mọi đường GHI quyết định (ký đề xuất, lập trực tiếp) đều gọi lại hàm này
+// với ngayVaoLam trong transaction; lần gọi không có ngayVaoLam (docNoiDungQuyetDinh) chỉ là kiểm tra sớm.
+// Tháng có bảng lương đã gửi/duyệt bị khoaThangLuong chặn (409). Không đặt cận theo số tháng vì giám đốc được
+// lập quyết định lùi ngày cho kỳ lương cũ còn nháp.
 function kiemTraNgayBanHanh(ngayBanHanh, ngayVaoLam = null) {
   const homNay = ngayHomNay();
   const [nam, thang] = homNay.split('-').map(Number);
@@ -517,7 +535,7 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
       nguoiDung.nguoiDungId,
       'LAP_QUYET_DINH_KTKL',
       diaChiIP,
-      `${soQuyetDinh} (${noiDung.loaiQuyetDinh} ${nv.maNhanVien}, ${noiDung.soTien})`,
+      `${soQuyetDinh} (${noiDung.loaiQuyetDinh} ${nv.maNhanVien})`,
       ketNoi,
     );
     return { quyetDinh: await ktklRepository.layQuyetDinhTheoId(id, ketNoi), canhBao };
@@ -529,17 +547,29 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
 async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
   canHoSo(nguoiDung);
   const lyDo = layChuoi(body?.lyDo, 'Lý do hủy quyết định', { batBuoc: true, toiThieu: 3, toiDa: 500 });
+  // Đọc ngayBanHanh trước transaction để khóa bangtonghopluong TRƯỚC quyetdinhkhenthuongkyluat (khớp thứ tự khóa của luongService.tinhLaiBang, tránh deadlock)
+  const qdBanDau = await ktklRepository.layQuyetDinhTheoId(id);
+  if (!qdBanDau) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
   return chayTransaction(async (ketNoi) => {
+    const bangNhap = await khoaThangLuong(
+      qdBanDau.ngayBanHanh,
+      ketNoi,
+      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
+    );
     const qd = await ktklRepository.khoaQuyetDinh(id, ketNoi);
     if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
     if (qd.nhanVienId === nguoiDung.nhanVienId) {
       throw new LoiUngDung(403, 'Bạn không được tự hủy quyết định khen thưởng - kỷ luật của chính mình');
     }
-    const bangNhap = await khoaThangLuong(
-      qd.ngayBanHanh,
-      ketNoi,
-      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
-    );
+    // Rà soát A2: chỉ người ký được hủy; người ký đã nghỉ/mất vai trò giamDoc/khóa tài khoản thì Giám đốc khác hủy thay
+    if (qd.nguoiKyDuyetId !== nguoiDung.nhanVienId) {
+      const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi);
+      const nguoiKyConHieuLuc =
+        nguoiKy?.laGiamDoc && TRANG_THAI_DUOC_KTKL.includes(nguoiKy.trangThaiLamViec) && nguoiKy.trangThaiTaiKhoan === 'DANG_HOAT_DONG';
+      if (nguoiKyConHieuLuc) {
+        throw new LoiUngDung(403, 'Chỉ Giám đốc đã ký quyết định này mới được hủy');
+      }
+    }
     // Xóa quyết định & gỡ liên kết đề xuất TRƯỚC khi gọi congThuongPhatVaoPhieuNhap để layThuongPhatTrongThang thấy trạng thái sau xóa
     await ktklRepository.goLienKetDeXuatTheoQuyetDinh(id, `Hủy quyết định ${qd.soQuyetDinh}: ${lyDo}`.slice(0, 500), ketNoi);
     await ktklRepository.xoaQuyetDinh(id, ketNoi);
@@ -562,7 +592,7 @@ async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
       nguoiDung.nguoiDungId,
       'HUY_QUYET_DINH_KTKL',
       diaChiIP,
-      `${qd.soQuyetDinh} (${qd.loaiQuyetDinh}, ${qd.soTien}): ${lyDo}`.slice(0, 1000),
+      `${qd.soQuyetDinh} (${qd.loaiQuyetDinh}): ${lyDo}`.slice(0, 1000),
       ketNoi,
     );
     return { soQuyetDinh: qd.soQuyetDinh, canhBao };

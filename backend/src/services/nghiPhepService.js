@@ -6,7 +6,7 @@ const chamCongRepository = require('../repositories/chamCongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
-const { congNgay, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
+const { congNgay, layNgayLamViec, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
@@ -108,8 +108,19 @@ function duocDuyetDon(nguoiDung, don, nguoiDuyet) {
   return nguoiDung.vaiTro.includes('quanLy') && nguoiDuyet.loai === 'TRUONG_BO_PHAN' && nguoiDuyet.nhanVienId === nguoiDung.nhanVienId;
 }
 
+// Rà soát A3: HR/giamDoc hủy được mọi đơn đã duyệt (trong phạm vi); quanLy chỉ hủy đơn do chính mình duyệt,
+// không hủy được đơn Ban Giám đốc/HR đã duyệt. Không ai tự hủy đơn đã duyệt của chính mình.
+function duocHuyDonDaDuyet(nguoiDung, don) {
+  if (don.trangThai !== 'DA_DUYET' || !nguoiDung.nhanVienId || don.nhanVienId === nguoiDung.nhanVienId) return false;
+  const vaiTro = nguoiDung.vaiTro ?? [];
+  if (vaiTro.includes('HR') || vaiTro.includes('giamDoc')) return true;
+  return vaiTro.includes('quanLy') && don.nguoiDuyetId === nguoiDung.nhanVienId;
+}
+
 function themThongTinDuyet(nguoiDung, don, cayPhongBan) {
-  if (don.trangThai !== 'CHO_DUYET') return { ...don, nguoiDuyetDuKien: null, duocDuyet: false };
+  if (don.trangThai !== 'CHO_DUYET') {
+    return { ...don, nguoiDuyetDuKien: null, duocDuyet: false, duocHuyDaDuyet: duocHuyDonDaDuyet(nguoiDung, don) };
+  }
   const nguoiDuyet = xacDinhNguoiDuyet(don, cayPhongBan);
   return { ...don, nguoiDuyetDuKien: nguoiDuyet, duocDuyet: duocDuyetDon(nguoiDung, don, nguoiDuyet) };
 }
@@ -278,9 +289,10 @@ async function capQuyNam(nguoiDung, body, diaChiIP) {
   const theoLuat = body.tongSoNgayPhep === undefined || body.tongSoNgayPhep === '' || body.tongSoNgayPhep === null;
   const tongSoNgayPhep = theoLuat ? null : laySoNgay(body.tongSoNgayPhep, 'Số ngày phép');
   // INSERT ... SELECT khóa chia sẻ nhiều dòng nhanvien, có thể deadlock với tạo đơn -> thử lại
-  const soNhanVien = await chayVoiThuLai(() =>
+  const { soNhanVien, soNhanVienTamNghi } = await chayVoiThuLai(() =>
     chayTransaction(async (ketNoi) => {
       const cacNhanVien = await nghiPhepRepository.layNhanVienChuaCoQuy(nam, ketNoi);
+      const soTamNghi = cacNhanVien.filter((nv) => nv.trangThaiLamViec === 'TAM_NGHI').length;
       const cacQuy = cacNhanVien.map((nv) => ({
         nhanVienId: nv.id,
         tongSoNgayPhep: theoLuat ? tinhSoNgayPhepNam(nv.ngayVaoLam, nam) : tongSoNgayPhep,
@@ -291,14 +303,14 @@ async function capQuyNam(nguoiDung, body, diaChiIP) {
           nguoiDung.nguoiDungId,
           'CAP_QUY_PHEP_NAM',
           diaChiIP ?? null,
-          `Năm ${nam}: ${soLuong} nhân viên x ${theoLuat ? 'theo Bộ luật Lao động (thâm niên, tỷ lệ tháng làm việc)' : `${tongSoNgayPhep} ngày`}`,
+          `Năm ${nam}: ${soLuong} nhân viên x ${theoLuat ? 'theo Bộ luật Lao động (thâm niên, tỷ lệ tháng làm việc)' : `${tongSoNgayPhep} ngày`}${soTamNghi > 0 ? ` (${soTamNghi} tạm nghỉ)` : ''}`,
           ketNoi,
         );
       }
-      return soLuong;
+      return { soNhanVien: soLuong, soNhanVienTamNghi: soTamNghi };
     }),
   );
-  return { nam, tongSoNgayPhep, theoLuat, soNhanVien };
+  return { nam, tongSoNgayPhep, theoLuat, soNhanVien, soNhanVienTamNghi };
 }
 
 // HR sửa tổng số ngày phép của một người (trừ quỹ của mình); không được thấp hơn số đã nghỉ + đang chờ duyệt
@@ -430,9 +442,16 @@ async function taoDon(nguoiDung, body, phuongThucTao = 'FORM_GIAO_DIEN') {
             : `Khoảng ngày nghỉ trùng với đơn ${donTrung.maDon} đang chờ duyệt hoặc đã duyệt`,
         );
       }
-      // C4 & A4: đơn cả ngày hoặc ghép đủ 2 đơn nửa ngày (= 1 ngày) không được trùng ngày đã có chấm công
+      // C4, A4 & C4.2: đơn cả ngày hoặc ghép đủ 2 đơn nửa ngày (= 1 ngày) không được trùng ngày làm việc đã có chấm công (không chặn OT T7/CN/Lễ)
       if (!nuaNgay || ghepNuaNgay) {
-        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(hoSo.id, ngayBatDau, ngayKetThuc, ketNoi);
+        const cacNgayLamViec = layNgayLamViec(ngayBatDau, ngayKetThuc);
+        const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
+          hoSo.id,
+          ngayBatDau,
+          ngayKetThuc,
+          ketNoi,
+          cacNgayLamViec,
+        );
         if (ngayDaChamCong) {
           throw new LoiUngDung(409, `Ngày ${ngayDaChamCong} đã có bản ghi chấm công, không thể tạo đơn nghỉ cả ngày`);
         }
@@ -504,11 +523,30 @@ async function layDonCuaToi(nguoiDung, boLoc) {
 }
 
 // HR, giamDoc toàn công ty; quanLy phòng mình phụ trách. Mỗi dòng có duocDuyet theo chuỗi duyệt
-async function layDanhSachDon(nguoiDung, boLoc) {
+const SO_DON_TOI_DA_LOC_DUYET = 1000;
+async function layDanhSachDon(nguoiDung, { chiDuocDuyet, ...boLoc }) {
   const phamViPhongBanIds = await layPhamVi(nguoiDung);
-  const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(layBoLocKhoang({ ...boLoc, phamViPhongBanIds }));
   const cay = await phongBanRepository.layCayPhongBan();
   const nguoiXem = await kemQuyenTuDuyet(nguoiDung);
+  if (chiDuocDuyet) {
+    // Rà soát B5: duocDuyet phụ thuộc chuỗi duyệt theo cây phòng ban (không lọc được bằng SQL) → lấy hết đơn
+    // CHO_DUYET trong phạm vi, lọc rồi mới phân trang để khung Tổng quan khớp số chuông.
+    // Rà soát N1: đọc theo lô SO_DON_TOI_DA_LOC_DUYET đến hết, không cắt ở lô đầu nên tongSo luôn đủ.
+    const duocDuyet = [];
+    for (let trangLo = 1; ; trangLo += 1) {
+      const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(
+        layBoLocKhoang({ ...boLoc, trangThai: 'CHO_DUYET', phamViPhongBanIds, trang: trangLo, kichThuoc: SO_DON_TOI_DA_LOC_DUYET }),
+      );
+      duocDuyet.push(...items.map((d) => themThongTinDuyet(nguoiXem, d, cay)).filter((d) => d.duocDuyet));
+      if (!items.length || trangLo * SO_DON_TOI_DA_LOC_DUYET >= tongSo) break;
+    }
+    const viTri = (boLoc.trang - 1) * boLoc.kichThuoc;
+    return {
+      items: duocDuyet.slice(viTri, viTri + boLoc.kichThuoc),
+      phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo: duocDuyet.length },
+    };
+  }
+  const { items, tongSo } = await nghiPhepRepository.layDanhSachDon(layBoLocKhoang({ ...boLoc, phamViPhongBanIds }));
   return {
     items: items.map((d) => themThongTinDuyet(nguoiXem, d, cay)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
@@ -540,6 +578,32 @@ async function kiemTraTruocKhiDuyet(nguoiDung, id) {
   if (phamVi && !phamVi.includes(don.phongBanId)) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
   kiemTraQuyenTrenDon(nguoiDung, don, await phongBanRepository.layCayPhongBan());
   return don;
+}
+
+// Hạn mức còn lại của người gửi trong năm của đơn, cho người duyệt xem trước khi quyết định (hạn chế "người duyệt
+// chưa xem hạn mức"). Chỉ người đang có quyền duyệt đơn CHO_DUYET này mới xem được (cùng kiểm tra như duyệt).
+async function layHanMucChoDuyet(nguoiDung, id) {
+  // Giám đốc duy nhất được tự duyệt: gắn tuDuyetDuoc như duyetDon
+  const don = await kiemTraTruocKhiDuyet(await kemQuyenTuDuyet(nguoiDung), id);
+  if (don.trangThai !== 'CHO_DUYET') throw new LoiUngDung(409, 'Chỉ xem hạn mức của đơn đang chờ duyệt');
+  const nam = Number(String(don.ngayBatDau).slice(0, 4));
+  const [quy, soNgayChoDuyet, hanMucTheoLoai] = await Promise.all([
+    nghiPhepRepository.layQuy(don.nhanVienId, nam),
+    nghiPhepRepository.demNgayChoDuyetTrongNam(don.nhanVienId, nam, null),
+    layHanMucTheoLoai(don.nhanVienId, nam),
+  ]);
+  return {
+    nam,
+    quyPhepNam: quy
+      ? {
+          tongSoNgayPhep: quy.tongSoNgayPhep,
+          soNgayDaNghi: quy.soNgayDaNghi,
+          soNgayChoDuyet,
+          soNgayConLai: quy.tongSoNgayPhep - quy.soNgayDaNghi - soNgayChoDuyet,
+        }
+      : null,
+    hanMucLoaiCuaDon: hanMucTheoLoai.find((h) => h.loaiNghiPhepId === don.loaiNghiPhepId) ?? null,
+  };
 }
 
 // Trong transaction: kiểm tra lại chuỗi duyệt trên hồ sơ đã khóa (người gửi có thể vừa bị điều chuyển,
@@ -578,11 +642,13 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
         }
       }
       if (ghepDuCaNgay) {
+        const cacNgayLamViec = layNgayLamViec(donKhoa.ngayBatDau, donKhoa.ngayKetThuc);
         const ngayDaChamCong = await chamCongRepository.coBanGhiChamCongTrongKhoang(
           hoSo.id,
           donKhoa.ngayBatDau,
           donKhoa.ngayKetThuc,
           ketNoi,
+          cacNgayLamViec,
         );
         if (ngayDaChamCong) {
           throw new LoiUngDung(409, `Nhân viên đã chấm công ngày ${ngayDaChamCong}, không thể duyệt đơn nghỉ cả ngày trùng ngày này`);
@@ -653,7 +719,10 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
   if (phamVi && !phamVi.includes(donBanDau.phongBanId)) {
     throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
   }
-  if (nguoiDung.nhanVienId && donBanDau.nhanVienId === nguoiDung.nhanVienId) {
+  if (!nguoiDung.nhanVienId) {
+    throw new LoiUngDung(403, 'Tài khoản chưa liên kết hồ sơ nhân viên, không thể hủy đơn đã duyệt');
+  }
+  if (donBanDau.nhanVienId === nguoiDung.nhanVienId) {
     throw new LoiUngDung(403, 'Bạn không được tự hủy đơn đã duyệt của chính mình');
   }
   if (donBanDau.trangThai !== 'DA_DUYET') {
@@ -671,6 +740,9 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
       if (!donKhoa) throw new LoiUngDung(404, 'Không tìm thấy đơn nghỉ phép');
       if (donKhoa.trangThai !== 'DA_DUYET') {
         throw new LoiUngDung(409, 'Chỉ hủy được đơn ở trạng thái đã duyệt');
+      }
+      if (!duocHuyDonDaDuyet(nguoiDung, { ...donKhoa, nhanVienId: hoSo.id })) {
+        throw new LoiUngDung(403, 'Quản lý chỉ được hủy đơn đã duyệt do chính mình duyệt');
       }
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
       const loai = await nghiPhepRepository.layLoaiTheoId(donKhoa.loaiNghiPhepId, ketNoi);
@@ -719,4 +791,5 @@ module.exports = {
   duyetDon,
   tuChoiDon,
   huyDonDaDuyet,
+  layHanMucChoDuyet,
 };

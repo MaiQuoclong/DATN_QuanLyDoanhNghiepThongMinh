@@ -140,7 +140,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
                     Điều chỉnh
                   </NutBam>
                 )}
-                {hopDong.trangThai !== 'DA_CHAM_DUT' && (
+                {hopDong.trangThai === 'HIEU_LUC' && (
                   <NutBam bienThe="phu" bieuTuong={Ban} onClick={() => setThaoTac('chamDut')}>
                     Chấm dứt
                   </NutBam>
@@ -237,6 +237,8 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
 // Bỏ người đã nghỉ việc và chính HR đang đăng nhập (backend cũng chặn: 409 / 403).
 export function HopThoaiLapHopDong({ nhanVien, giaTriKhoiTao = {}, onDong, onDaTao }) {
   const { nguoiDung } = useXacThuc();
+  const homNay = new Date().toLocaleDateString('sv-SE');
+  const macDinhChuyenChinhThuc = giaTriKhoiTao.ngayBatDau && giaTriKhoiTao.ngayBatDau > homNay ? 'false' : 'true';
   const daChinhThuc = nhanVien?.trangThaiLamViec === 'CHINH_THUC';
   const luaChonLoai = daChinhThuc ? LUA_CHON_LOAI.filter((lc) => lc.giaTri !== 'THU_VIEC') : LUA_CHON_LOAI;
   const truong = [
@@ -263,6 +265,7 @@ export function HopThoaiLapHopDong({ nhanVien, giaTriKhoiTao = {}, onDong, onDaT
             nhan: 'Chuyển trạng thái sang Chính thức (nếu đang Thử việc)',
             kieu: 'select',
             rongHet: true,
+            ghiChu: 'Chỉ áp dụng khi ngày bắt đầu hợp đồng từ hôm nay trở về trước',
             luaChon: [
               { giaTri: 'true', nhan: 'Có — tự động chuyển sang Chính thức khi ký HĐ chính thức' },
               { giaTri: 'false', nhan: 'Không — giữ nguyên trạng thái hiện tại' },
@@ -283,7 +286,7 @@ export function HopThoaiLapHopDong({ nhanVien, giaTriKhoiTao = {}, onDong, onDaT
       tieuDe={nhanVien ? `Lập hợp đồng cho ${nhanVien.hoVaTen}` : 'Lập hợp đồng'}
       moTa="Thử việc tối đa 180 ngày; xác định thời hạn tối đa 36 tháng. Không được chồng thời gian với hợp đồng đang hiệu lực."
       truong={truong}
-      giaTriBanDau={{ chuyenChinhThuc: 'true', ...giaTriKhoiTao }}
+      giaTriBanDau={{ chuyenChinhThuc: macDinhChuyenChinhThuc, ...giaTriKhoiTao }}
       nhanNutGui="Lập hợp đồng"
       onGui={async (giaTri) => {
         const kq = await goiApi.post('/hopDong', {

@@ -108,7 +108,7 @@ def _ngocCanhDangDo(phienId: int, dauPhien: str) -> dict | None:
         return {"loai": duLieu["loai"], "thamSo": duLieu.get("thamSo") or {}, "nguon": "HOI_LAI", "thieu": duLieu.get("thieu") or []}
     banNhap = khoLichSu.layBanNhapDangCho(phienId, dauPhien)
     if banNhap and duLieu.get("banNhapId") == banNhap["id"]:
-        return {"loai": banNhap["loai"], "thamSo": banNhap["thamSo"], "nguon": "BAN_NHAP", "thieu": []}
+        return {"loai": banNhap["loai"], "thamSo": banNhap["thamSo"], "nguon": "BAN_NHAP", "thieu": [], "banNhapId": banNhap["id"]}
     return None
 
 
@@ -189,21 +189,28 @@ def _hienNgay(giaTri: str) -> str:
 
 
 def _traLoiQuyPhep(quyPhep: dict | None, namHoi) -> str:
-    if not quyPhep or (quyPhep.get("soNgayConLai") is None and not quyPhep.get("hanMucTheoLoai")):
+    if not quyPhep:
         return "Bạn chưa được cấp quỹ phép năm nay hoặc tài khoản chưa gắn hồ sơ nhân viên. Vui lòng liên hệ phòng Nhân sự."
+    # C7.3: Nếu người dùng hỏi quỹ phép năm kế tiếp và hệ thống đã gửi kèm quyNamSau -> trả lời trực tiếp cho năm đó
+    quyNamSau = quyPhep.get("quyNamSau") if isinstance(quyPhep.get("quyNamSau"), dict) else None
+    mucTieu = quyNamSau if isinstance(namHoi, int) and quyNamSau and namHoi == quyNamSau.get("nam") else quyPhep
+    if mucTieu.get("soNgayConLai") is None and not mucTieu.get("hanMucTheoLoai"):
+        namHien = f"năm {mucTieu['nam']}" if mucTieu.get("nam") else "năm nay"
+        return f"Bạn chưa được cấp quỹ phép {namHien} hoặc tài khoản chưa gắn hồ sơ nhân viên. Vui lòng liên hệ phòng Nhân sự."
     loiNam = ""
-    if isinstance(namHoi, int) and namHoi != quyPhep["nam"]:
-        loiNam = f"Hiện mình chỉ xem được quỹ phép năm {quyPhep['nam']}. "
+    if isinstance(namHoi, int) and namHoi != mucTieu["nam"]:
+        namHoTro = f"{quyPhep['nam']} và {quyNamSau['nam']}" if quyNamSau else f"{quyPhep['nam']}"
+        loiNam = f"Hiện mình chỉ xem được quỹ phép năm {namHoTro}. "
     cacPhan = []
-    if quyPhep.get("soNgayConLai") is not None:
+    if mucTieu.get("soNgayConLai") is not None:
         cacPhan.append(
-            f"{loiNam}Quỹ phép năm {quyPhep['nam']} của bạn: tổng {quyPhep['tongSoNgayPhep']} ngày, "
-            f"đã nghỉ {quyPhep['soNgayDaNghi']} ngày, đang chờ duyệt {quyPhep['soNgayChoDuyet']} ngày, "
-            f"còn lại {quyPhep['soNgayConLai']} ngày."
+            f"{loiNam}Quỹ phép năm {mucTieu['nam']} của bạn: tổng {mucTieu['tongSoNgayPhep']} ngày, "
+            f"đã nghỉ {mucTieu['soNgayDaNghi']} ngày, đang chờ duyệt {mucTieu['soNgayChoDuyet']} ngày, "
+            f"còn lại {mucTieu['soNgayConLai']} ngày."
         )
     else:
-        cacPhan.append(f"{loiNam}Bạn chưa được cấp quỹ phép năm {quyPhep['nam']}.")
-    hanMuc = quyPhep.get("hanMucTheoLoai") or []
+        cacPhan.append(f"{loiNam}Bạn chưa được cấp quỹ phép năm {mucTieu['nam']}.")
+    hanMuc = mucTieu.get("hanMucTheoLoai") or []
     if hanMuc:
         moTa = "; ".join(f"{h['tenLoai']}: còn {h['soNgayConLai']}/{h['mucNam']} ngày" for h in hanMuc if "tenLoai" in h)
         if moTa:
@@ -347,7 +354,11 @@ def xuLy(
         thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSoMoi}
         if loai == "NGHI_PHEP":
             if "ngayBatDau" in thamSoMoi and "ngayKetThuc" not in thamSoMoi:
-                if thamSo.get("ngayKetThuc") and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]:
+                if (
+                    isinstance(thamSo.get("ngayKetThuc"), str)
+                    and isinstance(thamSo.get("ngayBatDau"), str)
+                    and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]
+                ):
                     thamSo["ngayKetThuc"] = thamSo["ngayBatDau"]
             if thamSo.get("ngayBatDau") and thamSo.get("ngayKetThuc") and thamSo["ngayBatDau"] != thamSo["ngayKetThuc"]:
                 thamSo["nuaNgay"] = False
@@ -360,6 +371,9 @@ def xuLy(
         luot = khoLichSu.themLuotHoiDap(phienId, dauPhien, cauHoi, traLoi, [], duLieu)
         return _ketQua(phienId, traLoi, "LLM", "HOI_LAI", luot)
 
+    # Nếu đang có bản nháp CHO_XAC_NHAN trước đó mà người dùng chỉnh sửa tạo bản nháp mới -> hủy bản nháp cũ
+    if dangDo and dangDo["nguon"] == "BAN_NHAP" and dangDo.get("banNhapId"):
+        khoLichSu.chuyenTrangThaiBanNhap(dangDo["banNhapId"], nguoiDungId, "CHO_XAC_NHAN", "HUY")
     traLoi = _moTaBanNhap(loai, thamSo, cacLoai)
     luot = khoLichSu.themLuotHoiDap(
         phienId,

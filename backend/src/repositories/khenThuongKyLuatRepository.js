@@ -161,6 +161,8 @@ async function xoaDeXuat(id, ketNoi) {
 const COT_QUYET_DINH = `qd.id, qd.soQuyetDinh, qd.nhanVienId, nv.maNhanVien, nv.hoVaTen, pb.id AS phongBanId, pb.tenPhongBan,
        qd.loaiQuyetDinh, qd.tieuDe, qd.soTien, qd.lyDo, qd.ngayBanHanh,
        qd.nguoiKyDuyetId, nk.maNhanVien AS maNguoiKy, nk.hoVaTen AS tenNguoiKy,
+       (${SQL_LA_GIAM_DOC.replaceAll('nv.nguoiDungId', 'nk.nguoiDungId')} AND nk.trangThaiLamViec IN ('THU_VIEC', 'CHINH_THUC')
+         AND EXISTS (SELECT 1 FROM nguoidung ndk WHERE ndk.id = nk.nguoiDungId AND ndk.trangThai = 'DANG_HOAT_DONG')) AS nguoiKyConHieuLuc,
        (SELECT dx.id FROM dexuatkhenthuongkyluat dx WHERE dx.quyetDinhId = qd.id LIMIT 1) AS deXuatId`;
 const NOI_QUYET_DINH = `FROM quyetdinhkhenthuongkyluat qd
        JOIN nhanvien nv ON nv.id = qd.nhanVienId
@@ -168,7 +170,12 @@ const NOI_QUYET_DINH = `FROM quyetdinhkhenthuongkyluat qd
        LEFT JOIN phongban pb ON pb.id = cdpb.phongBanId
        JOIN nhanvien nk ON nk.id = qd.nguoiKyDuyetId`;
 
-const chuanHoaQuyetDinh = (d) => d && { ...d, soTien: Number(d.soTien ?? 0) };
+const chuanHoaQuyetDinh = (d) =>
+  d && {
+    ...d,
+    soTien: Number(d.soTien ?? 0),
+    ...(d.nguoiKyConHieuLuc !== undefined ? { nguoiKyConHieuLuc: Boolean(Number(d.nguoiKyConHieuLuc)) } : {}),
+  };
 
 // phamVi: null = toàn công ty; { phongBanIds, nhanVienId } = phòng ban quản lý + của chính mình
 function dieuKienQuyetDinh({ loaiQuyetDinh, nhanVienId, phongBanId, nam, tuKhoa, phamVi }) {
@@ -187,8 +194,8 @@ function dieuKienQuyetDinh({ loaiQuyetDinh, nhanVienId, phongBanId, nam, tuKhoa,
     thamSo.push(phongBanId);
   }
   if (nam) {
-    dieuKien.push('YEAR(qd.ngayBanHanh) = ?');
-    thamSo.push(nam);
+    dieuKien.push('qd.ngayBanHanh BETWEEN ? AND ?'); // rà soát F3: không bọc YEAR() quanh cột
+    thamSo.push(`${nam}-01-01`, `${nam}-12-31`);
   }
   if (tuKhoa) {
     const mau = thoatLike(tuKhoa);
@@ -236,7 +243,8 @@ async function layQuyetDinhTheoId(id, ketNoi = pool) {
   return chuanHoaQuyetDinh(dong[0]) ?? null;
 }
 
-// Số quyết định tự sinh QD<năm>-NNNN: khóa số lớn nhất của năm để hai request không lấy trùng
+// Số quyết định tự sinh QD<năm>-NNNN: khóa số lớn nhất của năm để hai request không lấy trùng.
+// C6.3: Đối chiếu thêm nhật ký HUY_QUYET_DINH_KTKL để không cấp trùng lại số QĐ vừa bị hủy xóa cứng.
 async function laySoQuyetDinhTiepTheo(nam, ketNoi) {
   const tienTo = `QD${nam}-`;
   const [dong] = await ketNoi.execute(
@@ -244,8 +252,18 @@ async function laySoQuyetDinhTiepTheo(nam, ketNoi) {
       WHERE soQuyetDinh LIKE ? AND soQuyetDinh REGEXP ? ORDER BY CHAR_LENGTH(soQuyetDinh) DESC, soQuyetDinh DESC LIMIT 1 FOR UPDATE`,
     [`${tienTo}%`, `^QD${nam}-[0-9]+$`],
   );
-  const so = dong[0] ? Number(dong[0].soQuyetDinh.slice(tienTo.length)) + 1 : 1;
-  return `${tienTo}${String(so).padStart(4, '0')}`;
+  let soLonNhat = dong[0] ? Number(dong[0].soQuyetDinh.slice(tienTo.length)) : 0;
+  const [dongHuy] = await ketNoi.execute(
+    `SELECT chiTiet FROM nhatkyhethong
+      WHERE hanhDong = 'HUY_QUYET_DINH_KTKL' AND chiTiet LIKE ?`,
+    [`${tienTo}%`],
+  );
+  const mau = new RegExp(`^QD${nam}-([0-9]+)\\b`);
+  for (const r of dongHuy) {
+    const khop = String(r.chiTiet ?? '').match(mau);
+    if (khop) soLonNhat = Math.max(soLonNhat, Number(khop[1]));
+  }
+  return `${tienTo}${String(soLonNhat + 1).padStart(4, '0')}`;
 }
 
 async function themQuyetDinh({ soQuyetDinh, nhanVienId, loaiQuyetDinh, tieuDe, soTien, lyDo, ngayBanHanh, nguoiKyDuyetId }, ketNoi) {
@@ -267,10 +285,12 @@ async function khoaQuyetDinh(id, ketNoi) {
   return chuanHoaQuyetDinh(dong[0]) ?? null;
 }
 
+// Hủy quyết định: đề xuất về CHO_DUYET (không phải CHO_KY) có chủ đích (rà soát F7) — quyết định đã bị người ký hủy,
+// HR phải xem xét lại nội dung và trình ký lại (chọn lại giamDoc), tránh đề xuất tự quay về hàng chờ ký của người vừa hủy.
 async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
   await ketNoi.execute(
     `UPDATE dexuatkhenthuongkyluat
-        SET trangThai = 'CHO_DUYET', quyetDinhId = NULL, ghiChuXuLy = ?
+        SET trangThai = 'CHO_DUYET', quyetDinhId = NULL, nguoiXuLyId = NULL, ghiChuXuLy = ?
       WHERE quyetDinhId = ?`,
     [ghiChuXuLy, quyetDinhId],
   );
@@ -278,6 +298,15 @@ async function goLienKetDeXuatTheoQuyetDinh(quyetDinhId, ghiChuXuLy, ketNoi) {
 
 async function xoaQuyetDinh(id, ketNoi) {
   await ketNoi.execute('DELETE FROM quyetdinhkhenthuongkyluat WHERE id = ?', [id]);
+}
+
+// Đề xuất về nhân viên còn chờ xử lý / chờ ký
+async function demDeXuatDangXuLyCuaNhanVien(nhanVienId, ketNoi = pool) {
+  const [[d]] = await ketNoi.execute(
+    "SELECT COUNT(*) AS so FROM dexuatkhenthuongkyluat WHERE nhanVienId = ? AND trangThai IN ('CHO_DUYET', 'CHO_KY')",
+    [nhanVienId],
+  );
+  return Number(d.so);
 }
 
 module.exports = {
@@ -298,4 +327,5 @@ module.exports = {
   xoaQuyetDinh,
   laySoQuyetDinhTiepTheo,
   themQuyetDinh,
+  demDeXuatDangXuLyCuaNhanVien,
 };
