@@ -678,6 +678,9 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã cộng thưởng KPI vào phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+        if (kq.daGhiDeThueTay) {
+          ketQua.canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+        }
       } else {
         ketQua.canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangLuong.maBangLuong}, HR cần bấm "Tính lại" để áp dụng thưởng KPI`;
       }
@@ -767,6 +770,9 @@ async function moLaiNghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã hoàn thưởng KPI trên phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+        if (kq.daGhiDeThueTay) {
+          ketQua.canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+        }
       }
     }
     return ketQua;

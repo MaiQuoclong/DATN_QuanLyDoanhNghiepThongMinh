@@ -209,7 +209,7 @@ async function khoaHopDongTheoThang(thang, ketNoi) {
 
 async function chanThangChuaChot(thang, ketNoi) {
   if (!(await chamCongRepository.layThongTinChot(thang, ketNoi))) {
-    throw new LoiUngDung(409, `Tháng ${thang} chưa chốt công, chưa thể lập bảng lương`);
+    throw new LoiUngDung(409, `Tháng ${thang} chưa chốt công, chưa thể thực hiện thao tác bảng lương`);
   }
 }
 
@@ -251,10 +251,14 @@ async function layChiTietBang(id, boLoc) {
   if (!bang) throw new LoiUngDung(404, 'Không tìm thấy bảng lương');
   const chiTiet = themChiTietBang(bang);
   // M1: khi bảng lương đang ở BAN_NHAP, tra lý do trả lại gần nhất của Giám đốc để HR thấy ngay
+  // Lỗi 6 (rà soát đợt 2): chỉ hiện lý do trả lại phát sinh SAU lần lập bảng hiện tại (tránh dính lý do của bảng đã xóa lập lại)
   let lyDoTraLaiGanNhat = null;
   if (bang.trangThai === 'BAN_NHAP') {
-    const nkTraLai = await nhatKyRepository.layChiTietHanhDongGanNhat('TRA_LAI_BANG_LUONG', `${bang.maBangLuong}: `);
-    if (nkTraLai?.chiTiet) {
+    const [nkTraLai, nkLap] = await Promise.all([
+      nhatKyRepository.layChiTietHanhDongGanNhat('TRA_LAI_BANG_LUONG', `${bang.maBangLuong}: `, undefined, bang.ngayTao),
+      nhatKyRepository.layChiTietHanhDongGanNhat(HANH_DONG_BANG_LUONG.LAP, `${bang.maBangLuong}: `, undefined, bang.ngayTao),
+    ]);
+    if (nkTraLai?.chiTiet && (!nkLap || nkTraLai.id > nkLap.id)) {
       lyDoTraLaiGanNhat = nkTraLai.chiTiet.slice(`${bang.maBangLuong}: `.length).trim() || null;
     }
   }
@@ -272,9 +276,9 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   if (thang >= thangHienTai()) throw new LoiUngDung(409, 'Chỉ lập bảng lương cho tháng đã kết thúc');
   const [nam, soThang] = thang.split('-').map(Number);
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
+  await chanThangChuaChot(thang, pool); // kiểm tra sớm ngoài transaction (không chốt snapshot sớm)
   const id = await chayTransaction(async (ketNoi) => {
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
-    await chanThangChuaChot(thang, ketNoi);
     let bangId;
     try {
       bangId = await luongRepository.themBang({ maBangLuong, thang: soThang, nam, nguoiLapId: nguoiDung.nhanVienId }, ketNoi);
@@ -282,6 +286,9 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
       if (loi.code === 'ER_DUP_ENTRY') throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương`);
       throw loi;
     }
+    // Lỗi 1 (rà soát đợt 2): câu SELECT thường ĐẦU TIÊN trong transaction chạy sau khi themBang đã qua gap lock,
+    // nên snapshot REPEATABLE READ thấy ngay MO_CHOT_CONG_THANG nếu HR khác vừa mở chốt trước đó (không khóa supremum nhatkyhethong)
+    await chanThangChuaChot(thang, ketNoi);
     const soPhieu = await sinhPhieu(bangId, thang, ketNoi);
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
@@ -343,14 +350,17 @@ async function congThuongPhatVaoPhieuNhap(bang, nhanVienId, soTienThem, ketNoi) 
   const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map([[nhanVienId, phieu.luongCoBan]]));
   const nguonSau = (thuongPhat.get(nhanVienId) ?? 0) + (thuongKpi.get(nhanVienId) ?? 0);
   const chinhTay = phieu.thuongKPI - apThuongPhat(phieu, nguonSau - them, ngayCongChuan, luongOtMienThue).thuongKPI;
+  const thueTuDongTruoc = tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue);
   const sau = apThuongPhat(phieu, nguonSau + chinhTay, ngayCongChuan, luongOtMienThue);
+  const daGhiDeThueTay = Number(phieu.khauTruThueTNCN) !== thueTuDongTruoc && sau.khauTruThueTNCN !== Number(phieu.khauTruThueTNCN);
   await luongRepository.capNhatPhieu(phieu.id, { thuongKPI: sau.thuongKPI, khauTruThueTNCN: sau.khauTruThueTNCN }, ketNoi);
   await capNhatLaiTong(bang, ketNoi);
   const { maNhanVien } = await luongRepository.layPhieuTheoId(phieu.id, ketNoi);
-  return { maNhanVien, thuongCu: phieu.thuongKPI, thuongMoi: sau.thuongKPI, phatBiCat: sau.phatBiCat };
+  return { maNhanVien, thuongCu: phieu.thuongKPI, thuongMoi: sau.thuongKPI, phatBiCat: sau.phatBiCat, daGhiDeThueTay };
 }
 
 async function xoaBang(nguoiDung, id, diaChiIP) {
+  canHoSo(nguoiDung);
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'BAN_NHAP', 'Chỉ xóa được bảng lương đang ở bản nháp');
@@ -416,9 +426,12 @@ async function canhBaoBangLuongAnhHuong(nhanVienId, tuNgay, denNgay, ketNoi, { b
 }
 
 async function guiDuyet(nguoiDung, id, diaChiIP) {
+  canHoSo(nguoiDung);
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'BAN_NHAP', 'Chỉ gửi duyệt được bảng lương đang ở bản nháp');
+    await khoaHopDongTheoThang(maThang(bang.thang, bang.nam), ketNoi);
+    await chanThangChuaChot(maThang(bang.thang, bang.nam), ketNoi);
     await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'CHO_DUYET', null, ketNoi);
     await nhatKyRepository.themNhatKy(
@@ -432,14 +445,27 @@ async function guiDuyet(nguoiDung, id, diaChiIP) {
   return themChiTietBang(await luongRepository.layBangTheoId(id));
 }
 
+// Lỗi 2 (rà soát đợt 2): HR thu hồi bảng CHO_DUYET về BAN_NHAP (tránh kẹt vĩnh viễn khi chỉ còn 1 Giám đốc kiêm HR)
+async function thuHoiBang(nguoiDung, id, diaChiIP) {
+  canHoSo(nguoiDung);
+  await chayTransaction(async (ketNoi) => {
+    const bang = await khoaBangTonTai(id, ketNoi);
+    chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ thu hồi được bảng lương đang chờ duyệt');
+    await luongRepository.capNhatTrangThaiBang(id, 'BAN_NHAP', null, ketNoi);
+    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'THU_HOI_BANG_LUONG', diaChiIP ?? null, bang.maBangLuong, ketNoi);
+  });
+  return themChiTietBang(await luongRepository.layBangTheoId(id));
+}
+
 // giamDoc duyệt (người lập ≠ người duyệt) -> DA_DUYET, phiếu công bố cho nhân viên
 async function duyetBang(nguoiDung, id, diaChiIP) {
   canHoSo(nguoiDung);
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ duyệt được bảng lương đang chờ duyệt');
-    // Khóa chia sẻ hợp đồng TRƯỚC câu SELECT thường đầu tiên (chanNguoiLapDuyet) để REPEATABLE READ không đọc snapshot cũ
+    // Khóa chia sẻ hợp đồng TRƯỚC câu SELECT thường đầu tiên (chanThangChuaChot) để REPEATABLE READ không đọc snapshot cũ
     await khoaHopDongTheoThang(maThang(bang.thang, bang.nam), ketNoi);
+    await chanThangChuaChot(maThang(bang.thang, bang.nam), ketNoi);
     await chanNguoiLapDuyet(nguoiDung, bang, ketNoi, 'duyệt');
     await chanBangCuHonHopDong(bang, ketNoi);
     await luongRepository.capNhatTrangThaiBang(id, 'DA_DUYET', nguoiDung.nhanVienId, ketNoi);
@@ -541,7 +567,29 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
               const cuoi = h.ngayKetThuc && h.ngayKetThuc < denNgay ? h.ngayKetThuc : denNgay;
               return dau <= cuoi ? tongNgay + layNgayLamViec(dau, cuoi).length : tongNgay;
             }, 0);
-          soNgayCongBh = Math.min(moi.soNgayCongThucTe, congChinhThucToiDa);
+          // Lỗi 3 (rà soát đợt 2): loại trừ số ngày công thuộc đoạn hợp đồng THU_VIEC khỏi soNgayCongBh
+          const [banGhiNv, donNghiThang] = await Promise.all([
+            chamCongRepository.layBanGhiTrongKhoang(phieu.nhanVienId, tuNgay, denNgay, ketNoi),
+            luongRepository.layDonNghiDaDuyetTrongThang(tuNgay, denNgay, ketNoi),
+          ]);
+          const donNghiNv = donNghiThang.filter((d) => d.nhanVienId === phieu.nhanVienId);
+          const congThuViec = dsHdNv
+            .filter((h) => h.loaiHopDong === 'THU_VIEC')
+            .reduce((tongNgay, h) => {
+              const dau = h.ngayBatDau > tuNgay ? h.ngayBatDau : tuNgay;
+              const cuoi = h.ngayKetThuc && h.ngayKetThuc < denNgay ? h.ngayKetThuc : denNgay;
+              if (dau > cuoi) return tongNgay;
+              const bgDoan = banGhiNv.filter((c) => c.ngayChamCong >= dau && c.ngayChamCong <= cuoi);
+              const dnDoan = donNghiNv
+                .filter((d) => d.ngayBatDau <= cuoi && d.ngayKetThuc >= dau)
+                .map((d) => ({
+                  ...d,
+                  ngayBatDau: d.ngayBatDau < dau ? dau : d.ngayBatDau,
+                  ngayKetThuc: d.ngayKetThuc > cuoi ? cuoi : d.ngayKetThuc,
+                }));
+              return tongNgay + tinhNgayCong(thangChuoi, new Map(bgDoan.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), dnDoan);
+            }, 0);
+          soNgayCongBh = Math.min(Math.max(0, moi.soNgayCongThucTe - congThuViec), congChinhThucToiDa);
           luongDongBh = hopDong?.luongCoBan ?? phieu.luongCoBan;
         }
         moi.khauTruBaoHiem = tinhBaoHiem(luongDongBh, soNgayCongBh, ngayCongChuan, hopDong?.loaiHopDong);
@@ -712,6 +760,7 @@ module.exports = {
   canhBaoBangLuongAnhHuong,
   xoaBang,
   guiDuyet,
+  thuHoiBang,
   duyetBang,
   traLaiBang,
   suaPhieu,

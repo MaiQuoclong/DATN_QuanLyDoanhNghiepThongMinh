@@ -21,6 +21,7 @@ bangLuongRouter.get('/:id/xuatExcel', phanQuyen(XEM_BANG_LUONG), batLoiBatDongBo
 bangLuongRouter.delete('/:id', phanQuyen(['HR']), batLoiBatDongBo(luongController.xoaBang));
 bangLuongRouter.post('/:id/tinhLai', phanQuyen(['HR']), batLoiBatDongBo(luongController.tinhLaiBang));
 bangLuongRouter.post('/:id/guiDuyet', phanQuyen(['HR']), batLoiBatDongBo(luongController.guiDuyet));
+bangLuongRouter.post('/:id/thuHoi', phanQuyen(['HR']), batLoiBatDongBo(luongController.thuHoiBang));
 bangLuongRouter.post('/:id/duyet', phanQuyen(['giamDoc']), batLoiBatDongBo(luongController.duyetBang));
 bangLuongRouter.post(
   '/:id/traLai',

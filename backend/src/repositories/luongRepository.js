@@ -1,4 +1,5 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { THAM_SO_LUONG } = require('../config/thamSoNghiepVu');
 const { layNgayLamViec } = require('../utils/tinhNgayNghi');
 const { chuanHoaSo } = require('../utils/chuanHoaSo');
 const {
@@ -201,17 +202,28 @@ async function layTatCaPhieuCuaBang(bangId, ketNoi) {
 
 // Nhân viên được tính lương tháng: có hợp đồng giao với tháng (kể cả DA_CHAM_DUT giữa tháng — khi chấm dứt
 // ngayKetThuc = ngày chấm dứt), đã vào làm trước cuối tháng.
-// Người đã nghỉ việc vẫn tính nếu còn ngày chấm công hoặc đơn nghỉ có lương đã duyệt trong tháng. Mỗi người lấy hợp đồng bắt đầu muộn nhất.
+// Người đã nghỉ việc vẫn tính nếu còn ngày chấm công, đơn nghỉ có lương, quyết định KTKL hoặc phiếu KPI nghiệm thu trong tháng.
+// Nếu không có hợp đồng giao tháng nhưng có KTKL/KPI phát sinh trong tháng (VD nghỉ cuối tháng trước, nghiệm thu KPI tháng sau),
+// lấy hợp đồng gần nhất trước cuối tháng làm cơ sở tính thưởng KPI / lập phiếu quyết toán.
 async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) {
   const [dong] = await ketNoi.execute(
     `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.ngayVaoLam, nv.trangThaiLamViec,
             hd.loaiHopDong, hd.luongCoBan, hd.mucPhuCap
        FROM nhanvien nv
-       JOIN hopdonglaodong hd ON hd.id = (
-            SELECT h.id FROM hopdonglaodong h
-             WHERE h.nhanVienId = nv.id AND h.trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
-               AND h.ngayBatDau <= ? AND (h.ngayKetThuc IS NULL OR h.ngayKetThuc >= ?)
-             ORDER BY h.ngayBatDau DESC, h.id DESC LIMIT 1)
+       JOIN hopdonglaodong hd ON hd.id = COALESCE(
+            (SELECT h.id FROM hopdonglaodong h
+              WHERE h.nhanVienId = nv.id AND h.trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
+                AND h.ngayBatDau <= ? AND (h.ngayKetThuc IS NULL OR h.ngayKetThuc >= ?)
+              ORDER BY h.ngayBatDau DESC, h.id DESC LIMIT 1),
+            (SELECT h.id FROM hopdonglaodong h
+              WHERE h.nhanVienId = nv.id AND h.trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
+                AND h.ngayBatDau <= ?
+                AND (EXISTS (SELECT 1 FROM quyetdinhkhenthuongkyluat qd
+                              WHERE qd.nhanVienId = nv.id AND qd.ngayBanHanh BETWEEN ? AND ?)
+                     OR EXISTS (SELECT 1 FROM phieudanhgiakpi pk
+                                 WHERE pk.nhanVienId = nv.id AND pk.trangThai = 'DA_DUYET'
+                                   AND DATE(pk.ngayNghiemThu) BETWEEN ? AND ?))
+              ORDER BY h.ngayBatDau DESC, h.id DESC LIMIT 1))
       WHERE nv.ngayVaoLam <= ?
         AND (nv.trangThaiLamViec <> 'DA_NGHI_VIEC'
              OR EXISTS (SELECT 1 FROM banghichamcong cc WHERE cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?)
@@ -225,7 +237,25 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
                            AND DATE(pk.ngayNghiemThu) BETWEEN ? AND ?))
         ${nhanVienId ? 'AND nv.id = ?' : ''}
       ORDER BY nv.id`,
-    [denNgay, tuNgay, denNgay, tuNgay, denNgay, denNgay, tuNgay, tuNgay, denNgay, tuNgay, denNgay, ...(nhanVienId ? [nhanVienId] : [])],
+    [
+      denNgay,
+      tuNgay,
+      denNgay,
+      tuNgay,
+      denNgay,
+      tuNgay,
+      denNgay,
+      denNgay,
+      tuNgay,
+      denNgay,
+      denNgay,
+      tuNgay,
+      tuNgay,
+      denNgay,
+      tuNgay,
+      denNgay,
+      ...(nhanVienId ? [nhanVienId] : []),
+    ],
   );
   return dong.map((d) => chuanHoaSo(d, ['luongCoBan', 'mucPhuCap']));
 }
@@ -249,12 +279,12 @@ async function layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi) {
 // E4: Chi tiết công & OT phục vụ minh bạch phiếu lương cá nhân
 async function layChiTietCongPhieu(nhanVienId, tuNgay, denNgay) {
   const [[cc]] = await pool.execute(
-    `SELECT COUNT(*) AS soNgayDiLam,
+    `SELECT COALESCE(SUM(CASE WHEN soGioLamThucTe >= ? THEN 1 ELSE 0 END), 0) AS soNgayDiLam,
             COALESCE(SUM(soGioLamThucTe), 0) AS tongGioLam,
             COALESCE(SUM(CASE WHEN trangThai = 'CHO_DUYET_OT' THEN 0 ELSE soGioLamThemOT END), 0) AS tongGioOt
        FROM banghichamcong
       WHERE nhanVienId = ? AND ngayChamCong BETWEEN ? AND ? AND gioVao IS NOT NULL`,
-    [nhanVienId, tuNgay, denNgay],
+    [THAM_SO_LUONG.nguongGioNuaCong, nhanVienId, tuNgay, denNgay],
   );
   const [dsDon] = await pool.execute(
     `SELECT DATE_FORMAT(d.ngayBatDau, '%Y-%m-%d') AS ngayBatDau,

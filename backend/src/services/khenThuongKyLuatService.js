@@ -492,6 +492,9 @@ async function ghiQuyetDinh(nguoiDung, noiDung, nhanVienId, nguoiKyDuyetId, diaC
       canhBao = `Đã cập nhật phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
       // Phạt vượt trần 30% thực trả (BLLĐ 2019) / vượt thu nhập
       if (kq.phatBiCat) canhBao += `. Lưu ý phạt vượt trần 30% (phạt vượt thu nhập bị bỏ): ${kq.maNhanVien} ${kq.phatBiCat}`;
+      if (kq.daGhiDeThueTay) {
+        canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+      }
     } else if (noiDung.soTien > 0) {
       canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangNhap.maBangLuong}, HR cần bấm "Tính lại" để áp dụng khoản tiền này`;
     }
@@ -586,6 +589,9 @@ async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         canhBao = `Đã cập nhật lại phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
+        if (kq.daGhiDeThueTay) {
+          canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+        }
       }
     }
     await nhatKyRepository.themNhatKy(
