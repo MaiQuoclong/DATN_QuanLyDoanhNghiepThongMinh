@@ -8,9 +8,7 @@ from pathlib import Path
 from textToSql.moTaSchema import BANG, BANG_HE_THONG_BAO_CAO, COT_CAM_TOAN_CUC
 
 GOC = Path(__file__).resolve().parents[2] / "database"
-MAU_GRANT = re.compile(
-    r"GRANT SELECT\s*(?:\(([^)]*)\))?\s*ON\s+quanlydoanhnghiepthongminh\.(\w+)\s+TO", re.IGNORECASE | re.DOTALL
-)
+MAU_GRANT = re.compile(r"GRANT SELECT\s*(?:\(([^)]*)\))?\s*ON\s+quanlydoanhnghiepthongminh\.(\w+)\s+TO", re.IGNORECASE | re.DOTALL)
 
 
 def _docGrant() -> dict[str, set[str] | None]:

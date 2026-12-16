@@ -175,7 +175,11 @@ def test_nhanVien_bangCoNhanVienId_nguoiKhac_luonBiLocVeChinhMinh(sql):
     # Mọi truy cập bảng nhân sự đều đi qua truy vấn con lọc = 9
     assert f"= {NV_TOI}" in ra
     # Không còn tham chiếu trực tiếp bảng gốc ngoài truy vấn con (từ khóa FROM <bang> ngay sau là ) hoặc AS ... không có WHERE)
-    assert not re.search(r"FROM (banghichamcong|dondexuatnghiphep|quyngayphep|phieudanhgiakpi|yeucaudieuchinhchamcong|quyetdinhkhenthuongkyluat|nhanvien)\b(?! WHERE)(?! AS \w+ WHERE)", ra, re.I)
+    assert not re.search(
+        r"FROM (banghichamcong|dondexuatnghiphep|quyngayphep|phieudanhgiakpi|yeucaudieuchinhchamcong|quyetdinhkhenthuongkyluat|nhanvien)\b(?! WHERE)(?! AS \w+ WHERE)",
+        ra,
+        re.I,
+    )
 
 
 def test_nhanVien_lateralDerived_vanChiCuaMinh():

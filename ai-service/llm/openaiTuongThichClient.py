@@ -97,9 +97,7 @@ def _layVanBan(noiDung) -> str:
     return ""
 
 
-def goiLlm(
-    heThong: str, tinNhan: list[dict], soTokenToiDa: int = 2048, mucNoLuc: str = "low", thoiGianCho: float | None = None
-) -> str:
+def goiLlm(heThong: str, tinNhan: list[dict], soTokenToiDa: int = 2048, mucNoLuc: str = "low", thoiGianCho: float | None = None) -> str:
     thongDiep = _goi(heThong, tinNhan, soTokenToiDa, thoiGianCho, {})
     vanBan = _layVanBan(thongDiep.get("content")).strip()
     if thongDiep["_lyDoDung"] == "length":

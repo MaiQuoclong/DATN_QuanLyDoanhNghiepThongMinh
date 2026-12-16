@@ -171,6 +171,38 @@ describe('hoiDap mở rộng tạo đơn', () => {
     );
   });
 
+  test('C7.3: body gửi ai-service kèm quyNamSau khi nhân viên đã có quỹ phép năm kế tiếp', async () => {
+    const namSau = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4)) + 1;
+    const [[quyCu]] = await pool.execute('SELECT tongSoNgayPhep, soNgayDaNghi FROM quyngayphep WHERE nhanVienId = 5 AND namHieuLuc = ?', [
+      namSau,
+    ]);
+    await pool.execute(
+      `INSERT INTO quyngayphep (nhanVienId, namHieuLuc, tongSoNgayPhep, soNgayDaNghi)
+       VALUES (5, ?, 12, 1)
+       ON DUPLICATE KEY UPDATE tongSoNgayPhep = 12, soNgayDaNghi = 1`,
+      [namSau],
+    );
+    try {
+      const res = await goi('post', '/troLyAi/hoiDap', token.nhanvien).send({ cauHoi: `năm ${namSau} tôi còn bao nhiêu ngày phép` });
+      expect(res.status).toBe(200);
+      const { body } = loiGoi.find((g) => g.duongDan === '/noiBo/troLy/xuLy');
+      expect(body.quyPhep.quyNamSau).toEqual(
+        expect.objectContaining({ nam: namSau, tongSoNgayPhep: 12, soNgayDaNghi: 1, soNgayChoDuyet: expect.any(Number) }),
+      );
+      expect(body.quyPhep.quyNamSau.soNgayConLai).toBe(12 - 1 - body.quyPhep.quyNamSau.soNgayChoDuyet);
+    } finally {
+      if (quyCu) {
+        await pool.execute('UPDATE quyngayphep SET tongSoNgayPhep = ?, soNgayDaNghi = ? WHERE nhanVienId = 5 AND namHieuLuc = ?', [
+          quyCu.tongSoNgayPhep,
+          quyCu.soNgayDaNghi,
+          namSau,
+        ]);
+      } else {
+        await pool.execute('DELETE FROM quyngayphep WHERE nhanVienId = 5 AND namHieuLuc = ?', [namSau]);
+      }
+    }
+  });
+
   test('XEM_TRUOC_DON trả bản nháp kèm tenLoai và soNgayNghi', async () => {
     phanHoiXuLy = () => ({
       loaiPhanHoi: 'XEM_TRUOC_DON',

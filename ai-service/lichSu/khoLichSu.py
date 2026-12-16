@@ -118,8 +118,7 @@ def themLuotHoiDap(
                 bayGio = _bayGioMs()
                 banNhapId = str(uuid.uuid4())
                 ketNoi.execute(
-                    "UPDATE banNhapDon SET trangThai = ?, capNhatLuc = ?"
-                    " WHERE phienId = ? AND dauPhien = ? AND trangThai = ?",
+                    "UPDATE banNhapDon SET trangThai = ?, capNhatLuc = ? WHERE phienId = ? AND dauPhien = ? AND trangThai = ?",
                     (HUY, bayGio, phienId, dauPhien, CHO_XAC_NHAN),
                 )
                 ketNoi.execute(
@@ -144,8 +143,7 @@ def themLuotHoiDap(
                 (phienId, dauPhien, "nguoiDung", cauHoi, "[]", thoiGian),
             )
             ketNoi.execute(
-                "INSERT INTO tinNhan (phienId, dauPhien, vaiTro, noiDung, nguonJson, thoiGian, duLieuJson)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tinNhan (phienId, dauPhien, vaiTro, noiDung, nguonJson, thoiGian, duLieuJson) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     phienId,
                     dauPhien,
@@ -171,17 +169,12 @@ def layTinNhan(phienId: int, dauPhien: str, gioiHan: int | None = None) -> list[
     try:
         if gioiHan:
             dong = ketNoi.execute(
-                "SELECT * FROM (SELECT * FROM tinNhan WHERE phienId = ? AND dauPhien = ? ORDER BY id DESC LIMIT ?)"
-                " ORDER BY id",
+                "SELECT * FROM (SELECT * FROM tinNhan WHERE phienId = ? AND dauPhien = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
                 (phienId, dauPhien, gioiHan),
             ).fetchall()
         else:
-            dong = ketNoi.execute(
-                "SELECT * FROM tinNhan WHERE phienId = ? AND dauPhien = ? ORDER BY id", (phienId, dauPhien)
-            ).fetchall()
-        banNhapIds = [
-            json.loads(d["duLieuJson"]).get("banNhapId") for d in dong if d["duLieuJson"]
-        ]
+            dong = ketNoi.execute("SELECT * FROM tinNhan WHERE phienId = ? AND dauPhien = ? ORDER BY id", (phienId, dauPhien)).fetchall()
+        banNhapIds = [json.loads(d["duLieuJson"]).get("banNhapId") for d in dong if d["duLieuJson"]]
         banNhapIds = [i for i in banNhapIds if i]
         cacBanNhap = {}
         if banNhapIds:
