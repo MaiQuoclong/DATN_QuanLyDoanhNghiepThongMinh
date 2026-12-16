@@ -267,7 +267,5 @@ def xuLyBaoCao(
             continue
 
         bieuDo = goiYBieuDo(ketQua["cot"], ketQua["soDong"], duLieu.get("bieuDo"))
-        return _phanHoi(
-            KET_QUA, sql=sqlChay, bieuDo=bieuDo, giaiThich=str(duLieu.get("giaiThich") or "")[:500] or None, **ketQua
-        )
+        return _phanHoi(KET_QUA, sql=sqlChay, bieuDo=bieuDo, giaiThich=str(duLieu.get("giaiThich") or "")[:500] or None, **ketQua)
     return _phanHoi(TU_CHOI, lyDo="Không tạo được truy vấn đúng cho câu hỏi này")

@@ -125,6 +125,6 @@ jobs:
           cache: pip
           cache-dependency-path: ai-service/requirements.txt
       - run: pip install -r requirements.txt
-      - name: Lint Python (ruff)
-        run: pip install ruff==0.8.4 && ruff check .
+      - name: Lint & Format Python (ruff)
+        run: pip install ruff==0.12.0 && ruff check . && ruff format --check .
       - run: python -m pytest -q

@@ -35,9 +35,7 @@ _NHA_CUNG_CAP_LLM = {
 def _nhaCungCapLlm() -> str:
     giaTri = os.getenv("NHA_CUNG_CAP_LLM", "").strip().lower() or "anthropic"
     if giaTri not in _NHA_CUNG_CAP_LLM:
-        logging.getLogger(__name__).warning(
-            "NHA_CUNG_CAP_LLM=%r không hợp lệ (anthropic | openai_tuong_thich), dùng anthropic", giaTri
-        )
+        logging.getLogger(__name__).warning("NHA_CUNG_CAP_LLM=%r không hợp lệ (anthropic | openai_tuong_thich), dùng anthropic", giaTri)
         return "anthropic"
     return _NHA_CUNG_CAP_LLM[giaTri]
 
@@ -67,15 +65,17 @@ class CauHinh:
 
 
 def layCauHinh() -> CauHinh:
+    nhaCungCap = _nhaCungCapLlm()
+    moHinhMacDinh = "gemini-3.5-flash-lite" if nhaCungCap == "openai_tuong_thich" else "claude-haiku-4-5-20251001"
     return CauHinh(
         cong=int(os.getenv("CONG", "8000")),
         khoaNoiBo=os.getenv("AI_SERVICE_KEY", "").strip(),
         # anthropic (mặc định) | openai_tuong_thich (Gemini AI Studio, Groq, OpenRouter, Ollama...)
-        nhaCungCapLlm=_nhaCungCapLlm(),
+        nhaCungCapLlm=nhaCungCap,
         anthropicApiKey=os.getenv("ANTHROPIC_API_KEY", ""),
         llmBaseUrl=os.getenv("LLM_BASE_URL", "").strip(),
         llmApiKey=os.getenv("LLM_API_KEY", "").strip(),
-        moHinhLlm=os.getenv("MO_HINH_LLM", "claude-haiku-5-5"),
+        moHinhLlm=os.getenv("MO_HINH_LLM", "").strip() or moHinhMacDinh,
         thoiGianChoLlm=float(os.getenv("LLM_TIMEOUT_GIAY", "25")),
         # Cùng thư mục với THU_MUC_TAI_LIEU của backend (đọc tệp theo đường dẫn tương đối lưu trong CSDL)
         thuMucTaiLieu=_duongDan("THU_MUC_TAI_LIEU", Path("..") / "backend" / "uploads" / "quyChe"),

@@ -282,8 +282,7 @@ BANG: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
     "phieuluongnhanvien": (
-        "Phiếu lương từng nhân viên. Thực lĩnh = luongCoBan + luongLamThemOT + thuongKPI + tongPhuCap"
-        " - khauTruBaoHiem - khauTruThueTNCN",
+        "Phiếu lương từng nhân viên. Thực lĩnh = luongCoBan + luongLamThemOT + thuongKPI + tongPhuCap - khauTruBaoHiem - khauTruThueTNCN",
         {
             "id": "",
             "bangTongHopLuongId": "→ bangtonghopluong.id",
