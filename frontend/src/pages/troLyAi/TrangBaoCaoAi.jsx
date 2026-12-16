@@ -4,6 +4,7 @@ import { Download, History, Send, Square } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import BangDuLieu from '../../components/BangDuLieu';
 import NutBam from '../../components/NutBam';
+import '../../components/ThanhLoc.css';
 import BieuDoKetQua from '../../components/baoCaoAi/BieuDoKetQua';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import { layGoiYBaoCao } from '../../utils/cauHoiSoLieu';
@@ -186,7 +187,7 @@ function TrangBaoCaoAi() {
 
       {!aiKhaDung && (
         <div className="thongBao canhBao">
-          Dịch vụ Trợ lý AI (ai-service) hiện chưa bật hoặc đang khởi động. Vui lòng bật ai-service để chạy báo cáo mới.
+          Dịch vụ Trợ lý AI hiện đang tạm ngưng hoặc khởi động. Vui lòng thử lại sau ít phút để chạy báo cáo mới.
         </div>
       )}
 
@@ -222,6 +223,7 @@ function TrangBaoCaoAi() {
               key={g}
               type="button"
               bienThe="ma"
+              style={{ whiteSpace: 'normal', textAlign: 'left', height: 'auto', padding: '6px 10px', maxWidth: '100%' }}
               disabled={dangGui}
               onClick={() => {
                 setCauHoi(g);

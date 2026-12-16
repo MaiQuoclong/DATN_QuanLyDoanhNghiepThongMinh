@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
+import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
+import '../../components/ThanhLoc.css';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
 import useThamSo from '../../hooks/useThamSo';
 
@@ -104,6 +106,18 @@ function TrangNhatKy() {
         )}
         <input type="date" className="oLoc" value={loc.tuNgay} onChange={doi('tuNgay')} title="Từ ngày" />
         <input type="date" className="oLoc" value={loc.denNgay} onChange={doi('denNgay')} title="Đến ngày" />
+        {(loc.tuKhoa || loc.hanhDong || loc.nguoiDungId || loc.tuNgay || loc.denNgay) && (
+          <NutBam
+            type="button"
+            bienThe="phu"
+            onClick={() => {
+              setLoc({ tuKhoa: '', hanhDong: '', nguoiDungId: '', tuNgay: '', denNgay: '' });
+              setTrang(1);
+            }}
+          >
+            Đặt lại bộ lọc
+          </NutBam>
+        )}
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
       <BangDuLieu

@@ -91,7 +91,13 @@ function BoCucChinh() {
 
         <div className="tienIch">
           <MenuTaoNhanh dangMo={popoverDangMo === 'tao'} onDoi={doiPopover.tao} />
-          <button type="button" className="nutTienIch" title="Tìm nhanh chức năng (/ hoặc Ctrl+K)" onClick={() => doiPopover.tim(true)}>
+          <button
+            type="button"
+            className="nutTienIch"
+            title="Tìm nhanh chức năng (/ hoặc Ctrl+K)"
+            aria-label="Tìm nhanh chức năng"
+            onClick={() => doiPopover.tim(true)}
+          >
             <Search size={18} />
           </button>
           <ChuongViecCanChuY dangMo={popoverDangMo === 'chuong'} onDoi={doiPopover.chuong} viec={viec} />
@@ -100,6 +106,9 @@ function BoCucChinh() {
               type="button"
               className="anhDaiDien"
               title={tenHienThi}
+              aria-label={`Tài khoản ${tenHienThi}`}
+              aria-haspopup="menu"
+              aria-expanded={popoverDangMo === 'taiKhoan'}
               onClick={() => doiPopover.taiKhoan(popoverDangMo !== 'taiKhoan')}
             >
               {layChuCaiDau(tenHienThi)}

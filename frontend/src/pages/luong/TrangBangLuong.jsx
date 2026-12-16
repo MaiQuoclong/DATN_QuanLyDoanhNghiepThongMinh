@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import goiApi from '../../services/goiApi';
 import { taiTepTuApi } from '../../utils/taiTepBlob';
 import useThongBao from '../../hooks/useThongBao';
+import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
@@ -376,13 +377,19 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
 
 // ===================== Danh sách bảng lương =====================
 
-function DanhSachBang({ laHR, onChon, thongBaoBanDau }) {
+function DanhSachBang({ laHR, onChon, thongBaoBanDau, moLapMacDinh = false, onDaMoLap }) {
   const [nam, setNam] = useState('');
-  const [dsBang, setDsBang] = useState([]);
+  const [dsBang, setDsBang] = useState(null);
   const [thangDaCoBang, setThangDaCoBang] = useState([]);
   const [thangDaChot, setThangDaChot] = useState([]);
   const { loi, baoLoi } = useThongBao();
-  const [dangLap, setDangLap] = useState(false);
+  const [dangLap, setDangLap] = useState(moLapMacDinh);
+
+  useEffect(() => {
+    if (moLapMacDinh && laHR) {
+      onDaMoLap?.();
+    }
+  }, [moLapMacDinh, laHR, onDaMoLap]);
 
   const tai = useCallback(() => {
     goiApi
@@ -451,7 +458,13 @@ function DanhSachBang({ laHR, onChon, thongBaoBanDau }) {
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
       {thongBaoBanDau && !loi && <div className="thongBao thanhCong">{thongBaoBanDau}</div>}
-      <BangDuLieu cot={cot} duLieu={dsBang} onHanhDong={(b) => onChon(b.id)} thongBaoRong="Chưa có bảng lương" />
+      <BangDuLieu
+        cot={cot}
+        duLieu={dsBang ?? []}
+        dangTai={dsBang === null && !loi}
+        onHanhDong={(b) => onChon(b.id)}
+        thongBaoRong="Chưa có bảng lương"
+      />
 
       {dangLap && (
         <HopThoaiBieuMau
@@ -579,7 +592,17 @@ function TrangBangLuong() {
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc') && coHoSo;
   const [tab, setTab] = useState('bang');
   const [bangDangChon, setBangDangChon] = useState(null);
+  const [moLapTuNhanh, setMoLapTuNhanh] = useState(false);
   const { thongBao, baoThanhCong } = useThongBao();
+
+  const moLapBang = useCallback(() => {
+    setTab('bang');
+    setBangDangChon(null);
+    setMoLapTuNhanh(true);
+  }, []);
+  useMoKhiCoThamSo('tao', moLapBang, laHR);
+
+  const xoaCoMoLap = useCallback(() => setMoLapTuNhanh(false), []);
 
   return (
     <div>
@@ -605,7 +628,14 @@ function TrangBangLuong() {
             }}
           />
         ) : (
-          <DanhSachBang laHR={laHR} onChon={setBangDangChon} thongBaoBanDau={thongBao} />
+          <DanhSachBang
+            key={moLapTuNhanh ? 'lap-nhanh' : 'danh-sach'}
+            laHR={laHR}
+            onChon={setBangDangChon}
+            thongBaoBanDau={thongBao}
+            moLapMacDinh={moLapTuNhanh}
+            onDaMoLap={xoaCoMoLap}
+          />
         ))}
     </div>
   );

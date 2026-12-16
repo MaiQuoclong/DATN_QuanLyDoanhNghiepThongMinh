@@ -62,6 +62,7 @@ function TrangTaiLieuQuyChe() {
   const [dangXoa, setDangXoa] = useState(null);
   const [dangGuiXoa, setDangGuiXoa] = useState(false);
   const [dangLapId, setDangLapId] = useState(null);
+  const [dangTaiVeId, setDangTaiVeId] = useState(null);
   // Cảnh báo khi thao tác thành công nhưng ai-service chưa cập nhật được chỉ mục
   const [canhBao, setCanhBao] = useState('');
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
@@ -84,6 +85,8 @@ function TrangTaiLieuQuyChe() {
   }, [tai]);
 
   const taiVe = async (taiLieu) => {
+    if (dangTaiVeId === taiLieu.id) return;
+    setDangTaiVeId(taiLieu.id);
     try {
       const blob = await goiApi.get(`/taiLieuQuyChe/${taiLieu.id}/tep`, { responseType: 'blob', timeout: THOI_GIAN_CHO_TEP });
       const url = URL.createObjectURL(blob);
@@ -97,6 +100,8 @@ function TrangTaiLieuQuyChe() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       baoLoi(await layThongBaoLoi(e));
+    } finally {
+      setDangTaiVeId((id) => (id === taiLieu.id ? null : id));
     }
   };
 
@@ -145,8 +150,14 @@ function TrangTaiLieuQuyChe() {
       sapXep: false,
       hienThi: (d) => (
         <div className="hangNutPhai">
-          <NutBam bienThe="ma" bieuTuong={Download} onClick={() => taiVe(d)} disabled={d.kichThuocTep === null} title="Tải về">
-            Tải về
+          <NutBam
+            bienThe="ma"
+            bieuTuong={Download}
+            onClick={() => taiVe(d)}
+            disabled={d.kichThuocTep === null || dangTaiVeId !== null}
+            title="Tải về"
+          >
+            {dangTaiVeId === d.id ? 'Đang tải...' : 'Tải về'}
           </NutBam>
           {/* Rà soát B7 (chủ đích): tải lên/cập nhật ghi nguoiTaiLenId nên cần hồ sơ; lập chỉ mục/xóa không ghi người tải lên */}
           {laHR && Boolean(nguoiDung.nhanVienId) && (

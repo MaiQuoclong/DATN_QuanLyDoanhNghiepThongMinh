@@ -51,9 +51,7 @@ function TrangTroLyAi() {
         </NutBam>
       </div>
       {!aiKhaDung && (
-        <div className="thongBao canhBao">
-          Dịch vụ Trợ lý AI (ai-service) hiện chưa bật hoặc đang khởi động. Bạn vẫn xem được lịch sử trò chuyện.
-        </div>
+        <div className="thongBao canhBao">Dịch vụ Trợ lý AI hiện đang tạm ngưng hoặc khởi động. Bạn vẫn xem được lịch sử trò chuyện.</div>
       )}
       {loi && <div className="thongBao loi">{loi}</div>}
 
