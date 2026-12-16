@@ -3,6 +3,7 @@
 const NHAN_HANH_DONG = Object.freeze({
   DANG_NHAP: 'Đăng nhập',
   DANG_NHAP_THAT_BAI: 'Đăng nhập thất bại',
+  DANG_NHAP_TAM_KHOA: 'Tạm khóa đăng nhập do sai mật khẩu nhiều lần',
   DANG_NHAP_BI_KHOA: 'Đăng nhập tài khoản bị khóa',
   DANG_NHAP_MAT_KHAU_TAM_HET_HAN: 'Đăng nhập mật khẩu tạm hết hạn',
   DANG_NHAP_KHONG_VAI_TRO: 'Đăng nhập chưa có vai trò',
@@ -59,6 +60,7 @@ const NHAN_HANH_DONG = Object.freeze({
   TINH_LAI_BANG_LUONG_KTKL: 'Cập nhật lương từ KTKL',
   GUI_PHIEU_KPI: 'Gửi phiếu KPI',
   NGHIEM_THU_KPI: 'Nghiệm thu KPI',
+  MO_LAI_NGHIEM_THU_KPI: 'Mở lại nghiệm thu KPI',
   TRA_LAI_PHIEU_KPI: 'Trả lại phiếu KPI',
   TAO_DE_XUAT_KTKL: 'Tạo đề xuất KTKL',
   SUA_DE_XUAT_KTKL: 'Sửa đề xuất KTKL',
