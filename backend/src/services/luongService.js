@@ -14,6 +14,7 @@ const {
   tinhChiTietPhieu,
   tinhThueChoPhieu,
   tinhLuongOtMienThue,
+  tinhOtTheoHopDong,
   lapPhieu,
   apThuongPhat,
   tinhPhuCap,
@@ -155,7 +156,18 @@ async function sinhPhieu(bangId, thang, ketNoi) {
         luongDongBaoHiem = luongCoBanAp;
       }
     }
-    return { nv, banGhi, soNgayCongThucTe, soNgayCongTinhBaoHiem, tongGioLamThem, luongCoBanAp, luongDongBaoHiem, mucPhuCapAp };
+    const otTheoHd = dsHd.length >= 2 ? tinhOtTheoHopDong(banGhi, dsHd, luongCoBanAp, ngayCongChuan) : null;
+    return {
+      nv,
+      banGhi,
+      soNgayCongThucTe,
+      soNgayCongTinhBaoHiem,
+      tongGioLamThem,
+      luongCoBanAp,
+      luongDongBaoHiem,
+      mucPhuCapAp,
+      otTheoHd,
+    };
   });
 
   // Thưởng KPI cộng chung với khen thưởng − kỷ luật vào cột thuongKPI (dùng luongCoBanAp khớp với themTachThuong)
@@ -171,6 +183,7 @@ async function sinhPhieu(bangId, thang, ketNoi) {
     luongCoBanAp,
     luongDongBaoHiem,
     mucPhuCapAp,
+    otTheoHd,
   } of duLieuNv) {
     const phieu = lapPhieu(
       {
@@ -182,6 +195,8 @@ async function sinhPhieu(bangId, thang, ketNoi) {
         soNgayCongTinhBaoHiem,
         tongGioLamThem,
         gioLamThemQuyDoi: tinhGioLamThemQuyDoi(banGhi),
+        luongLamThemOT: otTheoHd?.luongLamThemOT ?? null,
+        luongOtMienThue: otTheoHd?.luongOtMienThue ?? null,
         thuongPhat: (thuongPhat.get(nv.nhanVienId) ?? 0) + (thuongKpi.get(nv.nhanVienId) ?? 0),
       },
       ngayCongChuan,
@@ -338,13 +353,15 @@ async function congThuongPhatVaoPhieuNhap(bang, nhanVienId, soTienThem, ketNoi) 
   const thang = maThang(bang.thang, bang.nam);
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   const ngayCongChuan = demNgayCongChuan(thang);
-  const [thuongPhat, phieuKpi, banGhiNv] = await Promise.all([
+  const [thuongPhat, phieuKpi, banGhiNv, tatCaHd] = await Promise.all([
     luongRepository.layThuongPhatTrongThang(tuNgay, denNgay, ketNoi),
     luongRepository.layKpiNghiemThuTrongThang(tuNgay, denNgay, { ketNoi, khoa: true }),
     chamCongRepository.layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi),
+    luongRepository.layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi),
   ]);
-  // C5.2: Giữ đúng phần miễn thuế OT 200%/300% từ chấm công đã duyệt (null nếu HR đã sửa tay tiền OT -> rơi về ước lượng 1/3)
-  const luongOtMienThue = tinhLuongOtMienThue(phieu.luongCoBan, ngayCongChuan, banGhiNv, phieu.luongLamThemOT);
+  const dsHdNv = tatCaHd.filter((h) => h.nhanVienId === nhanVienId);
+  // C5.2: Giữ đúng phần miễn thuế OT 200%/300% từ chấm công đã duyệt (tách theo từng HĐ nếu có >= 2 HĐ; null nếu HR đã sửa tay tiền OT -> rơi về ước lượng 1/3)
+  const luongOtMienThue = tinhLuongOtMienThue(phieu.luongCoBan, ngayCongChuan, banGhiNv, phieu.luongLamThemOT, dsHdNv);
   const thuongKpi = tongThuongKpiTheoNhanVien(phieuKpi, new Map([[nhanVienId, phieu.luongCoBan]]));
   const nguonSau = (thuongPhat.get(nhanVienId) ?? 0) + (thuongKpi.get(nhanVienId) ?? 0);
   const chinhTay = phieu.thuongKPI - apThuongPhat(phieu, nguonSau - them, ngayCongChuan, luongOtMienThue).thuongKPI;
@@ -595,11 +612,15 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
       }
     }
     const sauSua = { ...phieu, ...moi };
-    // C5.2: Khi HR không nhập tay tiền OT mới, dùng chấm công đã duyệt để giữ đúng phần miễn thuế OT 200%/300%
+    // C5.2: Khi HR không nhập tay tiền OT mới, dùng chấm công đã duyệt để giữ đúng phần miễn thuế OT 200%/300% (tách theo từng HĐ nếu có >= 2 HĐ)
     let luongOtMienThue = null;
     if (moi.luongLamThemOT === undefined && Number(sauSua.luongLamThemOT) > 0) {
-      const banGhiNv = await chamCongRepository.layBanGhiTrongKhoang(phieu.nhanVienId, tuNgay, denNgay, ketNoi);
-      luongOtMienThue = tinhLuongOtMienThue(phieu.luongCoBan, ngayCongChuan, banGhiNv, sauSua.luongLamThemOT);
+      const [banGhiNv, tatCaHd] = await Promise.all([
+        chamCongRepository.layBanGhiTrongKhoang(phieu.nhanVienId, tuNgay, denNgay, ketNoi),
+        luongRepository.layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi),
+      ]);
+      const dsHdNv = tatCaHd.filter((h) => h.nhanVienId === phieu.nhanVienId);
+      luongOtMienThue = tinhLuongOtMienThue(phieu.luongCoBan, ngayCongChuan, banGhiNv, sauSua.luongLamThemOT, dsHdNv);
     }
     // Nếu HR không tự nhập thuế TNCN (vd giảm trừ người phụ thuộc) thì tự tính lại theo thu nhập mới
     if (moi.khauTruThueTNCN === undefined) {

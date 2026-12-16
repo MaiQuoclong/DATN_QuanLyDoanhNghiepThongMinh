@@ -288,6 +288,15 @@ async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
     }
     const bang = await chamCongRepository.coBangLuongThang(thangSo, namSo, ketNoi);
     if (bang) {
+      if (bang.trangThai === 'DA_DUYET') {
+        throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong} đã duyệt, không thể mở lại chốt công`);
+      }
+      if (bang.trangThai === 'CHO_DUYET') {
+        throw new LoiUngDung(
+          409,
+          `Tháng ${thang} đã có bảng lương ${bang.maBangLuong} đang chờ duyệt, cần trả lại về bản nháp và xóa trước khi mở chốt công`,
+        );
+      }
       throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong}, cần xóa bảng lương nháp trước khi mở chốt công`);
     }
     const chiTiet = chiTietChotCong(thang, lyDoSach).slice(0, 1000);

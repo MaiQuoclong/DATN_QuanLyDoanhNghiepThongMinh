@@ -348,7 +348,7 @@ async function suaQuy(nguoiDung, id, body, diaChiIP) {
 async function chanThangDaChot(tuNgay, denNgay, ketNoi) {
   for (const thang of layCacThang(tuNgay, denNgay)) {
     if (await chamCongRepository.layThongTinChot(thang, ketNoi)) {
-      throw new LoiUngDung(409, `Công tháng ${thang} đã chốt, không thể tạo hoặc duyệt đơn nghỉ trong tháng này`);
+      throw new LoiUngDung(409, `Công tháng ${thang} đã chốt, không thể tạo, duyệt hoặc hủy đơn nghỉ trong tháng này`);
     }
   }
 }
