@@ -369,11 +369,18 @@ async function xacNhanBanNhap(nguoiDung, banNhapId, diaChiIP, thamSoChinhSua) {
   try {
     ketQua = await taoDonTuBanNhap(nguoiDung, { ...banNhap, thamSo: thamSoHopLe });
   } catch (loi) {
+    // Lỗi 1 (rà soát đợt 2): lỗi nghiệp vụ/validation 4xx (MySQL chưa tạo đơn) hoàn bản nháp về CHO_XAC_NHAN
+    // để người dùng sửa ngay trên thẻ xem trước; chỉ đóng chết sang LOI khi lỗi hệ thống 5xx
+    const laLoiNghiepVu = loi instanceof LoiUngDung && loi.code >= 400 && loi.code < 500;
     const thongBao = loi instanceof LoiUngDung ? loi.message : 'Lỗi hệ thống';
     try {
-      await chuyenTrangThai(nguoiDung, banNhapId, 'DANG_TAO', 'LOI', { loi: thongBao });
+      if (laLoiNghiepVu) {
+        await chuyenTrangThai(nguoiDung, banNhapId, 'DANG_TAO', 'CHO_XAC_NHAN');
+      } else {
+        await chuyenTrangThai(nguoiDung, banNhapId, 'DANG_TAO', 'LOI', { loi: thongBao });
+      }
     } catch (loiCapNhat) {
-      console.error(`[troLyAi] Không đánh dấu LOI bản nháp ${banNhapId}: ${loiCapNhat.message}`);
+      console.error(`[troLyAi] Không cập nhật được trạng thái lỗi bản nháp ${banNhapId}: ${loiCapNhat.message}`);
     }
     throw loi;
   }

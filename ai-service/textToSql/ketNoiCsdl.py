@@ -75,6 +75,7 @@ def chayTruyVan(sql: str, gioiHanDong: int, thoiGianToiDa: float | None = None) 
             connect_timeout=3,
             read_timeout=int(thoiGian) + 2,
             autocommit=True,
+            init_command="SET time_zone = '+07:00'",
         )
     except pymysql.MySQLError as loi:
         raise LoiCsdl("Không kết nối được CSDL bằng tài khoản chỉ đọc") from loi
