@@ -13,7 +13,7 @@ const { themNhatKy, layHanhDongGanNhat, layChiTietHanhDongGanNhat } = require('.
 const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
 const { taoNoiDungCsv } = require('../utils/xuatCsv');
-const { ngayHomNay, ngayHomNayCong, ngayDauThangSau } = require('../utils/ngayThang');
+const { ngayHomNay, ngayHomNayCong } = require('../utils/ngayThang');
 const { tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
 const {
   HANH_DONG_HOP_DONG,
@@ -340,21 +340,39 @@ async function capNhatHoSoCuaToi(nguoiDung, body, diaChiIP) {
 async function capNhatHoSo(nguoiDung, id, body, diaChiIP) {
   chanTuSua(nguoiDung, id);
   const truong = chonTruong(body, COT_HO_SO_HR);
-  return capNhatCoNhatKy(nguoiDung, id, truong, 'SUA_NHAN_VIEN', diaChiIP, async (hoSo, ketNoi) => {
+  let daDoiNgayVaoLam = false;
+  const ketQua = await capNhatCoNhatKy(nguoiDung, id, truong, 'SUA_NHAN_VIEN', diaChiIP, async (hoSo, ketNoi) => {
     // Chỉ kiểm tra ngày thực sự đổi: form gửi lại ngày cũ không bị chặn bởi dữ liệu có sẵn
     const doiNgaySinh = truong.ngaySinh !== undefined && String(truong.ngaySinh ?? '') !== String(hoSo.ngaySinh ?? '');
     const doiNgayVaoLam = truong.ngayVaoLam !== undefined && String(truong.ngayVaoLam ?? '') !== String(hoSo.ngayVaoLam ?? '');
     if (doiNgaySinh || doiNgayVaoLam) {
       kiemTraNgayHoSo(truong.ngaySinh ?? hoSo.ngaySinh, truong.ngayVaoLam ?? hoSo.ngayVaoLam);
     }
-    // Hợp đồng không được bắt đầu trước ngày vào làm (đã khóa dòng nhân viên nên không có hợp đồng mới chen vào)
+    // Hợp đồng, chấm công, đơn nghỉ không được phát sinh trước ngày vào làm (đã khóa dòng nhân viên)
     if (doiNgayVaoLam) {
-      const ngayHopDongSomNhat = await hopDongRepository.layNgayBatDauSomNhat(id, ketNoi);
+      const [ngayHopDongSomNhat, { ngayChamCongSomNhat, ngayNghiSomNhat }] = await Promise.all([
+        hopDongRepository.layNgayBatDauSomNhat(id, ketNoi),
+        nhanVienRepository.layNgayPhatSinhSomNhat(id, ketNoi),
+      ]);
       if (ngayHopDongSomNhat && ngayHopDongSomNhat < truong.ngayVaoLam) {
         throw new LoiUngDung(409, `Ngày vào làm không được sau ngày bắt đầu hợp đồng sớm nhất (${ngayHopDongSomNhat})`);
       }
+      if (ngayChamCongSomNhat && ngayChamCongSomNhat < truong.ngayVaoLam) {
+        throw new LoiUngDung(409, `Ngày vào làm không được sau ngày chấm công sớm nhất (${ngayChamCongSomNhat})`);
+      }
+      if (ngayNghiSomNhat && ngayNghiSomNhat < truong.ngayVaoLam) {
+        throw new LoiUngDung(409, `Ngày vào làm không được sau ngày nghỉ phép sớm nhất (${ngayNghiSomNhat})`);
+      }
+      daDoiNgayVaoLam = true;
     }
   });
+  if (ketQua.daThayDoi && daDoiNgayVaoLam) {
+    ketQua.hoSo = {
+      ...ketQua.hoSo,
+      canhBao: 'Đã thay đổi ngày vào làm, vui lòng kiểm tra lại quỹ phép năm của nhân viên',
+    };
+  }
+  return ketQua;
 }
 
 // Đổi trạng thái lao động theo máy trạng thái.
@@ -419,13 +437,16 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
     // H1, F1 & D1: khi cho nhân viên nghỉ việc -> chấm dứt HĐ hiệu lực, tự hủy đơn nghỉ/trả phiếu KPI chờ duyệt, cảnh báo việc tồn
     const cacCanhBao = [];
     if (nghiViec) {
-      const cacHopDongHieuLuc = await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi);
+      const homNay = ngayHomNay();
+      // Lỗi 1 (rà soát đợt 2): chỉ tự chấm dứt hợp đồng thực sự còn hạn, giữ nguyên hợp đồng đã HET_HAN trong quá khứ
+      const cacHopDongHieuLuc = (await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi)).filter(
+        (hd) => !hd.ngayKetThuc || hd.ngayKetThuc >= homNay,
+      );
       if (cacHopDongHieuLuc.length > 0 && !nguoiDung.nhanVienId) {
         throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể tự động chấm dứt hợp đồng hiện có');
       }
-      const homNay = ngayHomNay();
       for (const hd of cacHopDongHieuLuc) {
-        let ngayChamDut = hd.ngayKetThuc && hd.ngayKetThuc < homNay ? hd.ngayKetThuc : homNay;
+        let ngayChamDut = homNay;
         if (ngayChamDut < hd.ngayBatDau) ngayChamDut = hd.ngayBatDau;
         await hopDongRepository.capNhat(hd.id, { trangThai: 'DA_CHAM_DUT', ngayKetThuc: ngayChamDut }, ketNoi);
         await hopDongRepository.themLichSu(
@@ -446,8 +467,8 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
           chiTietHopDong(hd.maHopDong, hoSo.maNhanVien, `Tự động chấm dứt khi nghỉ việc (${ngayChamDut})`),
           ketNoi,
         );
-        // C3.3: Cảnh báo bảng lương các tháng sau tháng chấm dứt bị ảnh hưởng (đồng nhất với hopDongService.chamDutHopDong)
-        const canhBaoLuong = await luongService.canhBaoBangLuongAnhHuong(id, ngayDauThangSau(ngayChamDut), hd.ngayKetThuc, ketNoi);
+        // C3.3 & Lỗi 2 (rà soát đợt 2): cảnh báo bảng lương từ tháng chứa ngày chấm dứt đến hết hạn cũ
+        const canhBaoLuong = await luongService.canhBaoBangLuongAnhHuong(id, ngayChamDut, hd.ngayKetThuc, ketNoi);
         if (canhBaoLuong && !cacCanhBao.includes(canhBaoLuong)) cacCanhBao.push(canhBaoLuong);
       }
       // D1: Tự động hủy các đơn nghỉ phép CHO_DUYET
@@ -489,7 +510,10 @@ async function dieuChuyen(nguoiDung, id, { chucDanhPhongBanId, lyDo }, diaChiIP)
     }
     const viTriMoi = await kiemTraViTriTrong(viTriMoiId, id, ketNoi);
     // Trưởng bộ phận rời phòng ban mình phụ trách sẽ làm sai phạm vi quanLy -> phải bổ nhiệm người khác trước
-    await chanNeuLaTruongBoPhan(id, viTriMoi.phongBanId, ketNoi);
+    // Lỗi 4 (rà soát đợt 2): chỉ kiểm tra khi thực sự chuyển sang phòng ban khác, không chặn đổi chức danh trong cùng phòng
+    if (viTriMoi.phongBanId !== hoSo.phongBanId) {
+      await chanNeuLaTruongBoPhan(id, viTriMoi.phongBanId, ketNoi);
+    }
 
     await nhanVienRepository.capNhat(id, { chucDanhPhongBanId: viTriMoiId }, ketNoi);
     const chiTiet = `${hoSo.maNhanVien}: ${hoSo.tenChucDanh} - ${hoSo.tenPhongBan} -> ${viTriMoi.tenChucDanh} - ${viTriMoi.tenPhongBan}${lyDo ? `. Lý do: ${lyDo}` : ''}`;

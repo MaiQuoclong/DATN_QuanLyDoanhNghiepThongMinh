@@ -199,8 +199,7 @@ describe('AI tạo đơn qua API khi đã hết hạn mức năm (5 vai trò)', 
       message: 'Loại "Nghỉ hạn mức năm QA" chỉ được nghỉ tối đa 3 ngày mỗi năm; năm 2025 bạn còn 0 ngày (đã duyệt 0, đang chờ duyệt 3)',
       data: null,
     });
-    expect(kho.map.get(banNhapId).trangThai).toBe('LOI');
-    expect(kho.map.get(banNhapId).ketQua).toEqual({ loi: res.body.message });
+    expect(kho.map.get(banNhapId).trangThai).toBe('CHO_XAC_NHAN');
     const [[sau]] = await pool.execute('SELECT COUNT(*) AS n FROM dondexuatnghiphep WHERE id > ?', [anhChup.dondexuatnghiphep]);
     expect(sau.n).toBe(truoc.n);
     const [nk] = await pool.execute("SELECT id FROM nhatkyhethong WHERE id > ? AND hanhDong = 'AI_TAO_DON'", [anhChup.nhatkyhethong]);

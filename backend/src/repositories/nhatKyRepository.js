@@ -80,15 +80,15 @@ async function daDangXuatPhien(nguoiDungId, maPhien, mocNhatKy) {
 
 // C2.2: Đếm số lần đăng nhập thất bại liên tiếp (và cờ đã ghi DANG_NHAP_TAM_KHOA) của 1 tài khoản trong `soPhut` phút
 // gần nhất kể từ sau mốc reset gần nhất để chống brute-force đổi IP và chống spam nhật ký.
-async function demDangNhapThatBaiGanDay(nguoiDungId, soPhut = 15) {
-  const [[moc]] = await pool.execute(
+async function demDangNhapThatBaiGanDay(nguoiDungId, soPhut = 15, ketNoi = pool) {
+  const [[moc]] = await ketNoi.execute(
     `SELECT COALESCE(MAX(id), 0) AS idReset
        FROM nhatkyhethong
       WHERE nguoiDungId = ?
         AND hanhDong IN ('DANG_NHAP', 'DOI_MAT_KHAU', 'RESET_MAT_KHAU_TAM', 'MO_KHOA_TAI_KHOAN', 'MO_KHOA_TAI_KHOAN_NGHI_VIEC')`,
     [nguoiDungId],
   );
-  const [[dem]] = await pool.execute(
+  const [[dem]] = await ketNoi.execute(
     `SELECT COALESCE(SUM(hanhDong = 'DANG_NHAP_THAT_BAI'), 0) AS soLanSai,
             COALESCE(SUM(hanhDong = 'DANG_NHAP_TAM_KHOA'), 0) AS daGhiTamKhoa
        FROM nhatkyhethong
@@ -159,13 +159,15 @@ async function layDanhSachNhatKy({ nguoiDungId, hanhDong, tuKhoa, timChiTiet = t
 }
 
 // Chi tiết của bản ghi nhật ký mới nhất theo hành động và tiền tố chi tiết (vd. tra trạng thái trước TAM_NGHI, lý do trả lại bảng lương)
-async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool) {
+async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool, tuThoiDiem = null) {
   const tienToAnToan = String(tienToChiTiet).replace(/[\\%_]/g, '\\$&');
+  const dieuKienThoiDiem = tuThoiDiem ? ' AND thoiGianTao >= ?' : '';
+  const thamSo = [hanhDong, `${tienToAnToan}%`, ...(tuThoiDiem ? [tuThoiDiem] : [])];
   const [dong] = await ketNoi.execute(
-    `SELECT chiTiet, thoiGianTao FROM nhatkyhethong
-      WHERE hanhDong = ? AND chiTiet LIKE ?
+    `SELECT id, chiTiet, thoiGianTao FROM nhatkyhethong
+      WHERE hanhDong = ? AND chiTiet LIKE ?${dieuKienThoiDiem}
       ORDER BY id DESC LIMIT 1`,
-    [hanhDong, `${tienToAnToan}%`],
+    thamSo,
   );
   return dong[0] ?? null;
 }

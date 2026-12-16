@@ -20,10 +20,12 @@ from rag.hoiDap import LoiQuaHanChot
 routerTroLy = APIRouter(prefix="/troLy")
 routerBanNhap = APIRouter(prefix="/banNhap")
 
-# Chỉ các bước chuyển hợp lệ của vòng đời bản nháp (không cho đi ngược, VD DA_TAO → CHO_XAC_NHAN)
+# Chỉ các bước chuyển hợp lệ của vòng đời bản nháp (không cho đi ngược từ DA_TAO/HUY/LOI;
+# cho phép DANG_TAO -> CHO_XAC_NHAN khi lỗi validation 4xx để người dùng sửa ngay trên thẻ xem trước)
 CHUYEN_HOP_LE = {
     (khoLichSu.CHO_XAC_NHAN, khoLichSu.DANG_TAO),
     (khoLichSu.CHO_XAC_NHAN, khoLichSu.HUY),
+    (khoLichSu.DANG_TAO, khoLichSu.CHO_XAC_NHAN),
     (khoLichSu.DANG_TAO, khoLichSu.DA_TAO),
     (khoLichSu.DANG_TAO, khoLichSu.LOI),
 }

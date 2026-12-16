@@ -7,7 +7,14 @@ const nhatKyRepository = require('../repositories/nhatKyRepository');
 const luongService = require('./luongService');
 const { LOAI_HOP_DONG } = require('../utils/trangThai');
 const { ngayHomNayCong, congThang, ngayDauThangSau } = require('../utils/ngayThang');
-const { HANH_DONG_HOP_DONG, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, chiTietHopDong, chiTietDoiTrangThaiLamViec } = require('../utils/mauNhatKy');
+const {
+  HANH_DONG_HOP_DONG,
+  HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+  chiTietHopDong,
+  chiTietDoiTrangThaiLamViec,
+  mauTimDoiTrangThai,
+  tienToDoiTrangThai,
+} = require('../utils/mauNhatKy');
 
 // Bộ luật Lao động 2019: thử việc tối đa 180 ngày (Điều 25), hợp đồng xác định thời hạn tối đa 36 tháng (Điều 20)
 const SO_NGAY_THU_VIEC_TOI_DA = 180;
@@ -114,7 +121,8 @@ function khoangAnhHuong(hanhDong, cu, moi) {
     return doiLuong ? { tuNgay: moi.ngayBatDau, denNgay: moi.ngayKetThuc } : null;
   }
   if (hanhDong === 'GIA_HAN') return { tuNgay: ngayDauThangSau(cu.ngayKetThuc), denNgay: moi.ngayKetThuc };
-  if (hanhDong === 'CHAM_DUT') return { tuNgay: ngayDauThangSau(moi.ngayKetThuc), denNgay: cu.ngayKetThuc };
+  // Lỗi 2 (rà soát đợt 2): chấm dứt giữa tháng có thể đổi phân bổ công 2 HĐ ngay trong tháng chứa ngày chấm dứt
+  if (hanhDong === 'CHAM_DUT') return { tuNgay: moi.ngayKetThuc, denNgay: cu.ngayKetThuc };
   return null;
 }
 
@@ -191,9 +199,20 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
       if (nhanVien.trangThaiLamViec === 'DA_NGHI_VIEC') {
         throw new LoiUngDung(409, 'Không thể lập hợp đồng cho nhân viên đã nghỉ việc');
       }
-      // H2: nhân viên đã CHINH_THUC không thể lập hợp đồng THU_VIEC
-      if (loaiHopDong === 'THU_VIEC' && nhanVien.trangThaiLamViec === 'CHINH_THUC') {
-        throw new LoiUngDung(409, 'Nhân viên đã là nhân viên chính thức, không thể lập hợp đồng thử việc');
+      // H2 & Lỗi 3 (rà soát đợt 2): nhân viên đã CHINH_THUC (kể cả đang TAM_NGHI từ CHINH_THUC hoặc đã có HĐ chính thức) không thể lập HĐ THU_VIEC
+      if (loaiHopDong === 'THU_VIEC') {
+        let daChinhThuc = nhanVien.trangThaiLamViec === 'CHINH_THUC';
+        if (!daChinhThuc && nhanVien.trangThaiLamViec === 'TAM_NGHI') {
+          const [coHdChinhThuc, nkGanNhat] = await Promise.all([
+            hopDongRepository.daCoHopDongChinhThuc(nhanVienId, ketNoi),
+            nhatKyRepository.layChiTietHanhDongGanNhat(HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, mauTimDoiTrangThai(nhanVien.maNhanVien), ketNoi),
+          ]);
+          daChinhThuc =
+            coHdChinhThuc || Boolean(nkGanNhat?.chiTiet?.startsWith(tienToDoiTrangThai(nhanVien.maNhanVien, 'CHINH_THUC', 'TAM_NGHI')));
+        }
+        if (daChinhThuc) {
+          throw new LoiUngDung(409, 'Nhân viên đã là nhân viên chính thức, không thể lập hợp đồng thử việc');
+        }
       }
       if (ngayBatDau < nhanVien.ngayVaoLam) throw new LoiUngDung(400, 'Ngày bắt đầu hợp đồng không được trước ngày vào làm');
       const canChuyenChinhThuc = nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && body.chuyenChinhThuc === true;

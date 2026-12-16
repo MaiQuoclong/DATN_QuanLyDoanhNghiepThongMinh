@@ -11,6 +11,7 @@ const luongRepository = require('../repositories/luongRepository');
 const luongService = require('./luongService');
 const { tinhThuongKpi, demSoThangKy } = require('../utils/tinhLuong');
 const { ngayHomNayCong } = require('../utils/ngayThang');
+const { HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, tienToDoiTrangThai } = require('../utils/mauNhatKy');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 
 // Quyền theo docs/phan-quyen.md mục 8 (Đánh giá KPI)
@@ -395,7 +396,7 @@ function layDanhSachChiTietBody(body, chiTietPhieu, { batBuocDu = false } = {}) 
   return ds.map((muc) => ({ muc, goc: theoId.get(muc.id) }));
 }
 
-async function kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi) {
+async function kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi, ky = null) {
   if (nhanVienId === nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Không được tự tạo phiếu đánh giá cho chính mình');
   const nv = await nhanVienRepository.layTheoId(nhanVienId, ketNoi);
   if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
@@ -403,6 +404,9 @@ async function kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi)
   if (!trongPhamVi(phamVi, phongBanId)) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   if (!TRANG_THAI_DUOC_DANH_GIA.includes(nv.trangThaiLamViec))
     throw new LoiUngDung(400, 'Chỉ đánh giá nhân viên đang thử việc hoặc chính thức');
+  if (ky?.ngayKetThuc && nv.ngayVaoLam && String(nv.ngayVaoLam).slice(0, 10) > String(ky.ngayKetThuc).slice(0, 10)) {
+    throw new LoiUngDung(400, 'Nhân viên vào làm sau ngày kết thúc kỳ đánh giá');
+  }
   if (!nv.chucDanhPhongBanId) throw new LoiUngDung(400, 'Nhân viên chưa được gán vị trí nên chưa có chỉ tiêu KPI');
   // giamDoc là cấp nghiệm thu cao nhất, không có ai trong hệ thống nghiệm thu phiếu của giamDoc -> không đánh giá
   if (await kpiRepository.laGiamDoc(nhanVienId, ketNoi))
@@ -420,7 +424,7 @@ async function taoPhieu(nguoiDung, body, diaChiIP) {
     if (!ky) throw new LoiUngDung(404, 'Không tìm thấy kỳ đánh giá');
     if (ky.trangThai !== 'DANG_MO') throw new LoiUngDung(409, 'Kỳ đánh giá đã đóng');
     const phamVi = await layPhamViQuanTri(nguoiDung, ketNoi);
-    const nv = await kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi);
+    const nv = await kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi, ky);
     const cacChiTieu = await kpiRepository.layChiTieuChoViTri(nv.chucDanhPhongBanId, ketNoi);
     if (!cacChiTieu.length) throw new LoiUngDung(400, 'Vị trí của nhân viên chưa có chỉ tiêu KPI nào, cần định nghĩa chỉ tiêu trước');
     let id;
@@ -449,7 +453,7 @@ async function taoPhieuHangLoat(nguoiDung, body, diaChiIP) {
     if (phongBanId && !trongPhamVi(phamVi, phongBanId)) throw new LoiUngDung(403, 'Phòng ban không thuộc phạm vi bạn phụ trách');
     const dsNhanVien = await kpiRepository.layNhanVienChuaCoPhieu(
       kyDanhGiaId,
-      { phongBanId, phamViPhongBanIds: phamVi, boQuaNhanVienId: nguoiDung.nhanVienId },
+      { phongBanId, phamViPhongBanIds: phamVi, boQuaNhanVienId: nguoiDung.nhanVienId, ngayKetThuc: ky.ngayKetThuc },
       ketNoi,
     );
     const chiTieuTheoViTri = new Map();
@@ -637,7 +641,7 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
     }));
     for (const c of capNhat) await kpiRepository.capNhatChiTiet(id, c.id, { diemNghiemThu: c.diemNghiemThu, nhanXet: c.nhanXet }, ketNoi);
     // Đọc điểm tổng do SQL tính (DECIMAL) để xếp loại khớp đúng điểm hiển thị, tránh lệch làm tròn số thực JS
-    const { diemTong } = await kpiRepository.layPhieuTheoId(id, ketNoi);
+    const diemTong = await kpiRepository.tinhDiemTongNghiemThu(id, ketNoi);
     const xepLoaiChung = xepLoaiTheoDiem(diemTong);
     await kpiRepository.capNhatPhieu(
       id,
@@ -678,6 +682,9 @@ async function nghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã cộng thưởng KPI vào phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+        if (kq.daGhiDeThueTay) {
+          ketQua.canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+        }
       } else {
         ketQua.canhBao = `Nhân viên chưa có phiếu trong bảng lương nháp ${bangLuong.maBangLuong}, HR cần bấm "Tính lại" để áp dụng thưởng KPI`;
       }
@@ -749,7 +756,26 @@ async function moLaiNghiemThu(nguoiDung, id, body, diaChiIP) {
       ketNoi,
     );
     const ketQua = await layChiTietPhieu(nguoiDung, id, ketNoi);
-    const heSoTrangThai = phieu.trangThaiLamViec === 'THU_VIEC' ? (THAM_SO_KPI.heSoThuongThuViec ?? 0) : 1;
+    let heSoTrangThai = phieu.trangThaiLamViec === 'THU_VIEC' ? (THAM_SO_KPI.heSoThuongThuViec ?? 0) : 1;
+    // Lỗi 1 (rà soát đợt 2): nếu NV chuyển THU_VIEC -> CHINH_THUC sau cả lúc nghiệm thu lẫn lần tính bảng lương gần nhất,
+    // phiếu lương nháp chưa từng được cộng thưởng KPI -> giữ heSoTrangThai = heSoThuongThuViec để không trừ ngược thành phạt âm
+    if (bangLuong && heSoTrangThai > 0 && phieu.trangThaiLamViec === 'CHINH_THUC' && phieu.ngayNghiemThu) {
+      const [nkLenChinhThuc, mocTinhBang] = await Promise.all([
+        nhatKyRepository.layChiTietHanhDongGanNhat(
+          HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+          tienToDoiTrangThai(phieu.maNhanVien, 'THU_VIEC', 'CHINH_THUC'),
+          ketNoi,
+        ),
+        luongRepository.layMocTinhBangGanNhat(bangLuong, ketNoi),
+      ]);
+      if (
+        nkLenChinhThuc?.thoiGianTao &&
+        String(nkLenChinhThuc.thoiGianTao) > String(phieu.ngayNghiemThu) &&
+        String(nkLenChinhThuc.thoiGianTao) > String(mocTinhBang.thoiDiem)
+      ) {
+        heSoTrangThai = THAM_SO_KPI.heSoThuongThuViec ?? 0;
+      }
+    }
     const soThangKy = demSoThangKy(phieu.ngayBatDau, phieu.ngayKetThuc, phieu.ngayVaoLam);
     if (bangLuong && xepLoaiCu && heSoTrangThai > 0 && soThangKy > 0) {
       const kq = await luongService.congThuongPhatVaoPhieuNhap(
@@ -767,6 +793,9 @@ async function moLaiNghiemThu(nguoiDung, id, body, diaChiIP) {
           ketNoi,
         );
         ketQua.canhBao = `Đã hoàn thưởng KPI trên phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangLuong.maBangLuong}`;
+        if (kq.daGhiDeThueTay) {
+          ketQua.canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+        }
       }
     }
     return ketQua;

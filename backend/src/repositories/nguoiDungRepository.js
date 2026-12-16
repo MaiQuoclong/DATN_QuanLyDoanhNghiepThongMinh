@@ -145,7 +145,7 @@ async function layHoSoLienKet(nguoiDungId) {
 // Đọc tài khoản kèm hồ sơ và khóa dòng nguoidung (dùng trong transaction)
 async function khoaTaiKhoan(nguoiDungId, ketNoi) {
   const [dong] = await ketNoi.execute(
-    `SELECT nd.id AS nguoiDungId, nd.tenDangNhap, nd.trangThai,
+    `SELECT nd.id AS nguoiDungId, nd.tenDangNhap, nd.email, nd.trangThai,
             nv.id AS nhanVienId, nv.maNhanVien, nv.trangThaiLamViec
        FROM nguoidung nd
        LEFT JOIN nhanvien nv ON nv.nguoiDungId = nd.id

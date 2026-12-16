@@ -49,6 +49,7 @@ NHAN_TRUONG = {
     "khoangNgay": "khoảng ngày hợp lệ (ngày kết thúc không trước ngày bắt đầu và cùng một năm)",
     "nuaNgay": "có nghỉ nửa ngày không (nửa ngày chỉ áp dụng khi nghỉ trong đúng một ngày)",
     "ngayTuongLai": "ngày cần điều chỉnh (không được là ngày trong tương lai)",
+    "khoangGio": "giờ vào và giờ ra hợp lệ (giờ ra phải sau giờ vào)",
 }
 
 LOAI_THEO_CONG_CU = {
@@ -176,6 +177,10 @@ def _kiemTraDieuChinhCong(thamSo: dict, homNay: date) -> list[str]:
             thamSo.pop(truong)
     if "gioVaoDeXuat" not in thamSo and "gioRaDeXuat" not in thamSo:
         thieu.append("gio")
+    elif "gioVaoDeXuat" in thamSo and "gioRaDeXuat" in thamSo and thamSo["gioRaDeXuat"] <= thamSo["gioVaoDeXuat"]:
+        thamSo.pop("gioVaoDeXuat")
+        thamSo.pop("gioRaDeXuat")
+        thieu.append("khoangGio")
     lyDo = thamSo.get("lyDoGiaiTrinh")
     if not isinstance(lyDo, str) or not 5 <= len(lyDo) <= 1000:
         thamSo.pop("lyDoGiaiTrinh", None)
@@ -353,11 +358,18 @@ def xuLy(
         thamSoMoi = thamSo
         thamSo = {**_locThamSo(tenCongCu, dangDo["thamSo"]), **thamSoMoi}
         if loai == "NGHI_PHEP":
+            donCuMotNgay = bool(dangDo["thamSo"].get("ngayBatDau")) and dangDo["thamSo"].get("ngayBatDau") == dangDo["thamSo"].get(
+                "ngayKetThuc"
+            )
             if "ngayBatDau" in thamSoMoi and "ngayKetThuc" not in thamSoMoi:
                 if (
-                    isinstance(thamSo.get("ngayKetThuc"), str)
-                    and isinstance(thamSo.get("ngayBatDau"), str)
-                    and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]
+                    donCuMotNgay
+                    or thamSo.get("nuaNgay")
+                    or (
+                        isinstance(thamSo.get("ngayKetThuc"), str)
+                        and isinstance(thamSo.get("ngayBatDau"), str)
+                        and thamSo["ngayKetThuc"] < thamSo["ngayBatDau"]
+                    )
                 ):
                     thamSo["ngayKetThuc"] = thamSo["ngayBatDau"]
             if thamSo.get("ngayBatDau") and thamSo.get("ngayKetThuc") and thamSo["ngayBatDau"] != thamSo["ngayKetThuc"]:

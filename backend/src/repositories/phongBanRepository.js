@@ -26,7 +26,7 @@ async function layCayPhongBan(ketNoi = pool, khoaChiaSe = false) {
                       JOIN vaitro vt ON vt.id = ndvt.vaiTroId
                       JOIN nguoidung nd ON nd.id = ndvt.nguoiDungId
                      WHERE ndvt.nguoiDungId = t.nguoiDungId
-                       AND vt.maVaiTro = 'quanLy'
+                       AND (vt.maVaiTro = 'quanLy' OR (vt.maVaiTro = 'giamDoc' AND pb.phongBanChaId IS NOT NULL))
                        AND nd.trangThai = 'DANG_HOAT_DONG') AS truongCoQuanLy
        FROM phongban pb
        LEFT JOIN nhanvien t ON t.id = pb.truongBoPhanId${khoaChiaSe ? ' LOCK IN SHARE MODE' : ''}`,

@@ -193,7 +193,9 @@ function lapPhieu(
 // Nếu nhân viên vào làm giữa kỳ (ngayBatDau < ngayVaoLam <= ngayKetThuc), tính theo tỷ lệ tháng làm việc thực tế trong kỳ.
 function demSoThangKy(ngayBatDau, ngayKetThuc, ngayVaoLam = null) {
   const vao = ngayVaoLam ? String(ngayVaoLam).slice(0, 10) : null;
-  const batDau = vao && vao > String(ngayBatDau) && vao <= String(ngayKetThuc) ? vao : String(ngayBatDau);
+  const ketThuc = String(ngayKetThuc).slice(0, 10);
+  if (vao && vao > ketThuc) return 0;
+  const batDau = vao && vao > String(ngayBatDau) && vao <= ketThuc ? vao : String(ngayBatDau);
   const [n1, t1] = batDau.split('-').map(Number);
   const [n2, t2] = String(ngayKetThuc).split('-').map(Number);
   return Math.max(1, (n2 - n1) * 12 + (t2 - t1) + 1);

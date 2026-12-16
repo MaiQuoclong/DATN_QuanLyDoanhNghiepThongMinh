@@ -58,6 +58,7 @@ async function taoHopDong(nhanVienId, ghiDe = {}) {
 async function taoBang(thangNam, trangThai = 'BAN_NHAP', coPhieuCua = null) {
   const [nam, thang] = thangNam.split('-').map(Number);
   const ma = `BL${thangNam}`;
+  await pool.execute("INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, chiTiet) VALUES (4, 'CHOT_CONG_THANG', ?)", [thangNam]);
   const [kq] = await pool.execute(
     'INSERT INTO bangtonghopluong (maBangLuong, thang, nam, trangThai, nguoiLapId, nguoiDuyetId) VALUES (?, ?, ?, ?, ?, ?)',
     [ma, thang, nam, trangThai, NV_HR, trangThai === 'DA_DUYET' ? 2 : null],
@@ -167,7 +168,7 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
     expect(res.body.data.canhBao).toBeUndefined();
   });
 
-  test('chấm dứt: tháng chứa ngày chấm dứt không cảnh báo, tháng sau đó có', async () => {
+  test('chấm dứt giữa tháng: cảnh báo cả tháng chứa ngày chấm dứt và tháng sau đó', async () => {
     const nv = await taoNhanVien();
     const hd = await taoHopDong(nv.id);
     const cungThang = await taoBang('2019-03', 'BAN_NHAP', nv.id);
@@ -175,7 +176,7 @@ describe('Cảnh báo bảng lương khi đổi hợp đồng', () => {
     const res = await goi('post', `/hopDong/${hd.id}/chamDut`).send({ ngayChamDut: '2019-03-15', lyDo: 'Nghỉ việc' });
     expect(res.status).toBe(200);
     expect(res.body.data.canhBao).toContain(thangSau.ma);
-    expect(res.body.data.canhBao).not.toContain(cungThang.ma);
+    expect(res.body.data.canhBao).toContain(cungThang.ma);
   });
 
   test('lập hợp đồng lùi ngày: chỉ cảnh báo tháng nhân viên đủ điều kiện tính lương', async () => {

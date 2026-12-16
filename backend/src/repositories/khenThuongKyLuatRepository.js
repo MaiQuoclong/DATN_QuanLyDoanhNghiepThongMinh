@@ -43,7 +43,7 @@ async function layDanhSachNguoiKy() {
 // Bảng lương của tháng (khóa để chặn chốt lương đồng thời khi ban hành quyết định)
 async function khoaBangLuongTheoThang(thang, nam, ketNoi) {
   const [dong] = await ketNoi.execute(
-    'SELECT id, maBangLuong, thang, nam, trangThai FROM bangtonghopluong WHERE thang = ? AND nam = ? FOR UPDATE',
+    'SELECT id, maBangLuong, thang, nam, trangThai, ngayTao FROM bangtonghopluong WHERE thang = ? AND nam = ? FOR UPDATE',
     [thang, nam],
   );
   return dong[0] ?? null;
@@ -309,6 +309,17 @@ async function demDeXuatDangXuLyCuaNhanVien(nhanVienId, ketNoi = pool) {
   return Number(d.so);
 }
 
+// Lỗi 4 (rà soát đợt 2): tổng mức phạt kỷ luật của nhân viên trong tháng (phục vụ cảnh báo sớm trần 30% BLLĐ 2019)
+async function tongKyLuatTrongThang(nhanVienId, tuNgay, denNgay, ketNoi = pool) {
+  const [[d]] = await ketNoi.execute(
+    `SELECT COALESCE(SUM(soTien), 0) AS tong
+       FROM quyetdinhkhenthuongkyluat
+      WHERE nhanVienId = ? AND loaiQuyetDinh = 'KY_LUAT' AND ngayBanHanh BETWEEN ? AND ?`,
+    [nhanVienId, tuNgay, denNgay],
+  );
+  return Number(d?.tong ?? 0);
+}
+
 module.exports = {
   layNhanVienCoBan,
   layDanhSachNguoiKy,
@@ -328,4 +339,5 @@ module.exports = {
   laySoQuyetDinhTiepTheo,
   themQuyetDinh,
   demDeXuatDangXuLyCuaNhanVien,
+  tongKyLuatTrongThang,
 };
