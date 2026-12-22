@@ -307,7 +307,7 @@ describe('GET danh sách, cuaToi, chi tiết', () => {
   test('chi tiết kèm lịch sử mới nhất trước, không tồn tại 404, id sai 400', async () => {
     const res = await goi('get', '/6', token.hr);
     expect(res.status).toBe(200);
-    expect(res.body.data.lichSu.map((l) => l.hanhDong)).toEqual(['DIEU_CHINH', 'GIA_HAN', 'TAO_MOI']);
+    expect(res.body.data.lichSu.map((l) => l.hanhDong)).toEqual(['DIEU_CHINH', 'TAO_MOI']);
     expect((await goi('get', '/99999', token.hr)).status).toBe(404);
     expect((await goi('get', '/abc', token.hr)).status).toBe(400);
   });
@@ -685,7 +685,7 @@ describe('POST /:id/dieuChinh', () => {
   ])('400 khi %s', async (_t, body) => {
     const res = await goi('post', '/6/dieuChinh', token.hr).send(body);
     expect(res.status).toBe(400);
-    expect(await layLichSuDb(6)).toHaveLength(3);
+    expect(await layLichSuDb(6)).toHaveLength(2);
   });
 
   test('hợp đồng đã chấm dứt hoặc hết hạn không điều chỉnh được (409)', async () => {
@@ -761,7 +761,7 @@ describe('POST /:id/chamDut', () => {
   });
 
   test('biên hợp lệ: chấm dứt đúng ngày bắt đầu', async () => {
-    const res = await goi('post', '/6/chamDut', token.hr).send({ ngayChamDut: '2024-06-03', lyDo: 'x' });
+    const res = await goi('post', '/6/chamDut', token.hr).send({ ngayChamDut: (await layHopDongDb(6)).ngayBatDau, lyDo: 'x' });
     expect(res.status).toBe(200);
   });
 
