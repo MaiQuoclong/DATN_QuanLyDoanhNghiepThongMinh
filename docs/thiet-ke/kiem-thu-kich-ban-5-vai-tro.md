@@ -46,9 +46,9 @@ reviewer và qa-tester kiểm được toàn bộ kịch bản, luồng, module,
 | 2 | Bộ tài liệu `docs/kich-ban-kiem-thu/` (mẫu đầy đủ NP, khung 12 module), lưu trữ ma trận 666 | Xong |
 | 3 | Sửa `reviewer.md`, `qa-tester.md`, hook | Xong |
 | 4 | Đổi nhãn khoản trừ kỷ luật (quyết định 6) | Xong |
-| 5 | Lượt module: B/C/E từng module (khoảng 12 lượt) | Chưa |
-| 6 | pytest phạm vi AI | Chưa |
-| 7 | Hành trình D theo 5 vai trò | Chưa |
+| 5 | Lượt module: B/C/E từng module (13/13 module) | Xong |
+| 6 | pytest phạm vi AI (`test_textToSql.py` + `AI.test.js`) | Xong |
+| 7 | Hành trình D theo 5 vai trò (`backend/tests/hanhTrinh/`) | Xong |
 | 8 | Playwright 5 spec + job CI | Chưa |
 | 9 | Lượt chốt toàn project | Chưa |
 

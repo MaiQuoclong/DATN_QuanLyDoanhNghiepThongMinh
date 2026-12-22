@@ -90,8 +90,8 @@ Viết tắt ở cột Căn cứ: `SV` = hopDongService, `RP` = hopDongRepositor
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| HD-D-01 | hr → nhanvien | HĐ thử việc → hết hạn → ký chính thức → điều chỉnh lương → chấm dứt; nhân viên xem được từng bước | | CHUA_TEST |
-| HD-D-02 | giamdoc, quanly, admin, nhanvien | đi theo menu Hợp đồng: giamdoc xem toàn công ty nhưng không có nút thao tác; ba vai trò còn lại chỉ thấy hợp đồng của mình | | CHUA_TEST |
+| HD-D-01 | hr → nhanvien | HĐ thử việc → hết hạn → ký chính thức → điều chỉnh lương → chấm dứt; nhân viên xem được từng bước | `hanhTrinh/nhanVien.test.js › [HD-D-01]` | DAT |
+| HD-D-02 | giamdoc, quanly, admin, nhanvien | đi theo menu Hợp đồng: giamdoc xem toàn công ty nhưng không có nút thao tác; ba vai trò còn lại chỉ thấy hợp đồng của mình | `hanhTrinh/giamDoc.test.js › [HD-D-02]` (phần nút UI chờ Playwright) | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 Điều khoản thuộc Bộ luật Lao động 2019. Mức lương tối thiểu đã tra trên mạng ngày 2026-12-22; các điều khoản khác cần đối chiếu văn bản gốc trước khi đưa vào báo cáo đồ án.

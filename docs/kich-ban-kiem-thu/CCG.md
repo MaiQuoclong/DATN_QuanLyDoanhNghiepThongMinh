@@ -81,10 +81,10 @@ Viết tắt ở cột Căn cứ: `SV` = chamCongService, `RP` = chamCongReposit
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| CCG-D-01 | nhanVien → quanLy → HR | quên check-out → gửi điều chỉnh có OT → quản lý duyệt điều chỉnh và OT → HR chốt công | | CHUA_TEST |
-| CCG-D-02 | quanLy | bấm chuông "OT chờ duyệt" → Bảng công mở đúng tháng → duyệt → chuông giảm | | CHUA_TEST |
-| CCG-D-03 | HR | xử lý thiếu check-out → chốt công → mở chốt có lý do → chốt lại | | CHUA_TEST |
-| CCG-D-04 | quanLy → HR → giamDoc | duyệt điều chỉnh tháng trước có OT → duyệt OT → chốt công → lập, duyệt lương | `scripts/e2e/luongThangTruoc.mjs` (32/32, chạy tay, chưa vào CI) | DAT |
+| CCG-D-01 | nhanVien → quanLy → HR | quên check-out → gửi điều chỉnh có OT → quản lý duyệt điều chỉnh và OT → HR chốt công | `hanhTrinh/nhanVien.test.js › [CCG-D-01]` | DAT |
+| CCG-D-02 | quanLy | bấm chuông "OT chờ duyệt" → Bảng công mở đúng tháng → duyệt → chuông giảm | `hanhTrinh/quanLy.test.js › [CCG-D-02]` | DAT |
+| CCG-D-03 | HR | xử lý thiếu check-out → chốt công → mở chốt có lý do → chốt lại | `hanhTrinh/HR.test.js › [CCG-D-03]` | DAT |
+| CCG-D-04 | quanLy → HR → giamDoc | duyệt điều chỉnh tháng trước có OT → duyệt OT → chốt công → lập, duyệt lương | `hanhTrinh/giamDoc.test.js › [CCG-D-04]` + `scripts/e2e/luongThangTruoc.mjs` | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 | Mã | Quy tắc thực tế (điều khoản BLLĐ 2019) | Giá trị trong code | Kết luận | Test | Trạng thái |

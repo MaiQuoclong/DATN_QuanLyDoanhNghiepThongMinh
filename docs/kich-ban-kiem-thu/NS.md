@@ -97,10 +97,10 @@ Gợi ý cần phủ: trùng maNhanVien (409), HR không sửa hồ sơ của ch
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| NS-D-01 | hr → nhân viên mới | HR thêm NV thử việc → nhận mật khẩu tạm → lập HĐ thử việc → NV đăng nhập, buộc đổi mật khẩu → xem Hồ sơ của tôi, bổ sung SĐT và ngân hàng → HR thấy thông tin mới, nhật ký che số | | CHUA_TEST |
-| NS-D-02 | hr → quanly, quanly2 | HR điều chuyển NV từ PKT-PT sang PKD → quanly không còn thấy, quanly2 thấy (không có ngân hàng) → đơn nghỉ CHO_DUYET chuyển người duyệt theo phòng mới | | CHUA_TEST |
-| NS-D-03 | hr → nhanvien → hr | NV còn đơn chờ duyệt và HĐ → HR cho nghỉ việc, đọc cảnh báo → phiên của NV bị đá (401) → HR tái tuyển vào vị trí mới → NV đăng nhập lại, HR lập HĐ mới | | CHUA_TEST |
-| NS-D-04 | giamdoc, quanly, admin, nhanvien | theo menu Nhân sự: giamdoc xem và xuất đủ cột, không có nút sửa; quanly chỉ phạm vi mình, không có ngân hàng; admin và nhanvien mở thẳng `/nhanSu/danhSach`, `/nhanSu/danhSach/5` bị đưa về trang chủ | | CHUA_TEST |
+| NS-D-01 | hr → nhân viên mới | HR thêm NV thử việc → nhận mật khẩu tạm → lập HĐ thử việc → NV đăng nhập, buộc đổi mật khẩu → xem Hồ sơ của tôi, bổ sung SĐT và ngân hàng → HR thấy thông tin mới, nhật ký che số | `hanhTrinh/nhanVien.test.js › [NS-D-01]` | DAT |
+| NS-D-02 | hr → quanly, quanly2 | HR điều chuyển NV từ PKT-PT sang PKD → quanly không còn thấy, quanly2 thấy (không có ngân hàng) → đơn nghỉ CHO_DUYET chuyển người duyệt theo phòng mới | `hanhTrinh/quanLy.test.js › [NS-D-02]` | DAT |
+| NS-D-03 | hr → nhanvien → hr | NV còn đơn chờ duyệt và HĐ → HR cho nghỉ việc, đọc cảnh báo → phiên của NV bị đá (401) → HR tái tuyển vào vị trí mới → NV đăng nhập lại, HR lập HĐ mới | `hanhTrinh/HR.test.js › [NS-D-03]` | DAT |
+| NS-D-04 | giamdoc, quanly, admin, nhanvien | theo menu Nhân sự: giamdoc xem và xuất đủ cột, không có nút sửa; quanly chỉ phạm vi mình, không có ngân hàng; admin và nhanvien mở thẳng `/nhanSu/danhSach`, `/nhanSu/danhSach/5` bị đưa về trang chủ | `hanhTrinh/giamDoc.test.js › [NS-D-04]` (phần redirect UI chờ Playwright) | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 Gợi ý: tuổi lao động tối thiểu 15 (BLLĐ 2019 Điều 143); thời gian thử việc tối đa 180/60/30/6 ngày (Điều 25); lương thử việc ≥ 85% (Điều 26). Phải trích điều khoản; không chắc mức hiện hành thì ghi `CẦN XÁC MINH`.

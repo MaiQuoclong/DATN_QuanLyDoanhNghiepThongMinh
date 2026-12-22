@@ -57,9 +57,9 @@ Nguồn máy đọc: `backend/tests/maTran/maTranQuyen.js` (dòng `XT-A-01..05`)
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| XT-D-01 | HR → nhanVien mới | hr tạo NV (nhận `matKhauTam`) → người mới đăng nhập → bị ép sang /doiMatKhau → API khác 403 `CAN_DOI_MAT_KHAU` → đổi → chấm công, nghỉ phép | | CHUA_TEST |
-| XT-D-02 | Admin → nhanVien | nhanvien đang dùng → admin khóa → request kế 401 → đăng nhập lại 403 → admin mở khóa → đăng nhập 200, token cũ vẫn 401 | | CHUA_TEST |
-| XT-D-03 | HR → quanLy | hr cấp mật khẩu tạm → phiên cũ của quanly bị đá → đăng nhập mật khẩu tạm → đổi → đăng xuất → token vừa dùng 401 | | CHUA_TEST |
+| XT-D-01 | HR → nhanVien mới | hr tạo NV (nhận `matKhauTam`) → người mới đăng nhập → bị ép sang /doiMatKhau → API khác 403 `CAN_DOI_MAT_KHAU` → đổi → chấm công, nghỉ phép | `hanhTrinh/nhanVien.test.js › [XT-D-01]` | DAT |
+| XT-D-02 | Admin → nhanVien | nhanvien đang dùng → admin khóa → request kế 401 → đăng nhập lại 403 → admin mở khóa → đăng nhập 200, token cũ vẫn 401 | `hanhTrinh/Admin.test.js › [XT-D-02]` | DAT |
+| XT-D-03 | HR → quanLy | hr cấp mật khẩu tạm → phiên cũ của quanly bị đá → đăng nhập mật khẩu tạm → đổi → đăng xuất → token vừa dùng 401 | `hanhTrinh/quanLy.test.js › [XT-D-03]` | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 | Mã | Quy tắc thực tế (điều khoản) | Giá trị trong code | Kết luận | Test | Trạng thái |

@@ -71,9 +71,9 @@ Nguồn máy đọc: `backend/tests/maTran/maTranQuyen.js` (dòng `CC-A-01..15`)
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| CC-D-01 | hr → giamdoc → nhanvien làm trưởng | HR tạo phòng con + chức danh + vị trí → điều chuyển NV vào → giamDoc bổ nhiệm → NV (không đăng nhập lại) thấy phòng mình ở Nhân viên, duyệt đơn nghỉ của cấp dưới | | CHUA_TEST |
-| CC-D-02 | giamdoc → hr | giamDoc miễn nhiệm trưởng → HR điều chuyển hết NV → ngừng phòng → kích hoạt lại → kích hoạt từng vị trí → thêm NV lại được | | CHUA_TEST |
-| CC-D-03 | quanly, nhanvien, admin | mở `/nhanSu/phongBan`: không có nút sửa/bổ nhiệm; quanly chỉ có "Xem nhân viên" ở phòng trong phạm vi; gọi tay API sửa → 403 | | CHUA_TEST |
+| CC-D-01 | hr → giamdoc → nhanvien làm trưởng | HR tạo phòng con + chức danh + vị trí → điều chuyển NV vào → giamDoc bổ nhiệm → NV (không đăng nhập lại) thấy phòng mình ở Nhân viên, duyệt đơn nghỉ của cấp dưới | `hanhTrinh/giamDoc.test.js › [CC-D-01]` | DAT |
+| CC-D-02 | giamdoc → hr | giamDoc miễn nhiệm trưởng → HR điều chuyển hết NV → ngừng phòng → kích hoạt lại → kích hoạt từng vị trí → thêm NV lại được | `hanhTrinh/HR.test.js › [CC-D-02]` | DAT |
+| CC-D-03 | quanly, nhanvien, admin | mở `/nhanSu/phongBan`: không có nút sửa/bổ nhiệm; quanly chỉ có "Xem nhân viên" ở phòng trong phạm vi; gọi tay API sửa → 403 | `hanhTrinh/giamDoc.test.js › [CC-D-03]` (phần nút UI chờ Playwright) | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 | Mã | Quy tắc thực tế (điều khoản) | Giá trị trong code | Kết luận | Test | Trạng thái |

@@ -76,10 +76,10 @@ Máy trạng thái `dondexuatnghiphep`: CHO_DUYET → DA_DUYET (duyet, transacti
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| NP-D-01 | nhanvien → quanly | xem quỹ → tạo đơn 2 ngày → quanly thấy ở việc cần chú ý → duyệt → quỹ tăng → lịch nghỉ hiện → bảng công tháng có ngày phép → phiếu lương không trừ công | | CHUA_TEST |
-| NP-D-02 | quanly → giamdoc | trưởng phòng gửi đơn → giamdoc thấy ở việc cần chú ý → duyệt | | CHUA_TEST |
-| NP-D-03 | nhanvien qua AI → quanly | chat "xin nghỉ phép thứ 2 tuần sau" → bản nháp → xác nhận → đơn CHO_DUYET (qua `nghiPhepService`) → quanly duyệt | | CHUA_TEST |
-| NP-D-04 | hr → nhanvien | cấp quỹ năm mới → nhân viên thấy số mới; hủy đơn đã duyệt → quỹ hoàn → bảng công cập nhật | | CHUA_TEST |
+| NP-D-01 | nhanvien → quanly | xem quỹ → tạo đơn 2 ngày → quanly thấy ở việc cần chú ý → duyệt → quỹ tăng → lịch nghỉ hiện → bảng công tháng có ngày phép → phiếu lương không trừ công | `hanhTrinh/nhanVien.test.js › [NP-D-01]` | DAT |
+| NP-D-02 | quanly → giamdoc | trưởng phòng gửi đơn → giamdoc thấy ở việc cần chú ý → duyệt | `hanhTrinh/quanLy.test.js › [NP-D-02]` | DAT |
+| NP-D-03 | nhanvien qua AI → quanly | chat "xin nghỉ phép thứ 2 tuần sau" → bản nháp → xác nhận → đơn CHO_DUYET (qua `nghiPhepService`) → quanly duyệt | `hanhTrinh/nhanVien.test.js › [NP-D-03]` | DAT |
+| NP-D-04 | hr → nhanvien | cấp quỹ năm mới → nhân viên thấy số mới; hủy đơn đã duyệt → quỹ hoàn → bảng công cập nhật | `hanhTrinh/HR.test.js › [NP-D-04]` | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 | Mã | Quy tắc thực tế (điều khoản) | Giá trị trong code (file:dòng) | Kết luận | Test | Trạng thái |

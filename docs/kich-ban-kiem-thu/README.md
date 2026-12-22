@@ -35,13 +35,13 @@ qa-tester cập nhật bảng này sau mỗi lượt (đếm theo trạng thái 
 
 | Module | File | A (route) | B | C | D | E | Lượt gần nhất |
 |---|---|---|---|---|---|---|---|
-| Xác thực | [XT.md](XT.md) | 5/5 | 8/8 | 28/30 (2 BO) | 0/3 | 8/8 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/XT.test.js`) |
-| Tài khoản, nhật ký | [TK.md](TK.md) | 10/10 | 11/11 | 22/22 | 0/2 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/TK.test.js`) |
-| Cơ cấu tổ chức | [CC.md](CC.md) | 15/15 | 13/13 | 39/39 | 0/3 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/CC.test.js`) |
-| Nhân sự | [NS.md](NS.md) | 9/9 | 19/19 | 58/59 (C-44 và phần giao diện của 6 dòng chờ Playwright) | 0/4 | 9/9 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/NS.test.js`) |
-| Hợp đồng | [HD.md](HD.md) | 9/9 | 13/13 | 57/58 (C-39 và phần giao diện của C-28, C-40 chờ Playwright) | 0/2 | 13/13 KET_LUAN | 2026-12-22 (`tests/kichBan/HD.test.js`) |
-| Chấm công | [CCG.md](CCG.md) | 17/17 | 12/12 | 33/33 (L9, L13 thuần giao diện chờ Playwright) | 1/4 | 8/8 KET_LUAN | 2026-12-22 (`tests/kichBan/CCG.test.js`) |
-| Nghỉ phép | [NP.md](NP.md) | 16/16 | 16/16 | 22/22 | 0/4 | 4/8 | 2026-12-22 (qa-tester, `tests/kichBan/NP.test.js`) |
+| Xác thực | [XT.md](XT.md) | 5/5 | 8/8 | 28/30 (2 BO) | 3/3 | 8/8 KET_LUAN | 2026-12-22 (`tests/kichBan/XT.test.js` + `hanhTrinh/`) |
+| Tài khoản, nhật ký | [TK.md](TK.md) | 10/10 | 11/11 | 22/22 | 2/2 | 5/5 KET_LUAN | 2026-12-22 (`tests/kichBan/TK.test.js` + `hanhTrinh/`) |
+| Cơ cấu tổ chức | [CC.md](CC.md) | 15/15 | 13/13 | 39/39 | 3/3 | 5/5 KET_LUAN | 2026-12-22 (`tests/kichBan/CC.test.js` + `hanhTrinh/`) |
+| Nhân sự | [NS.md](NS.md) | 9/9 | 19/19 | 58/59 (C-44 và phần giao diện của 6 dòng chờ Playwright) | 4/4 | 9/9 KET_LUAN | 2026-12-22 (`tests/kichBan/NS.test.js` + `hanhTrinh/`) |
+| Hợp đồng | [HD.md](HD.md) | 9/9 | 13/13 | 57/58 (C-39 và phần giao diện của C-28, C-40 chờ Playwright) | 2/2 | 13/13 KET_LUAN | 2026-12-22 (`tests/kichBan/HD.test.js` + `hanhTrinh/`) |
+| Chấm công | [CCG.md](CCG.md) | 17/17 | 12/12 | 33/33 (L9, L13 thuần giao diện chờ Playwright) | 4/4 | 8/8 KET_LUAN | 2026-12-22 (`tests/kichBan/CCG.test.js` + `hanhTrinh/`) |
+| Nghỉ phép | [NP.md](NP.md) | 16/16 | 16/16 | 22/22 | 4/4 | 4/8 | 2026-12-22 (`tests/kichBan/NP.test.js` + `hanhTrinh/`) |
 | Lương | [LG.md](LG.md) | 14/14 | 11/11 | 27/27 (L1, L2, L4, L5 thuần giao diện chờ Playwright) | 3/3 | 9/9 KET_LUAN | 2026-12-22 (`tests/kichBan/LG.test.js`) |
 | KPI | [KPI.md](KPI.md) | 25/25 | 11/11 | 19/19 (L4, L5 thuần giao diện chờ Playwright) | 2/2 | 6/6 KET_LUAN | 2026-12-22 (`tests/kichBan/KPI.test.js`) |
 | Khen thưởng, kỷ luật | [KT.md](KT.md) | 15/15 | 9/9 | 12/12 (L3, L4 thuần giao diện chờ Playwright) | 2/2 | 5/5 KET_LUAN | 2026-12-22 (`tests/kichBan/KT.test.js`) |

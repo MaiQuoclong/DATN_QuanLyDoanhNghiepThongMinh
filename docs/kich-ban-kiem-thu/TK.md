@@ -52,8 +52,8 @@ Nguồn máy đọc: `backend/tests/maTran/maTranQuyen.js` (dòng `TK-A-01..10`)
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
 |---|---|---|---|---|
-| TK-D-01 | Admin | tạo tài khoản độc lập quanLy → bàn giao mật khẩu tạm → người đó đăng nhập, đổi → Admin xem nhật ký thấy `TAO_TAI_KHOAN`, `DANG_NHAP`, `DOI_MAT_KHAU` | | CHUA_TEST |
-| TK-D-02 | Admin → giamDoc | Admin đổi vai trò nhanvien2 sang quanLy → menu quản lý hiện ngay request kế → giamdoc xem nhật ký thấy `PHAN_QUYEN` | | CHUA_TEST |
+| TK-D-01 | Admin | tạo tài khoản độc lập quanLy → bàn giao mật khẩu tạm → người đó đăng nhập, đổi → Admin xem nhật ký thấy `TAO_TAI_KHOAN`, `DANG_NHAP`, `DOI_MAT_KHAU` | `hanhTrinh/Admin.test.js › [TK-D-01]` | DAT |
+| TK-D-02 | Admin → giamDoc | Admin đổi vai trò nhanvien2 sang quanLy → menu quản lý hiện ngay request kế → giamdoc xem nhật ký thấy `PHAN_QUYEN` | `hanhTrinh/Admin.test.js › [TK-D-02]` | DAT |
 
 ## E. Đối chiếu nghiệp vụ thực tế
 | Mã | Quy tắc thực tế (điều khoản) | Giá trị trong code | Kết luận | Test | Trạng thái |
