@@ -49,8 +49,8 @@ reviewer và qa-tester kiểm được toàn bộ kịch bản, luồng, module,
 | 5 | Lượt module: B/C/E từng module (13/13 module) | Xong |
 | 6 | pytest phạm vi AI (`test_textToSql.py` + `AI.test.js`) | Xong |
 | 7 | Hành trình D theo 5 vai trò (`backend/tests/hanhTrinh/`) | Xong |
-| 8 | Playwright 5 spec + job CI | Chưa |
-| 9 | Lượt chốt toàn project | Chưa |
+| 8 | Playwright 5 spec + job CI (`frontend/e2e/*.spec.js`, `e2e-ui` chỉ PR) | Xong |
+| 9 | Lượt chốt toàn project (Jest + Pytest + Playwright + lint/format/build) | Xong |
 
 ## Rủi ro
 - Context agent: chỉ đọc file module được giao.

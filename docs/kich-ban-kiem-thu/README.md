@@ -47,7 +47,7 @@ qa-tester cập nhật bảng này sau mỗi lượt (đếm theo trạng thái 
 | Khen thưởng, kỷ luật | [KT.md](KT.md) | 15/15 | 9/9 | 12/12 (L3, L4 thuần giao diện chờ Playwright) | 2/2 | 5/5 KET_LUAN | 2026-12-22 (`tests/kichBan/KT.test.js`) |
 | Danh mục | [DM.md](DM.md) | 3/3 | 3/3 | 4/4 | 1/1 | 1/1 KET_LUAN | 2026-12-22 (`tests/kichBan/DM.test.js`) |
 | AI | [AI.md](AI.md) | 16/16 | 6/6 | 7/7 (L1, L2, L3 thuần giao diện chờ Playwright) | 2/2 | 3/3 KET_LUAN | 2026-12-22 (`tests/kichBan/AI.test.js` + `pytest`) |
-| Giao diện | [UI.md](UI.md) | — | 3/3 | 2/3 (C-03 trình duyệt 1366/390px chờ Playwright) | 1/1 | Không áp dụng | 2026-12-22 (`tests/kichBan/UI.test.js`) |
+| Giao diện | [UI.md](UI.md) | — | 3/3 | 3/3 | 1/1 | Không áp dụng | 2026-12-22 (`tests/kichBan/UI.test.js` + `frontend/e2e/*.spec.js`) |
 
 Số route loại A lấy từ `maTranQuyen.js` (tổng 154). Cột A = route đã có trong ma trận; test HTTP cho vai trò được phép trên route ghi nằm ở loại B/C.
 

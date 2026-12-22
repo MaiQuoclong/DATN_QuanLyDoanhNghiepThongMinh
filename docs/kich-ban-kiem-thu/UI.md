@@ -25,7 +25,7 @@ Lỗi đã sửa ở lượt 2026-12-22:
 |---|---|---|---|---|---|---|
 | UI-C-01 | 5 vai trò | Kiểm tra hàm lọc menu/tìm nhanh (`layMucTimKiem`) cho từng vai trò đơn lẻ | Ẩn/hiện đúng mọi tab quản trị, hệ thống, cá nhân cho cả 5 vai trò | `danhSachMenu.js`; KB-656..660 | `kichBan/UI.test.js › [UI-C-01]` | DAT |
 | UI-C-02 | 5 vai trò | Đối chiếu 1-1 `danhSachMenu.js` với `maTranQuyen.js`: mọi tab cho phép vai trò nào thì API đọc chính của tab cho phép vai trò đó | 0 lệch quyền giữa menu UI và ma trận API backend | `danhSachMenu.js`, `maTranQuyen.js` | `kichBan/UI.test.js › [UI-C-02]` | DAT |
-| UI-C-03 | 5 vai trò (trình duyệt) | Kiểm tra giao diện thực tế ở 1366px và 390px: không tràn ngang, điều hướng từ chuông/tìm nhanh, gõ URL trang cấm chuyển về `/`, giữ trạng thái sau F5 | Chờ bước Playwright 5 spec (`frontend/e2e/<vaiTro>.spec.js`) | KB-661..666 | chờ Playwright | CHUA_TEST |
+| UI-C-03 | 5 vai trò (trình duyệt) | Kiểm tra giao diện thực tế ở 1366px và 390px: không tràn ngang, điều hướng từ chuông/tìm nhanh, gõ URL trang cấm chuyển về `/`, giữ trạng thái sau F5 | 5/5 vai trò không tràn ngang ở 1366px/390px, mở chuông, ẩn nút sửa theo quyền, giữ phiên sau F5 và chuyển URL cấm về `/` | KB-661..666 | `frontend/e2e/{nhanVien,quanLy,HR,giamDoc,Admin}.spec.js › [UI-C-03]` | DAT |
 
 ## D. Hành trình người dùng
 | Mã | Vai trò | Luồng | Test | Trạng thái |
