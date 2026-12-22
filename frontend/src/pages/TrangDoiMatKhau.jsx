@@ -49,7 +49,7 @@ function TrangDoiMatKhau() {
         {batBuoc && (
           <div className="hopCanhBao">
             Bạn đang dùng mật khẩu tạm do HR/Admin cấp. Vui lòng đặt mật khẩu mới để tiếp tục (hết hạn sau 24 giờ khi cấp lại hoặc 72 giờ kể
-            từ ngày vào làm khi tạo mới).
+            từ ngày vào làm khi tạo mới, tối đa 7 ngày từ lúc cấp).
           </div>
         )}
         {loi && <div className="hopLoi">{loi}</div>}

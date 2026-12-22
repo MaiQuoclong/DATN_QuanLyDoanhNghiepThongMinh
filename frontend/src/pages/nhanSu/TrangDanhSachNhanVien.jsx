@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, UserPlus } from 'lucide-react';
 import { taiTepTuApi, tenTepTheoNgay } from '../../utils/taiTepBlob';
@@ -75,14 +75,21 @@ function TrangDanhSachNhanVien() {
       .catch(() => {});
   }, [nguoiDung]);
 
+  // Chỉ nhận kết quả của lần tải mới nhất: phản hồi chậm của từ khóa/bộ lọc trước không ghi đè kết quả hiện tại
+  const lanTai = useRef(0);
   const tai = useCallback(() => {
+    lanTai.current += 1;
+    const lanNay = lanTai.current;
     goiApi
       .get('/nhanVien', { params: locThamSo({ tuKhoa, ...loc, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (lanNay !== lanTai.current) return;
         setKetQua(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        if (lanNay === lanTai.current) setLoi(e.message);
+      });
   }, [tuKhoa, loc, trang]);
 
   useEffect(() => {
@@ -178,7 +185,7 @@ function TrangDanhSachNhanVien() {
       {viTri && (
         <HopThoaiBieuMau
           tieuDe="Thêm nhân viên"
-          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 72 giờ kể từ ngày vào làm) và tự động cấp quỹ phép năm."
+          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 72 giờ kể từ ngày vào làm, tối đa 7 ngày kể từ lúc cấp) và tự động cấp quỹ phép năm."
           truong={[
             { ten: 'hoVaTen', nhan: 'Họ và tên', batBuoc: true, rongHet: true },
             { ten: 'gioiTinh', nhan: 'Giới tính', kieu: 'select', luaChon: thanhLuaChon(NHAN_GIOI_TINH), batBuoc: true },
