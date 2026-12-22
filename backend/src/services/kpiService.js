@@ -399,8 +399,11 @@ function layDanhSachChiTietBody(body, chiTietPhieu, { batBuocDu = false } = {}) 
 
 async function kiemTraNhanVienDuocDanhGia(nhanVienId, phamVi, nguoiDung, ketNoi, ky = null) {
   if (nhanVienId === nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Không được tự tạo phiếu đánh giá cho chính mình');
-  const nv = await nhanVienRepository.layTheoId(nhanVienId, ketNoi);
-  if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
+  const nvKhoa = await kpiRepository.khoaChiaSeNhanVien(nhanVienId, ketNoi);
+  if (!nvKhoa) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
+  const nvDoc = await nhanVienRepository.layTheoId(nhanVienId, ketNoi);
+  if (!nvDoc) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
+  const nv = { ...nvDoc, trangThaiLamViec: nvKhoa.trangThaiLamViec, chucDanhPhongBanId: nvKhoa.chucDanhPhongBanId };
   const phongBanId = nv.chucDanhPhongBanId ? await phongBanRepository.layPhongBanCuaViTri(nv.chucDanhPhongBanId, ketNoi) : null;
   if (!trongPhamVi(phamVi, phongBanId)) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   if (!TRANG_THAI_DUOC_DANH_GIA.includes(nv.trangThaiLamViec))
@@ -724,17 +727,16 @@ async function traLai(nguoiDung, id, body, diaChiIP) {
 // Chuyển DA_DUYET -> CHO_DUYET, giữ lại điểm nghiệm thu từng chỉ tiêu để sửa nhanh, đồng bộ hoàn thưởng KPI trên bảng lương nháp.
 async function moLaiNghiemThu(nguoiDung, id, body, diaChiIP) {
   const lyDo = layChuoi(body?.lyDo, 'Lý do mở lại nghiệm thu', { batBuoc: true, toiThieu: 3, toiDa: 500 });
-  const phieuTruoc = await kpiRepository.layPhieuTheoId(id);
-  if (!phieuTruoc) throw new LoiUngDung(404, 'Không tìm thấy phiếu đánh giá KPI');
   return chayTransaction(async (ketNoi, truoc) => {
+    if (!truoc) throw new LoiUngDung(404, 'Không tìm thấy phiếu đánh giá KPI');
     // Khóa bảng lương tháng nghiệm thu TRƯỚC phiếu KPI để giữ đúng thứ tự khóa với lập/tính lại bảng lương
-    const bangLuong = phieuTruoc.ngayNghiemThu ? await khoaBangLuongThangNghiemThu(phieuTruoc.ngayNghiemThu, ketNoi) : null;
+    const bangLuong = truoc.ngayNghiemThu ? await khoaBangLuongThangNghiemThu(truoc.ngayNghiemThu, ketNoi) : null;
     const { phieu } = await khoaPhieuTrongKyMo(nguoiDung, id, 'DA_DUYET', truoc, ketNoi);
     await kiemTraNguoiNghiemThu(nguoiDung, phieu, ketNoi);
     if (!laGiamDoc(nguoiDung) && phieu.nguoiDanhGiaId !== nguoiDung.nhanVienId) {
       throw new LoiUngDung(403, 'Chỉ người đã nghiệm thu phiếu này hoặc Giám đốc mới được mở lại nghiệm thu');
     }
-    if (String(phieu.ngayNghiemThu ?? '').slice(0, 7) !== String(phieuTruoc.ngayNghiemThu ?? '').slice(0, 7)) {
+    if (String(phieu.ngayNghiemThu ?? '').slice(0, 7) !== String(truoc.ngayNghiemThu ?? '').slice(0, 7)) {
       throw new LoiUngDung(409, 'Phiếu KPI vừa được cập nhật đồng thời, vui lòng tải lại và thử lại');
     }
     const xepLoaiCu = phieu.xepLoaiChung;

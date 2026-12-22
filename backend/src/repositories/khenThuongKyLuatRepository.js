@@ -16,8 +16,20 @@ function themDieuKienIn(dieuKien, thamSo, cot, danhSach) {
   thamSo.push(...danhSach);
 }
 
-// Nhân viên kèm phòng ban hiện tại và cờ giamDoc (kiểm tra phạm vi, người ký)
-async function layNhanVienCoBan(id, ketNoi = pool) {
+// Nhân viên kèm phòng ban hiện tại và cờ giamDoc (kiểm tra phạm vi, người ký).
+// khoa = true: khóa chia sẻ dòng nhanvien (current read) để tránh đọc snapshot cũ (REPEATABLE READ) khi đổi trạng thái đồng thời.
+async function layNhanVienCoBan(id, ketNoi = pool, khoa = false) {
+  let nvKhoa = null;
+  if (khoa && ketNoi !== pool) {
+    const [d] = await ketNoi.execute(
+      `SELECT nv.id, nv.trangThaiLamViec, cdpb.phongBanId
+         FROM nhanvien nv LEFT JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId
+        WHERE nv.id = ? LOCK IN SHARE MODE`,
+      [id],
+    );
+    nvKhoa = d[0] ?? null;
+    if (!nvKhoa) return null;
+  }
   const [dong] = await ketNoi.execute(
     `SELECT nv.id, nv.maNhanVien, nv.hoVaTen, nv.ngayVaoLam, nv.trangThaiLamViec, cdpb.phongBanId, ${SQL_LA_GIAM_DOC} AS laGiamDoc,
             nd.trangThai AS trangThaiTaiKhoan
@@ -26,7 +38,12 @@ async function layNhanVienCoBan(id, ketNoi = pool) {
       WHERE nv.id = ?`,
     [id],
   );
-  return dong[0] ? { ...dong[0], laGiamDoc: Boolean(dong[0].laGiamDoc) } : null;
+  if (!dong[0]) return null;
+  return {
+    ...dong[0],
+    ...(nvKhoa ? { trangThaiLamViec: nvKhoa.trangThaiLamViec, phongBanId: nvKhoa.phongBanId } : {}),
+    laGiamDoc: Boolean(dong[0].laGiamDoc),
+  };
 }
 
 // Giám đốc đang làm việc, tài khoản hoạt động (danh sách người ký)
@@ -121,7 +138,7 @@ async function layDeXuatTheoId(id, ketNoi = pool) {
 
 async function khoaDeXuat(id, ketNoi) {
   const [dong] = await ketNoi.execute(
-    `SELECT id, nguoiDeXuatId, nhanVienId, loaiDeXuat, tieuDe, lyDo, soTienDeXuat, trangThai, nguoiXuLyId, ngayCapNhat
+    `SELECT id, nguoiDeXuatId, nhanVienId, loaiDeXuat, tieuDe, lyDo, soTienDeXuat, trangThai, nguoiXuLyId, ghiChuXuLy, ngayCapNhat
        FROM dexuatkhenthuongkyluat WHERE id = ? FOR UPDATE`,
     [id],
   );

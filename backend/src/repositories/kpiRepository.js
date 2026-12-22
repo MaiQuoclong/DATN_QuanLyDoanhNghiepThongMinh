@@ -286,6 +286,15 @@ async function khoaPhieu(id, ketNoi) {
   return dong[0] ?? null;
 }
 
+// Khóa chia sẻ dòng nhân viên trong transaction tạo phiếu để chờ thao tác đổi trạng thái (nghỉ việc/tạm nghỉ) đồng thời.
+// Trả luôn trangThaiLamViec và chucDanhPhongBanId từ current read để tránh đọc snapshot cũ (REPEATABLE READ) sau SELECT trước đó.
+async function khoaChiaSeNhanVien(nhanVienId, ketNoi) {
+  const [dong] = await ketNoi.execute('SELECT id, trangThaiLamViec, chucDanhPhongBanId FROM nhanvien WHERE id = ? LOCK IN SHARE MODE', [
+    nhanVienId,
+  ]);
+  return dong[0] ?? null;
+}
+
 async function layChiTietPhieu(phieuId, ketNoi = pool) {
   const [dong] = await ketNoi.execute(
     `SELECT c.id, c.chiTieuKPIId, ct.maChiTieu, ct.tenChiTieu, ct.moTa, ct.donViDo, c.trongSo, c.mucTieu,
@@ -420,6 +429,7 @@ module.exports = {
   layPhieuTheoId,
   tinhDiemTongNghiemThu,
   khoaPhieu,
+  khoaChiaSeNhanVien,
   layChiTietPhieu,
   themPhieu,
   themChiTietPhieu,

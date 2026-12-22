@@ -102,7 +102,7 @@ async function layChiTietDeXuat(nguoiDung, id) {
 
 // Kiểm tra nhân viên được đề xuất: đang làm việc (hoặc tạm nghỉ với khen thưởng), không phải chính mình, quanLy chỉ trong phòng mình
 async function kiemTraNhanVienDuocDeXuat(nguoiDung, nhanVienId, ketNoi, loaiDeXuat = 'KY_LUAT') {
-  const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
+  const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi, true);
   if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   // HR / giamDoc toàn công ty (kể cả khi kiêm quanLy); quanLy thuần chỉ trong phòng mình phụ trách
   if (laQuanLy(nguoiDung) && !laGiamDoc(nguoiDung) && !laHR(nguoiDung)) {
@@ -215,7 +215,7 @@ async function khoaDeXuatChoKy(nguoiDung, id, ketNoi) {
 
 // Nhân viên nhận quyết định phải còn làm việc (hoặc tạm nghỉ với khen thưởng) tại thời điểm xử lý
 async function kiemTraNhanVienConLamViec(nhanVienId, ketNoi, loaiDeXuat = 'KY_LUAT') {
-  const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
+  const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi, true);
   if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
   kiemTraTrangThaiNhanVienKtkl(nv, loaiDeXuat, 'xử lý, hãy từ chối đề xuất');
   return nv;
@@ -534,7 +534,7 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
   const noiDung = docNoiDungQuyetDinh(body ?? {});
   const nguoiKyDuyetId = nguoiDung.nhanVienId;
   return chayTransaction(async (ketNoi) => {
-    const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi);
+    const nv = await ktklRepository.layNhanVienCoBan(nhanVienId, ketNoi, true);
     if (!nv) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
     if (nv.id === nguoiDung.nhanVienId) throw new LoiUngDung(400, 'Không thể lập quyết định cho chính mình');
     kiemTraTrangThaiNhanVienKtkl(nv, noiDung.loaiQuyetDinh, 'lập quyết định');
@@ -557,59 +557,61 @@ async function taoQuyetDinh(nguoiDung, body, diaChiIP) {
 async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
   canHoSo(nguoiDung);
   const lyDo = layChuoi(body?.lyDo, 'Lý do hủy quyết định', { batBuoc: true, toiThieu: 3, toiDa: 500 });
-  // Đọc ngayBanHanh trước transaction để khóa bangtonghopluong TRƯỚC quyetdinhkhenthuongkyluat (khớp thứ tự khóa của luongService.tinhLaiBang, tránh deadlock)
-  const qdBanDau = await ktklRepository.layQuyetDinhTheoId(id);
-  if (!qdBanDau) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
-  return chayTransaction(async (ketNoi) => {
-    const bangNhap = await khoaThangLuong(
-      qdBanDau.ngayBanHanh,
-      ketNoi,
-      (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
-    );
-    const qd = await ktklRepository.khoaQuyetDinh(id, ketNoi);
-    if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
-    if (qd.nhanVienId === nguoiDung.nhanVienId) {
-      throw new LoiUngDung(403, 'Bạn không được tự hủy quyết định khen thưởng - kỷ luật của chính mình');
-    }
-    // Rà soát A2: chỉ người ký được hủy; người ký đã nghỉ/mất vai trò giamDoc/khóa tài khoản thì Giám đốc khác hủy thay
-    if (qd.nguoiKyDuyetId !== nguoiDung.nhanVienId) {
-      const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi);
-      const nguoiKyConHieuLuc =
-        nguoiKy?.laGiamDoc && TRANG_THAI_DUOC_KTKL.includes(nguoiKy.trangThaiLamViec) && nguoiKy.trangThaiTaiKhoan === 'DANG_HOAT_DONG';
-      if (nguoiKyConHieuLuc) {
-        throw new LoiUngDung(403, 'Chỉ Giám đốc đã ký quyết định này mới được hủy');
+  // Đọc ngayBanHanh trước transaction trên cùng kết nối (docTruoc) để khóa bangtonghopluong TRƯỚC quyetdinhkhenthuongkyluat (khớp thứ tự khóa của luongService.tinhLaiBang, tránh deadlock)
+  return chayTransaction(
+    async (ketNoi, qdBanDau) => {
+      if (!qdBanDau) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
+      const bangNhap = await khoaThangLuong(
+        qdBanDau.ngayBanHanh,
+        ketNoi,
+        (thang, nam) => `Bảng lương tháng ${thang}/${nam} đã gửi duyệt hoặc đã duyệt, không thể hủy quyết định thuộc tháng này`,
+      );
+      const qd = await ktklRepository.khoaQuyetDinh(id, ketNoi);
+      if (!qd) throw new LoiUngDung(404, 'Không tìm thấy quyết định');
+      if (qd.nhanVienId === nguoiDung.nhanVienId) {
+        throw new LoiUngDung(403, 'Bạn không được tự hủy quyết định khen thưởng - kỷ luật của chính mình');
       }
-    }
-    // Xóa quyết định & gỡ liên kết đề xuất TRƯỚC khi gọi congThuongPhatVaoPhieuNhap để layThuongPhatTrongThang thấy trạng thái sau xóa
-    await ktklRepository.goLienKetDeXuatTheoQuyetDinh(id, `Hủy quyết định ${qd.soQuyetDinh}: ${lyDo}`.slice(0, 500), ketNoi);
-    await ktklRepository.xoaQuyetDinh(id, ketNoi);
-    let canhBao = null;
-    if (bangNhap && qd.soTien > 0) {
-      const soTienHoan = qd.loaiQuyetDinh === 'KY_LUAT' ? qd.soTien : -qd.soTien;
-      const kq = await luongService.congThuongPhatVaoPhieuNhap(bangNhap, qd.nhanVienId, soTienHoan, ketNoi);
-      if (kq) {
-        await nhatKyRepository.themNhatKy(
-          nguoiDung.nguoiDungId,
-          'TINH_LAI_BANG_LUONG_KTKL',
-          diaChiIP,
-          `${bangNhap.maBangLuong} ${kq.maNhanVien}: thuongKPI ${kq.thuongCu} -> ${kq.thuongMoi} (hủy ${qd.soQuyetDinh})`.slice(0, 1000),
-          ketNoi,
-        );
-        canhBao = `Đã cập nhật lại phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
-        if (kq.daGhiDeThueTay) {
-          canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+      // Rà soát A2: chỉ người ký được hủy; người ký đã nghỉ/mất vai trò giamDoc/khóa tài khoản thì Giám đốc khác hủy thay
+      if (qd.nguoiKyDuyetId !== nguoiDung.nhanVienId) {
+        const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi);
+        const nguoiKyConHieuLuc =
+          nguoiKy?.laGiamDoc && TRANG_THAI_DUOC_KTKL.includes(nguoiKy.trangThaiLamViec) && nguoiKy.trangThaiTaiKhoan === 'DANG_HOAT_DONG';
+        if (nguoiKyConHieuLuc) {
+          throw new LoiUngDung(403, 'Chỉ Giám đốc đã ký quyết định này mới được hủy');
         }
       }
-    }
-    await nhatKyRepository.themNhatKy(
-      nguoiDung.nguoiDungId,
-      'HUY_QUYET_DINH_KTKL',
-      diaChiIP,
-      `${qd.soQuyetDinh} (${qd.loaiQuyetDinh}): ${lyDo}`.slice(0, 1000),
-      ketNoi,
-    );
-    return { soQuyetDinh: qd.soQuyetDinh, canhBao };
-  });
+      // Xóa quyết định & gỡ liên kết đề xuất TRƯỚC khi gọi congThuongPhatVaoPhieuNhap để layThuongPhatTrongThang thấy trạng thái sau xóa
+      await ktklRepository.goLienKetDeXuatTheoQuyetDinh(id, `Hủy quyết định ${qd.soQuyetDinh}: ${lyDo}`.slice(0, 500), ketNoi);
+      await ktklRepository.xoaQuyetDinh(id, ketNoi);
+      let canhBao = null;
+      if (bangNhap && qd.soTien > 0) {
+        const soTienHoan = qd.loaiQuyetDinh === 'KY_LUAT' ? qd.soTien : -qd.soTien;
+        const kq = await luongService.congThuongPhatVaoPhieuNhap(bangNhap, qd.nhanVienId, soTienHoan, ketNoi);
+        if (kq) {
+          await nhatKyRepository.themNhatKy(
+            nguoiDung.nguoiDungId,
+            'TINH_LAI_BANG_LUONG_KTKL',
+            diaChiIP,
+            `${bangNhap.maBangLuong} ${kq.maNhanVien}: thuongKPI ${kq.thuongCu} -> ${kq.thuongMoi} (hủy ${qd.soQuyetDinh})`.slice(0, 1000),
+            ketNoi,
+          );
+          canhBao = `Đã cập nhật lại phiếu lương của ${kq.maNhanVien} trong bảng lương nháp ${bangNhap.maBangLuong}`;
+          if (kq.daGhiDeThueTay) {
+            canhBao += '. Lưu ý: thuế TNCN trước đó đã được HR chỉnh tay và vừa được tính lại tự động, HR cần kiểm tra lại';
+          }
+        }
+      }
+      await nhatKyRepository.themNhatKy(
+        nguoiDung.nguoiDungId,
+        'HUY_QUYET_DINH_KTKL',
+        diaChiIP,
+        `${qd.soQuyetDinh} (${qd.loaiQuyetDinh}): ${lyDo}`.slice(0, 1000),
+        ketNoi,
+      );
+      return { soQuyetDinh: qd.soQuyetDinh, canhBao };
+    },
+    (ketNoi) => ktklRepository.layQuyetDinhTheoId(id, ketNoi),
+  );
 }
 
 module.exports = {
