@@ -64,6 +64,14 @@ const THE_VIEC_CAN_XU_LY = [
     bieuTuong: Clock,
   },
   {
+    loai: 'OT_CHO_DUYET',
+    vaiTro: ['giamDoc', 'quanLy'],
+    duongDan: '/chamCong/bangCong',
+    tieuDe: 'Làm thêm giờ chờ duyệt',
+    moTa: 'Mở Bảng công, bấm vào nhân viên để duyệt',
+    bieuTuong: Clock,
+  },
+  {
     loai: 'KPI_CAN_NGHIEM_THU',
     vaiTro: ['giamDoc', 'quanLy'],
     duongDan: '/kpi/danhGia',
@@ -573,7 +581,8 @@ function TrangTongQuan() {
                   bieuTuong={bieuTuong}
                   mauIcon={coSo ? (soViec.so ? mauCanhBao : 'la') : 'xanh'}
                   trangThai={coSo ? (soViec.so ? 'canhBao' : 'thanhCong') : soViec?.loi || viec?.loi ? 'canhBao' : undefined}
-                  duongDan={duongDan}
+                  // Backend có thể trả đường dẫn cụ thể hơn (vd. đúng tháng còn OT chờ duyệt)
+                  duongDan={viec?.items?.find((m) => m.loai === loai)?.duongDan ?? duongDan}
                 />
               );
             })}
