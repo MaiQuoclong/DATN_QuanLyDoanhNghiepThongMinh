@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DatabaseZap, Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
@@ -66,17 +66,24 @@ function TrangTaiLieuQuyChe() {
   // Cảnh báo khi thao tác thành công nhưng ai-service chưa cập nhật được chỉ mục
   const [canhBao, setCanhBao] = useState('');
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
+  const lanTaiRef = useRef(0);
 
   const tai = useCallback(() => {
+    const lan = ++lanTaiRef.current;
     setDangTai(true);
     goiApi
       .get('/taiLieuQuyChe', { params: locThamSo({ tuKhoa, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (lan !== lanTaiRef.current) return;
         setKetQua(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message))
-      .finally(() => setDangTai(false));
+      .catch((e) => {
+        if (lan === lanTaiRef.current) baoLoi(e.message);
+      })
+      .finally(() => {
+        if (lan === lanTaiRef.current) setDangTai(false);
+      });
   }, [tuKhoa, trang, baoLoi]);
 
   useEffect(() => {
@@ -106,6 +113,7 @@ function TrangTaiLieuQuyChe() {
   };
 
   const lapChiMuc = async (taiLieu) => {
+    if (dangLapId !== null) return;
     setDangLapId(taiLieu.id);
     setCanhBao('');
     try {
@@ -120,6 +128,7 @@ function TrangTaiLieuQuyChe() {
   };
 
   const xacNhanXoa = async () => {
+    if (!dangXoa || dangGuiXoa) return;
     setDangGuiXoa(true);
     setCanhBao('');
     try {
@@ -289,10 +298,10 @@ function TrangTaiLieuQuyChe() {
       {dangXoa && (
         <HopThoai
           tieuDe="Xóa tài liệu quy chế"
-          onDong={() => setDangXoa(null)}
+          onDong={dangGuiXoa ? undefined : () => setDangXoa(null)}
           chanTrang={
             <>
-              <NutBam bienThe="phu" onClick={() => setDangXoa(null)}>
+              <NutBam bienThe="phu" onClick={() => setDangXoa(null)} disabled={dangGuiXoa}>
                 Hủy
               </NutBam>
               <NutBam bienThe="vang" onClick={xacNhanXoa} disabled={dangGuiXoa}>

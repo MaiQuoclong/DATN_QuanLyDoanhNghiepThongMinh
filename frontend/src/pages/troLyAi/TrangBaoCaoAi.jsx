@@ -109,6 +109,7 @@ function TrangBaoCaoAi() {
     }
   });
   const boHuy = useRef(null);
+  useEffect(() => () => boHuy.current?.abort(), []);
 
   const dungGui = () => boHuy.current?.abort();
 

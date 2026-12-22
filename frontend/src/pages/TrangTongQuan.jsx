@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -205,74 +205,109 @@ function TrangTongQuan() {
   const [tkBiKhoa, setTkBiKhoa] = useState(null);
   const [nhatKyMoi, setNhatKyMoi] = useState([]);
 
+  const lanTaiChamCongRef = useRef(0);
+
   useEffect(() => {
+    let daHuy = false;
     goiApi
       .get('/sucKhoe')
-      .then((ketQua) => setSucKhoe(ketQua.data))
-      .catch((loiApi) => setLoiSucKhoe(loiApi.message));
+      .then((ketQua) => {
+        if (!daHuy) setSucKhoe(ketQua.data);
+      })
+      .catch((loiApi) => {
+        if (!daHuy) setLoiSucKhoe(loiApi.message);
+      });
+    return () => {
+      daHuy = true;
+    };
   }, []);
 
   const taiChamCongCaNhan = useCallback(() => {
     if (!coHoSo) return;
+    const lan = ++lanTaiChamCongRef.current;
     goiApi
       .get('/chamCong/homNay')
-      .then((kq) => setHomNay(kq.data))
+      .then((kq) => {
+        if (lan === lanTaiChamCongRef.current) setHomNay(kq.data);
+      })
       .catch(() => {});
     goiApi
       .get('/chamCong/cuaToi', { params: { thang: thangHienTai() } })
-      .then((kq) => setCongThang(kq.data))
+      .then((kq) => {
+        if (lan === lanTaiChamCongRef.current) setCongThang(kq.data);
+      })
       .catch(() => {});
   }, [coHoSo]);
 
   useEffect(() => {
+    let daHuy = false;
     taiChamCongCaNhan();
-    if (!coHoSo) return;
+    if (!coHoSo) return undefined;
     const namNay = namHienTai();
     goiApi
       .get('/quyPhep/cuaToi')
-      .then((kq) => setQuyPhep(kq.data))
+      .then((kq) => {
+        if (!daHuy) setQuyPhep(kq.data);
+      })
       .catch(() => {});
     goiApi
       .get('/donNghiPhep/cuaToi', { params: { trang: 1, kichThuoc: 5 } })
-      .then((kq) => setDonCuaToi(kq.data?.items ?? []))
+      .then((kq) => {
+        if (!daHuy) setDonCuaToi(kq.data?.items ?? []);
+      })
       .catch(() => {});
     goiApi
       .get('/phieuDanhGiaKPI/cuaToi')
-      .then((kq) => setPhieuKpi(kq.data ?? []))
+      .then((kq) => {
+        if (!daHuy) setPhieuKpi(kq.data ?? []);
+      })
       .catch(() => {});
     goiApi
       .get('/phieuLuong/cuaToi', { params: { nam: namNay } })
       .then(async (kq) => {
+        if (daHuy) return;
         if (kq.data?.length) return setPhieuLuong(kq.data[0]);
         const kqTruoc = await goiApi.get('/phieuLuong/cuaToi', { params: { nam: namNay - 1 } });
-        if (kqTruoc.data?.length) setPhieuLuong(kqTruoc.data[0]);
+        if (!daHuy && kqTruoc.data?.length) setPhieuLuong(kqTruoc.data[0]);
       })
       .catch(() => {});
+    return () => {
+      daHuy = true;
+    };
   }, [coHoSo, taiChamCongCaNhan]);
 
   useEffect(() => {
-    if (!xemQuanTri) return;
+    if (!xemQuanTri) return undefined;
+    let daHuy = false;
     const thang = thangHienTai();
     const namNay = namHienTai();
 
     goiApi
       .get('/phongBan')
-      .then((kq) => setPhongBan(locPhongBanTrongPhamVi(kq.data ?? [], nguoiDung)))
+      .then((kq) => {
+        if (!daHuy) setPhongBan(locPhongBanTrongPhamVi(kq.data ?? [], nguoiDung));
+      })
       .catch(() => {});
     goiApi
       .get('/chamCong/bangCong', { params: { thang, trang: 1, kichThuoc: 100 } })
-      .then((kq) => setBangCongQuanLy(kq.data))
+      .then((kq) => {
+        if (!daHuy) setBangCongQuanLy(kq.data);
+      })
       .catch(() => {});
     goiApi
       // Rà soát B5: backend lọc chiDuocDuyet trước khi phân trang → khung không rỗng khi thẻ báo > 0
       .get('/dieuChinhCong', { params: { trangThai: 'CHO_DUYET', chiDuocDuyet: 1, trang: 1, kichThuoc: 20 } })
-      .then((kq) => setDieuChinhCho(kq.data?.items ?? []))
+      .then((kq) => {
+        if (!daHuy) setDieuChinhCho(kq.data?.items ?? []);
+      })
       .catch(() => {});
 
     if (laGiamDoc || laQuanLy) {
       goiApi
         .get('/donNghiPhep', { params: { trangThai: 'CHO_DUYET', chiDuocDuyet: 1, trang: 1, kichThuoc: 20 } })
-        .then((kq) => setDonChoDuyet(kq.data?.items ?? []))
+        .then((kq) => {
+          if (!daHuy) setDonChoDuyet(kq.data?.items ?? []);
+        })
         .catch(() => {});
     }
 
@@ -280,46 +315,66 @@ function TrangTongQuan() {
       goiApi
         .get('/bangLuong/baoCao', { params: { nam: namNay } })
         .then(async (kq) => {
+          if (daHuy) return;
           if (kq.data?.theoThang?.length) return setBaoCaoLuong({ nam: namNay, ...kq.data });
           const kqTruoc = await goiApi.get('/bangLuong/baoCao', { params: { nam: namNay - 1 } });
-          setBaoCaoLuong({ nam: namNay - 1, ...(kqTruoc.data ?? {}) });
+          if (!daHuy) setBaoCaoLuong({ nam: namNay - 1, ...(kqTruoc.data ?? {}) });
         })
         .catch(() => {});
     }
+    return () => {
+      daHuy = true;
+    };
   }, [xemQuanTri, laGiamDoc, laHR, laQuanLy, nguoiDung]);
 
   // Thẻ thông tin quanLy: tải lại mỗi lần chuông làm mới (cùng nhịp 60s / đổi trang) để không đứng số.
   // quanLy chỉ thấy đề xuất do mình tạo (backend lọc theo nguoiDeXuatId).
   const chiLaQuanLy = laQuanLy && !laHR && !laGiamDoc;
   useEffect(() => {
-    if (!chiLaQuanLy) return;
+    if (!chiLaQuanLy) return undefined;
+    let daHuy = false;
     // Rà soát B6: "chờ xử lý" gồm cả chờ HR xem xét (CHO_DUYET) lẫn đã trình chờ Giám đốc ký (CHO_KY)
     const dem = (trangThai) =>
       goiApi
         .get('/deXuatKhenThuongKyLuat', { params: { trangThai, trang: 1, kichThuoc: 1 } })
         .then((kq) => kq.data?.phanTrang?.tongSo ?? 0);
     Promise.all([dem('CHO_DUYET'), dem('CHO_KY')])
-      .then(([choDuyet, choKy]) => setSoDeXuatDaGui(choDuyet + choKy))
+      .then(([choDuyet, choKy]) => {
+        if (!daHuy) setSoDeXuatDaGui(choDuyet + choKy);
+      })
       .catch(() => {});
+    return () => {
+      daHuy = true;
+    };
   }, [chiLaQuanLy, viec?.theoLoai]);
 
   useEffect(() => {
+    let daHuy = false;
     if (laAdmin) {
       goiApi
         .get('/nguoiDung', { params: { trangThai: 'DANG_HOAT_DONG', trang: 1, kichThuoc: 1 } })
-        .then((kq) => setTkHoatDong(kq.data?.phanTrang?.tongSo ?? 0))
+        .then((kq) => {
+          if (!daHuy) setTkHoatDong(kq.data?.phanTrang?.tongSo ?? 0);
+        })
         .catch(() => {});
       goiApi
         .get('/nguoiDung', { params: { trangThai: 'KHOA', trang: 1, kichThuoc: 1 } })
-        .then((kq) => setTkBiKhoa(kq.data?.phanTrang?.tongSo ?? 0))
+        .then((kq) => {
+          if (!daHuy) setTkBiKhoa(kq.data?.phanTrang?.tongSo ?? 0);
+        })
         .catch(() => {});
     }
     if (laAdmin || laGiamDoc) {
       goiApi
         .get('/nhatKyHeThong', { params: { trang: 1, kichThuoc: 5 } })
-        .then((kq) => setNhatKyMoi(kq.data?.items ?? []))
+        .then((kq) => {
+          if (!daHuy) setNhatKyMoi(kq.data?.items ?? []);
+        })
         .catch(() => {});
     }
+    return () => {
+      daHuy = true;
+    };
   }, [laAdmin, laGiamDoc]);
 
   const xuLyChamCong = async (loai) => {
