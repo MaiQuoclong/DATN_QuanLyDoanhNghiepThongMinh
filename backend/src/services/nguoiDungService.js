@@ -35,6 +35,8 @@ const HANH_DONG_NHAY_CAM_CHI_TIET = new Set([
   'GIA_HAN_HOP_DONG',
   'DIEU_CHINH_HOP_DONG',
   'CHAM_DUT_HOP_DONG',
+  // Câu hỏi + SQL Báo cáo AI của HR/giamDoc có thể chứa tên, lương (rà soát kịch bản TK-B-08)
+  'AI_TEXT_TO_SQL',
 ]);
 
 function chanTuThaoTac(nguoiDung, nguoiDungId, thongBao) {
@@ -89,17 +91,18 @@ async function datLaiMatKhau(nguoiDung, nguoiDungId, diaChiIP) {
 
   const taiKhoan = await chayTransaction(async (ketNoi) => {
     const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
-    if (tk.trangThai === 'KHOA') {
-      throw new LoiUngDung(409, 'Tài khoản đang bị khóa, cần mở khóa trước khi cấp mật khẩu tạm');
-    }
-    if (tk.trangThaiLamViec === 'DA_NGHI_VIEC') {
-      throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể cấp mật khẩu tạm');
-    }
+    // Kiểm tra quyền trên tài khoản đích TRƯỚC trạng thái: HR không dò được tài khoản cấp cao đang khóa (TK-B-03)
     if (!nguoiDung.vaiTro.includes('Admin')) {
       const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(nguoiDungId, ketNoi);
       if (vaiTroDich.some((vt) => VAI_TRO_CAP_CAO.includes(vt))) {
         throw new LoiUngDung(403, 'HR chỉ được cấp mật khẩu tạm cho tài khoản nhân viên/quản lý, hãy liên hệ Admin');
       }
+    }
+    if (tk.trangThai === 'KHOA') {
+      throw new LoiUngDung(409, 'Tài khoản đang bị khóa, cần mở khóa trước khi cấp mật khẩu tạm');
+    }
+    if (tk.trangThaiLamViec === 'DA_NGHI_VIEC') {
+      throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể cấp mật khẩu tạm');
     }
     await nguoiDungRepository.capNhatMatKhau(nguoiDungId, matKhauMaHoa, ketNoi);
     await themNhatKy(nguoiDungId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Cấp bởi nguoiDungId=${nguoiDung.nguoiDungId}`, ketNoi);

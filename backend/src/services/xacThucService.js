@@ -134,10 +134,8 @@ async function dangNhap(tenDangNhap, matKhau, diaChiIP) {
       if (!daGhiTamKhoa) {
         await ghiNhatKy(taiKhoan.id, 'DANG_NHAP_TAM_KHOA', diaChiIP, `Sai ${soLanSai} lần trong ${PHUT_KHOA_TAM_DANG_NHAP} phút`);
       }
-      throw new LoiUngDung(
-        429,
-        `Tài khoản tạm thời bị khóa do đăng nhập sai ${SO_LAN_DANG_NHAP_SAI_KHOA_TAM} lần liên tiếp, vui lòng thử lại sau ${PHUT_KHOA_TAM_DANG_NHAP} phút hoặc liên hệ quản trị viên`,
-      );
+      // Dùng đúng câu của bộ giới hạn theo IP (xacThucRoutes.js): không lộ tên đăng nhập có tồn tại hay không (XT-C-07)
+      throw new LoiUngDung(429, `Bạn thử sai quá nhiều lần, vui lòng thử lại sau ${PHUT_KHOA_TAM_DANG_NHAP} phút`);
     }
   }
   const dungMatKhau = await bcrypt.compare(matKhau, taiKhoan?.matKhauMaHoa ?? HASH_GIA);

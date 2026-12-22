@@ -15,7 +15,9 @@ async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNo
 // idThayDoiGanNhat tính cả lần khóa tài khoản: token cấp trước khi khóa bị thu hồi, kể cả khi sau đó được mở khóa.
 // So thứ tự bằng id (datetime chỉ chính xác tới giây); số giây trôi qua dùng TIMESTAMPDIFF với NOW() của CSDL.
 // M3: nếu RESET_MAT_KHAU_TAM mới nhất là lúc HR tạo nhân viên mới, trả thêm cờ laTaoMoiTaiKhoan và
-// giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ.
+// giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ,
+// nhưng mốc không muộn hơn thoiGianTao + 4 ngày: mật khẩu tạm sống tối đa 7 ngày kể từ lúc cấp
+// (ngayVaoLam ở xa trong tương lai hoặc bị sửa lùi không kéo dài được hạn; OWASP ASVS V2.3.1).
 async function layMocMatKhau(nguoiDungId) {
   const [dong] = await pool.execute(
     `SELECT
@@ -34,7 +36,10 @@ async function layMocMatKhau(nguoiDungId) {
       `SELECT nk.chiTiet,
               TIMESTAMPDIFF(
                 SECOND,
-                GREATEST(nk.thoiGianTao, COALESCE(CAST(nv.ngayVaoLam AS DATETIME), nk.thoiGianTao)),
+                LEAST(
+                  GREATEST(nk.thoiGianTao, COALESCE(CAST(nv.ngayVaoLam AS DATETIME), nk.thoiGianTao)),
+                  nk.thoiGianTao + INTERVAL 4 DAY
+                ),
                 NOW()
               ) AS giayTuMocTaoMoi
          FROM nhatkyhethong nk
