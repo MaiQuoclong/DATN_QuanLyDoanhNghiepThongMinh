@@ -24,6 +24,7 @@ reviewer và qa-tester kiểm được toàn bộ kịch bản, luồng, module,
 | 6 | Khoản trừ lương của quyết định kỷ luật | Không đổi logic/schema; đổi nhãn thành "bồi thường thiệt hại vật chất" (BLLĐ 2019 Điều 129, trần 30% Điều 102), hình thức kỷ luật theo Điều 124; ghi Hạn chế đã biết |
 | 7 | Làm tròn phép năm theo tỷ lệ | Lấy tròn hàng đơn vị theo NĐ 145/2020 Điều 66 (đã làm) |
 | 8 | Bổ nhiệm người THU_VIEC làm trưởng bộ phận (CC-E-05) | Cho phép nhưng cảnh báo: backend trả `canhBao` + nhật ký "(đang thử việc)"; frontend ghi "(thử việc)" trong ô chọn và hiện cảnh báo; test CC-C-41 (đã làm) |
+| 9 | Module Hợp đồng (HD-C-43..52) | Chặn 409 từ lần ký XĐTH thứ 3 (gia hạn tính là một lần ký, đếm lại khi tái tuyển); giữ gia hạn nhưng tối đa 1 lần mỗi HĐ; chỉ cảnh báo: thử việc lần 2, lương thử việc < 85%, chưa đủ hạn báo trước, quên chuyển chính thức (thêm mục chuông HR), lương tối thiểu Vùng II; cho sửa ngày chấm dứt khi ngày cũ chưa tới (đã làm) |
 
 ## Thiết kế
 1. **Ma trận quyền dữ liệu hóa:** `backend/tests/maTran/maTranQuyen.js` (154 dòng, mã `<MODULE>-A-xx`).

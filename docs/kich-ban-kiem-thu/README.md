@@ -39,7 +39,7 @@ qa-tester cập nhật bảng này sau mỗi lượt (đếm theo trạng thái 
 | Tài khoản, nhật ký | [TK.md](TK.md) | 10/10 | 11/11 | 22/22 | 0/2 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/TK.test.js`) |
 | Cơ cấu tổ chức | [CC.md](CC.md) | 15/15 | 13/13 | 39/39 | 0/3 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/CC.test.js`) |
 | Nhân sự | [NS.md](NS.md) | 9/9 | 19/19 | 58/59 (C-44 và phần giao diện của 6 dòng chờ Playwright) | 0/4 | 9/9 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/NS.test.js`) |
-| Hợp đồng | [HD.md](HD.md) | 9/9 | | | | | |
+| Hợp đồng | [HD.md](HD.md) | 9/9 | 13/13 | 57/58 (C-39 và phần giao diện của C-28, C-40 chờ Playwright) | 0/2 | 13/13 KET_LUAN | 2026-12-22 (`tests/kichBan/HD.test.js`) |
 | Chấm công | [CCG.md](CCG.md) | 17/17 | | | | | |
 | Nghỉ phép | [NP.md](NP.md) | 16/16 | 16/16 | 22/22 | 0/4 | 4/8 | 2026-12-22 (qa-tester, `tests/kichBan/NP.test.js`) |
 | Lương | [LG.md](LG.md) | 14/14 | | | | | |

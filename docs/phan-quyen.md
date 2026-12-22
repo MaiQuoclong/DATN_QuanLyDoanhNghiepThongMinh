@@ -50,8 +50,9 @@ Quy trình bổ nhiệm: HR tiếp nhận tờ trình đề xuất, kiểm tra t
 | Chức năng | Admin | giamDoc | quanLy | HR | nhanVien |
 |---|---|---|---|---|---|
 | Xem hợp đồng & lịch sử | Mình | ✓ | | ✓ | Mình |
-| Tạo, gia hạn, điều chỉnh, chấm dứt (ghi `lichsuhopdong` – transaction) | | | | ✓ (trừ mình) | |
+| Tạo, gia hạn (tối đa 1 lần), điều chỉnh, chấm dứt, sửa ngày chấm dứt chưa tới (ghi `lichsuhopdong` – transaction) | | | | ✓ (trừ mình) | |
 | Cảnh báo hợp đồng sắp hết hạn | | ✓ | | ✓ | |
+| Chuông: nhân viên thử việc đã có hợp đồng chính thức, chờ chuyển trạng thái | | | | ✓ (trừ mình) | |
 
 ## 5. Chấm công
 | Chức năng | Admin | giamDoc | quanLy | HR | nhanVien |

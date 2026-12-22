@@ -127,7 +127,7 @@ Quy ước: "Menu X → tab Y" = bấm icon X ở thanh trái, rồi tab Y trên
 | 1 | `hr` | **Nhân sự → Nhân viên** → **Thêm nhân viên** | "Nguyễn Test", Nhóm Phát triển – LTV, vào làm hôm nay | Hộp "Đã thêm nhân viên" kèm tài khoản/mật khẩu tạm → **Xem hồ sơ**. Nhật ký `THEM_NHAN_VIEN` |
 | 2 | `hr` | Trong hồ sơ → **Lập hợp đồng** | THU_VIEC, lương 8.000.000 | HĐ HIEU_LUC hiện ở tab Hợp đồng |
 | 3 | `hr` | **Nhân sự → Hợp đồng** → `HD2024-0001` (NV0005) → **Điều chỉnh** | Lương 14.000.000, lý do "Tăng lương" | Lịch sử thêm `DIEU_CHINH` 13tr → 14tr. Nhật ký `DIEU_CHINH_HOP_DONG` |
-| 4 | `hr` | Cùng HĐ → **Gia hạn** | Kết thúc mới +5 tháng (HĐ bắt đầu 06/2024, tổng thời hạn tối đa 36 tháng; +12 tháng → 400 "tối đa 36 tháng") | Lịch sử `GIA_HAN`, hết cảnh báo sắp hết hạn |
+| 4 | `hr` | Cùng HĐ → **Gia hạn** | Kết thúc mới +3 tháng (tổng thời hạn tối đa 36 tháng; +12 tháng → 400 "tối đa 36 tháng") | Lịch sử `GIA_HAN`, hết cảnh báo sắp hết hạn; nút Gia hạn biến mất (mỗi HĐ gia hạn 1 lần) |
 | 5 | `hr` | Mở `HD2019-0001` (NV0003) | – | Lịch sử `TAO_MOI` → `CHAM_DUT` |
 | 6 | `hr` | Gia hạn với ngày kết thúc trước ngày bắt đầu | – | 400, message tiếng Việt |
 | 7 | `hr` | Hồ sơ NV0006 → **Sửa** / **Điều chuyển** / **Đổi trạng thái** | – | Lưu thành công, có nhật ký |
