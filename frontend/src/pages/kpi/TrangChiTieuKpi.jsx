@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
@@ -27,6 +27,7 @@ function TrangChiTieuKpi() {
   const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
   const [dangThem, setDangThem] = useState(false);
   const [dangSua, setDangSua] = useState(null);
+  const lanTaiRef = useRef(0);
 
   useEffect(() => {
     goiApi
@@ -41,15 +42,21 @@ function TrangChiTieuKpi() {
   }, [quanTri, nguoiDung]);
 
   const tai = useCallback(() => {
+    const lan = ++lanTaiRef.current;
     setDangTai(true);
     goiApi
       .get('/chiTieuKPI', { params: locThamSo({ tuKhoa, ...loc }) })
       .then((kq) => {
+        if (lan !== lanTaiRef.current) return;
         setDs(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message))
-      .finally(() => setDangTai(false));
+      .catch((e) => {
+        if (lan === lanTaiRef.current) baoLoi(e.message);
+      })
+      .finally(() => {
+        if (lan === lanTaiRef.current) setDangTai(false);
+      });
   }, [tuKhoa, loc, baoLoi]);
   useEffect(() => {
     const hen = setTimeout(tai, 300);

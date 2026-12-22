@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, RefreshCw, Shuffle, KeyRound, FilePlus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import useThongBao from '../../hooks/useThongBao';
 import NutBam from '../../components/NutBam';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
@@ -22,8 +23,19 @@ const CHUYEN_TRANG_THAI = {
 // Khớp VAI_TRO_CAP_CAO ở backend (nguoiDungService)
 const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
 
+// Khớp backend: nghỉ việc bắt buộc lý do, có hiệu lực ngay hôm nay
+function nhacNghiViec({ trangThaiLamViec, lyDo }) {
+  if (trangThaiLamViec !== 'DA_NGHI_VIEC') return null;
+  if (!lyDo.trim()) return { loai: 'canhBao', noiDung: 'Vui lòng nhập lý do nghỉ việc.', khoaGui: true };
+  return {
+    loai: 'canhBao',
+    noiDung:
+      'Nghỉ việc có hiệu lực từ hôm nay. Nếu đã nghỉ từ trước, hãy chấm dứt hợp đồng với đúng ngày đó rồi mới đổi trạng thái. Nếu ngày nghỉ chưa tới, chỉ chấm dứt hợp đồng với ngày đó và đợi đến ngày mới đổi trạng thái.',
+  };
+}
+
 // chiCuaToi: người không phải HR/giamDoc xem hồ sơ của mình -> /hopDong/cuaToi (route /hopDong chỉ cho HR, giamDoc)
-function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
+function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
   const [danhSach, setDanhSach] = useState(null);
   const [lichSuLuong, setLichSuLuong] = useState([]);
   const [loi, setLoi] = useState('');
@@ -41,7 +53,15 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
       .then((kq) => setLichSuLuong(kq.data ?? []))
       .catch(() => setLichSuLuong([]));
   }, [nhanVien.id, chiCuaToi]);
-  useEffect(tai, [tai]);
+  // Đổi trạng thái lao động có thể chấm dứt hợp đồng ở backend -> tải lại
+  useEffect(tai, [tai, nhanVien.trangThaiLamViec]);
+
+  const moHopDongVuaLap = (hd) => {
+    tai();
+    onDaLapHopDong();
+    setCanhBaoTao(hd.canhBao ?? '');
+    setDangXem(hd.id);
+  };
 
   const cotLichSuLuong = [
     { khoa: 'maHopDong', tieuDe: 'Hợp đồng' },
@@ -90,8 +110,10 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
       )}
       {dangXem && (
         <HopThoaiChiTietHopDong
+          key={dangXem}
           hopDongId={dangXem}
           canhBaoBanDau={canhBaoTao}
+          onDaKyTiep={moHopDongVuaLap}
           onDong={() => {
             setDangXem(null);
             setCanhBaoTao('');
@@ -105,9 +127,7 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi }) {
           onDong={() => setDangLap(false)}
           onDaTao={(hd) => {
             setDangLap(false);
-            tai();
-            setCanhBaoTao(hd.canhBao ?? '');
-            setDangXem(hd.id);
+            moHopDongVuaLap(hd);
           }}
         />
       )}
@@ -125,18 +145,27 @@ function ChiTietNhanVien({ id }) {
   const dieuHuong = useNavigate();
   const { nguoiDung } = useXacThuc();
   const [hoSo, setHoSo] = useState(null);
-  const [loi, setLoi] = useState('');
+  const { loi, thongBao, baoLoi, baoThanhCong } = useThongBao();
+  // Cảnh báo của thao tác gần nhất: giữ trên trang tới khi HR đóng hoặc làm thao tác khác (không tự ẩn)
+  const [canhBao, setCanhBao] = useState('');
   const [tab, setTab] = useState('thongTin');
   const [thaoTac, setThaoTac] = useState(null);
   const [viTri, setViTri] = useState([]);
   const [matKhauTam, setMatKhauTam] = useState(null);
 
-  useEffect(() => {
+  const taiHoSo = useCallback(() => {
     goiApi
       .get(`/nhanVien/${id}`)
       .then((kq) => setHoSo(kq.data))
-      .catch((e) => setLoi(e.message));
-  }, [id]);
+      .catch((e) => baoLoi(e.message));
+  }, [id, baoLoi]);
+  useEffect(taiHoSo, [taiHoSo]);
+
+  // Lập hợp đồng có thể kèm chuyển chính thức -> tải lại hồ sơ, bỏ cảnh báo của thao tác trước (VD chưa có hợp đồng)
+  const daLapHopDong = () => {
+    setCanhBao('');
+    taiHoSo();
+  };
 
   const laMinh = hoSo && hoSo.id === nguoiDung.nhanVienId;
   // HR không tự sửa hồ sơ/hợp đồng của chính mình (docs/phan-quyen.md quy tắc 1) và cần có hồ sơ nhân viên để ghi nhận người thực hiện
@@ -151,8 +180,11 @@ function ChiTietNhanVien({ id }) {
     async (giaTri) => {
       const kq = await goiApi[phuongThuc](`/nhanVien/${id}${duongDan}`, giaTri);
       // API thao tác không trả vaiTroTaiKhoan -> giữ lại giá trị đã tải
-      setHoSo((cu) => ({ ...cu, ...kq.data }));
+      const { canhBao: canhBaoMoi, ...hoSoMoi } = kq.data;
+      setHoSo((cu) => ({ ...cu, ...hoSoMoi }));
       setThaoTac(null);
+      setCanhBao(canhBaoMoi ?? '');
+      baoThanhCong(kq.message);
     };
 
   const moDieuChuyen = async () => {
@@ -160,7 +192,7 @@ function ChiTietNhanVien({ id }) {
       setViTri((await layLuaChonViTri()).filter((vt) => vt.giaTri !== hoSo.chucDanhPhongBanId));
       setThaoTac('dieuChuyen');
     } catch (e) {
-      setLoi(e.message);
+      baoLoi(e.message);
     }
   };
 
@@ -175,7 +207,7 @@ function ChiTietNhanVien({ id }) {
     } catch (e) {
       setMatKhauTam(null);
       setThaoTac(null);
-      setLoi(e.message);
+      baoLoi(e.message);
     } finally {
       setDangCapMatKhau(false);
     }
@@ -211,6 +243,15 @@ function ChiTietNhanVien({ id }) {
         )}
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
+      {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
+      {canhBao && (
+        <div className="thongBao canhBao">
+          {canhBao}{' '}
+          <NutBam bienThe="ma" onClick={() => setCanhBao('')}>
+            Đã hiểu
+          </NutBam>
+        </div>
+      )}
 
       <div className="tabGachChan">
         <button type="button" className={tab === 'thongTin' ? 'dangChon' : ''} onClick={() => setTab('thongTin')}>
@@ -228,7 +269,9 @@ function ChiTietNhanVien({ id }) {
           <LuoiThongTinHoSo hoSo={hoSo} />
         </div>
       )}
-      {tab === 'hopDong' && xemHopDong && <TabHopDong nhanVien={hoSo} laHR={laHR} chiCuaToi={!xemHopDongToanCongTy} />}
+      {tab === 'hopDong' && xemHopDong && (
+        <TabHopDong nhanVien={hoSo} laHR={laHR} chiCuaToi={!xemHopDongToanCongTy} onDaLapHopDong={daLapHopDong} />
+      )}
 
       {thaoTac === 'sua' && (
         <HopThoaiBieuMau
@@ -269,8 +312,9 @@ function ChiTietNhanVien({ id }) {
               rongHet: true,
               luaChon: (CHUYEN_TRANG_THAI[hoSo.trangThaiLamViec] ?? []).map((tt) => ({ giaTri: tt, nhan: NHAN_TRANG_THAI_LAM_VIEC[tt] })),
             },
-            { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea' },
+            { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', ghiChu: 'Bắt buộc khi chuyển sang Đã nghỉ việc' },
           ]}
+          thongBaoTheoGiaTri={nhacNghiViec}
           onGui={capNhat('/doiTrangThai')}
           onDong={() => setThaoTac(null)}
         />

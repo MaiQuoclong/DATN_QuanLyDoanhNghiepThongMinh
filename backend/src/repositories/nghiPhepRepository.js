@@ -345,6 +345,22 @@ async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi) {
   return kq.affectedRows;
 }
 
+async function demDonChoDuyetCuaNhanVien(nhanVienId, ketNoi) {
+  const [[dem]] = await ketNoi.execute("SELECT COUNT(*) AS n FROM dondexuatnghiphep WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'", [
+    nhanVienId,
+  ]);
+  return Number(dem.n);
+}
+
+// Đơn đã duyệt còn ngày nghỉ sau hôm nay (cảnh báo khi cho nghỉ việc)
+async function demDonDaDuyetSauNgay(nhanVienId, ngay, ketNoi) {
+  const [[dem]] = await ketNoi.execute(
+    "SELECT COUNT(*) AS n FROM dondexuatnghiphep WHERE nhanVienId = ? AND trangThai = 'DA_DUYET' AND ngayKetThuc > ?",
+    [nhanVienId, ngay],
+  );
+  return Number(dem.n);
+}
+
 module.exports = {
   layDanhSachLoai,
   layLoaiTheoId,
@@ -371,4 +387,6 @@ module.exports = {
   capNhatTrangThaiDon,
   layDanhSachDon,
   huyDonChoDuyetCuaNhanVien,
+  demDonChoDuyetCuaNhanVien,
+  demDonDaDuyetSauNgay,
 };

@@ -12,7 +12,6 @@ const thaoTacNhanh = [
     ten: 'Báo cáo dữ liệu AI',
     bieuTuong: BarChart3,
     duongDan: '/troLyAi/baoCao',
-    vaiTro: ['giamDoc', 'HR', 'quanLy'],
   },
   { ma: 'taoTaiKhoan', ten: 'Tạo tài khoản', bieuTuong: ShieldPlus, duongDan: '/heThong/taiKhoan?tao=1', vaiTro: ['Admin'] },
   { ma: 'themNhanVien', ten: 'Thêm nhân viên', bieuTuong: UserPlus, duongDan: '/nhanSu/danhSach?tao=1', vaiTro: ['HR'] },

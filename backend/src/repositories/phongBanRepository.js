@@ -79,6 +79,14 @@ async function khoaViTri(chucDanhPhongBanId, ketNoi) {
   return dong[0] ?? null;
 }
 
+// Chỉ khóa các dòng vị trí theo id tăng dần, KHÔNG đọc thường: SELECT thường trước khi khóa nhanvien sẽ chốt
+// ảnh chụp REPEATABLE READ quá sớm, đọc hồ sơ sau đó ra dữ liệu cũ (NS-C-36)
+async function khoaCacViTri(viTriIds, ketNoi) {
+  const ids = [...new Set(viTriIds.filter(Boolean))].sort((a, b) => a - b);
+  if (!ids.length) return;
+  await ketNoi.query(`SELECT id FROM chucdanhphongban WHERE id IN (${ids.map(() => '?').join(', ')}) ORDER BY id FOR UPDATE`, ids);
+}
+
 // ===================== Đọc =====================
 
 const COT_PHONG_BAN = `pb.id, pb.maPhongBan, pb.tenPhongBan, pb.phongBanChaId, pb.trangThai,
@@ -104,8 +112,8 @@ async function layDanhSachPhongBan({ trangThai }) {
   return dong.map(chuanHoaPhongBan);
 }
 
-async function layPhongBanTheoId(id) {
-  const [dong] = await pool.execute(
+async function layPhongBanTheoId(id, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
     `SELECT ${COT_PHONG_BAN}
        FROM phongban pb
        LEFT JOIN nhanvien nv ON nv.id = pb.truongBoPhanId
@@ -285,6 +293,7 @@ module.exports = {
   layIdPhongBanLamTruong,
   layPhongBanCuaViTri,
   khoaViTri,
+  khoaCacViTri,
   layDanhSachPhongBan,
   layPhongBanTheoId,
   layDanhSachViTri,

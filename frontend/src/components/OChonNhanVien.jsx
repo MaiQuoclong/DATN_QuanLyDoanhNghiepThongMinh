@@ -4,8 +4,9 @@ import goiApi from '../services/goiApi';
 const SO_KET_QUA = 50;
 
 // Chọn nhân viên bằng tìm kiếm (tên/mã) qua GET /nhanVien, không tải sẵn cả danh sách.
+// hienThuViec: ghi "(thử việc)" cạnh người đang thử việc (dùng khi bổ nhiệm trưởng bộ phận).
 // loc: { phongBanId?, trangThai?: [...trangThaiLamViec], boQuaIds?: [...id] } - lọc ở server (giao diện kiểm tra lại).
-function OChonNhanVien({ value, onChange, loc = {}, batBuoc }) {
+function OChonNhanVien({ value, onChange, loc = {}, batBuoc, hienThuViec = false }) {
   const [tuKhoa, setTuKhoa] = useState('');
   const [luaChon, setLuaChon] = useState([]);
   const [daTai, setDaTai] = useState(false); // đã có kết quả tìm kiếm đầu tiên
@@ -66,7 +67,7 @@ function OChonNhanVien({ value, onChange, loc = {}, batBuoc }) {
         </option>
         {luaChon.map((nv) => (
           <option key={nv.id} value={nv.id}>
-            {`${nv.hoVaTen} (${nv.maNhanVien}) - ${nv.tenChucDanh ?? ''} - ${nv.tenPhongBan ?? ''}`}
+            {`${nv.hoVaTen} (${nv.maNhanVien}) - ${nv.tenChucDanh ?? ''} - ${nv.tenPhongBan ?? ''}${hienThuViec && nv.trangThaiLamViec === 'THU_VIEC' ? ' (thử việc)' : ''}`}
           </option>
         ))}
       </select>

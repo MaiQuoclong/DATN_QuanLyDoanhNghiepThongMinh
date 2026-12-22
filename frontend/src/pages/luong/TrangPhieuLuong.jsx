@@ -35,6 +35,22 @@ function TrangPhieuLuong() {
     };
   }, [coHoSo, nam]);
 
+  const dangXemId = dangXem?.id;
+  const daCoChiTietCong = Boolean(dangXem?.chiTietCong);
+  useEffect(() => {
+    if (!dangXemId || daCoChiTietCong) return;
+    let daHuy = false;
+    goiApi
+      .get(`/phieuLuong/${dangXemId}`)
+      .then((kq) => {
+        if (!daHuy && kq.data) setDangXem((cu) => (cu?.id === dangXemId ? { ...cu, ...kq.data } : cu));
+      })
+      .catch(() => {});
+    return () => {
+      daHuy = true;
+    };
+  }, [dangXemId, daCoChiTietCong]);
+
   if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
 
   const cot = [

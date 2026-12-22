@@ -1,5 +1,6 @@
 const { pool } = require('../config/ketNoiCsdl');
 const { TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
+const { HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, tienToDoiTrangThai } = require('../utils/mauNhatKy');
 
 // ketNoi: truyền connection khi cần ghi chung transaction với nghiệp vụ
 async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNoi = pool) {
@@ -15,7 +16,9 @@ async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNo
 // idThayDoiGanNhat tính cả lần khóa tài khoản: token cấp trước khi khóa bị thu hồi, kể cả khi sau đó được mở khóa.
 // So thứ tự bằng id (datetime chỉ chính xác tới giây); số giây trôi qua dùng TIMESTAMPDIFF với NOW() của CSDL.
 // M3: nếu RESET_MAT_KHAU_TAM mới nhất là lúc HR tạo nhân viên mới, trả thêm cờ laTaoMoiTaiKhoan và
-// giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ.
+// giayTuMocTaoMoi = giây kể từ GREATEST(thoiGianTao, ngayVaoLam 00:00:00) để áp hạn 72 giờ,
+// nhưng mốc không muộn hơn thoiGianTao + 4 ngày: mật khẩu tạm sống tối đa 7 ngày kể từ lúc cấp
+// (ngayVaoLam ở xa trong tương lai hoặc bị sửa lùi không kéo dài được hạn; OWASP ASVS V2.3.1).
 async function layMocMatKhau(nguoiDungId) {
   const [dong] = await pool.execute(
     `SELECT
@@ -34,7 +37,10 @@ async function layMocMatKhau(nguoiDungId) {
       `SELECT nk.chiTiet,
               TIMESTAMPDIFF(
                 SECOND,
-                GREATEST(nk.thoiGianTao, COALESCE(CAST(nv.ngayVaoLam AS DATETIME), nk.thoiGianTao)),
+                LEAST(
+                  GREATEST(nk.thoiGianTao, COALESCE(CAST(nv.ngayVaoLam AS DATETIME), nk.thoiGianTao)),
+                  nk.thoiGianTao + INTERVAL 4 DAY
+                ),
                 NOW()
               ) AS giayTuMocTaoMoi
          FROM nhatkyhethong nk
@@ -172,12 +178,39 @@ async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool,
   return dong[0] ?? null;
 }
 
+// Chi tiết các nhật ký của một hành động liên quan một nhân viên ("(<maNhanVien>, "), cũ trước mới sau
+async function layChiTietTheoNhanVien(hanhDong, maNhanVien, ketNoi = pool) {
+  const ma = String(maNhanVien).replace(/[\\%_]/g, '\\$&');
+  const [dong] = await ketNoi.execute('SELECT chiTiet FROM nhatkyhethong WHERE hanhDong = ? AND chiTiet LIKE ? ORDER BY id', [
+    hanhDong,
+    `%(${ma}, %`,
+  ]);
+  return dong.map((d) => d.chiTiet);
+}
+
+// Thời điểm nghỉ việc gần nhất của nhân viên ('YYYY-MM-DD HH:mm:ss', null nếu chưa từng nghỉ việc): tách các đợt làm việc khi tái tuyển.
+// Schema không có cột ngày nghỉ việc nên suy ra từ nhật ký đổi trạng thái.
+async function layThoiDiemNghiViecGanNhat(maNhanVien, ketNoi = pool) {
+  const tienTo = ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'].map(
+    (tu) => `${tienToDoiTrangThai(maNhanVien, tu, 'DA_NGHI_VIEC').replace(/[\\%_]/g, '\\$&')}%`,
+  );
+  const [dong] = await ketNoi.execute(
+    `SELECT DATE_FORMAT(thoiGianTao, '%Y-%m-%d %H:%i:%s') AS thoiDiem FROM nhatkyhethong
+      WHERE hanhDong = ? AND (chiTiet LIKE ? OR chiTiet LIKE ? OR chiTiet LIKE ?)
+      ORDER BY id DESC LIMIT 1`,
+    [HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, ...tienTo],
+  );
+  return dong[0]?.thoiDiem ?? null;
+}
+
 module.exports = {
+  layThoiDiemNghiViecGanNhat,
   themNhatKy,
   layMocMatKhau,
   demDangNhapThatBaiGanDay,
   layHanhDongGanNhat,
   layChiTietHanhDongGanNhat,
+  layChiTietTheoNhanVien,
   layDanhSachNhatKy,
   ghiDangXuatPhien,
   daDangXuatPhien,

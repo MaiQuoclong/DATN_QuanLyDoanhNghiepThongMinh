@@ -28,14 +28,18 @@ async function layDanhSachBang(req, res) {
 
 async function layChiTietBang(req, res) {
   const { trang, kichThuoc, viTri, soLuong } = layPhanTrang(req.query);
-  const ketQua = await luongService.layChiTietBang(layId(req, 'Mã bảng lương'), {
-    phongBanId: laySoNguyenDuong(req.query.phongBanId, undefined, 'Phòng ban'),
-    tuKhoa: layTuKhoa(req.query.tuKhoa),
-    trang,
-    kichThuoc,
-    viTri,
-    soLuong,
-  });
+  const ketQua = await luongService.layChiTietBang(
+    layId(req, 'Mã bảng lương'),
+    {
+      phongBanId: laySoNguyenDuong(req.query.phongBanId, undefined, 'Phòng ban'),
+      tuKhoa: layTuKhoa(req.query.tuKhoa),
+      trang,
+      kichThuoc,
+      viTri,
+      soLuong,
+    },
+    req.nguoiDung,
+  );
   return thanhCong(res, ketQua, 'Lấy chi tiết bảng lương thành công');
 }
 
@@ -62,7 +66,7 @@ async function guiDuyet(req, res) {
 }
 
 async function thuHoiBang(req, res) {
-  const bang = await luongService.thuHoiBang(req.nguoiDung, layId(req, 'Mã bảng lương'), req.ip);
+  const bang = await luongService.thuHoiBang(req.nguoiDung, layId(req, 'Mã bảng lương'), req.body.lyDo, req.ip);
   return thanhCong(res, bang, 'Đã thu hồi bảng lương về bản nháp');
 }
 

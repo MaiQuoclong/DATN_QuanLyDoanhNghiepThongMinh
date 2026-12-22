@@ -741,7 +741,7 @@ describe('Ràng buộc chéo với tài khoản và hồ sơ', () => {
   });
 
   test.each(['TAM_NGHI', 'DA_NGHI_VIEC'])('HR chuyển trưởng bộ phận sang %s trả 409', async (trangThaiLamViec) => {
-    const res = await goi('post', '/nhanVien/3/doiTrangThai', token.hr).send({ trangThaiLamViec });
+    const res = await goi('post', '/nhanVien/3/doiTrangThai', token.hr).send({ trangThaiLamViec, lyDo: 'Kiểm thử' });
     expect(res.status).toBe(409);
     const [d] = await pool.execute('SELECT trangThaiLamViec FROM nhanvien WHERE id = 3');
     expect(d[0].trangThaiLamViec).toBe('CHINH_THUC');

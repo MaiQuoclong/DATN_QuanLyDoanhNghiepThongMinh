@@ -34,6 +34,15 @@ describe('Seed demo luồng tháng trước', () => {
     );
     expect(dong.length).toBeGreaterThanOrEqual(1);
   });
+  test('đơn nghỉ CHO_DUYET tháng trước không trùng ngày đã chấm công (duyệt được, không kẹt chốt công)', async () => {
+    const [d] = await pool.query(
+      `SELECT d.id FROM dondexuatnghiphep d
+         JOIN banghichamcong cc ON cc.nhanVienId = d.nhanVienId AND cc.ngayChamCong BETWEEN d.ngayBatDau AND d.ngayKetThuc
+        WHERE d.trangThai = 'CHO_DUYET' AND d.soNgayNghi >= 1 AND d.nhanVienId = 5`,
+    );
+    expect(d).toEqual([]);
+  });
+
   test('tháng trước chưa chốt công, chưa có bảng lương và chưa có quyết định KT/KL', async () => {
     const [chot] = await pool.execute("SELECT id FROM nhatkyhethong WHERE hanhDong = 'CHOT_CONG_THANG' AND chiTiet = ?", [thangTruoc()]);
     expect(chot).toHaveLength(0);

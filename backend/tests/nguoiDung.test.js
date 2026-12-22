@@ -378,7 +378,7 @@ describe('POST /api/v1/nguoiDung/:id/khoa và /moKhoa', () => {
     const tokenAdmin = await layToken('admin');
     const tokenHr = await layToken('hr');
     expect((await goi('post', '/nguoiDung/6/khoa', tokenAdmin)).status).toBe(200);
-    const nghi = await goi('post', '/nhanVien/6/doiTrangThai', tokenHr).send({ trangThaiLamViec: 'DA_NGHI_VIEC' });
+    const nghi = await goi('post', '/nhanVien/6/doiTrangThai', tokenHr).send({ trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' });
     expect(nghi.status).toBe(200);
     expect(await demNhatKy(6, 'KHOA_TAI_KHOAN_NGHI_VIEC')).toBe(0); // đã khóa sẵn, không khóa đè
     const quayLai = await goi('post', '/nhanVien/6/doiTrangThai', tokenHr).send({ trangThaiLamViec: 'THU_VIEC' });
@@ -399,7 +399,7 @@ describe('POST /api/v1/nguoiDung/:id/khoa và /moKhoa', () => {
         await pool.execute("UPDATE nguoidung SET trangThai = 'DANG_HOAT_DONG' WHERE id = 6");
         const [khoa, doi] = await Promise.all([
           goi('post', '/nguoiDung/6/khoa', tokenAdmin).send({ lyDo: 'Kiểm thử song song' }),
-          goi('post', '/nhanVien/6/doiTrangThai', tokenHr).send({ trangThaiLamViec: trangThaiMoi }),
+          goi('post', '/nhanVien/6/doiTrangThai', tokenHr).send({ trangThaiLamViec: trangThaiMoi, lyDo: 'Kiểm thử' }),
         ]);
         // 400 = tài khoản đã bị khóa trước đó (nghỉ việc chạy trước tự khóa)
         expect([200, 400, 409]).toContain(khoa.status);

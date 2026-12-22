@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const { MA_LOI } = require('../utils/maLoi');
 const { chayTransaction, pool } = require('../config/ketNoiCsdl');
 const luongRepository = require('../repositories/luongRepository');
 const chamCongRepository = require('../repositories/chamCongRepository');
@@ -261,7 +262,7 @@ async function layDanhSachBang({ nam, trangThai }) {
   return (await luongRepository.layDanhSachBang({ nam, trangThai })).map(themChiTietBang);
 }
 
-async function layChiTietBang(id, boLoc) {
+async function layChiTietBang(id, boLoc, nguoiDung) {
   const bang = await luongRepository.layBangTheoId(id);
   if (!bang) throw new LoiUngDung(404, 'Không tìm thấy bảng lương');
   const chiTiet = themChiTietBang(bang);
@@ -277,9 +278,14 @@ async function layChiTietBang(id, boLoc) {
       lyDoTraLaiGanNhat = nkTraLai.chiTiet.slice(`${bang.maBangLuong}: `.length).trim() || null;
     }
   }
+  const duocDuyet =
+    Boolean(nguoiDung?.nhanVienId) &&
+    Boolean(nguoiDung?.vaiTro?.includes('giamDoc')) &&
+    bang.trangThai === 'CHO_DUYET' &&
+    (await duocDuyetBang(nguoiDung, bang));
   const { items, tongSo } = await luongRepository.layPhieuTheoBang(id, boLoc);
   return {
-    bangLuong: { ...chiTiet, lyDoTraLaiGanNhat },
+    bangLuong: { ...chiTiet, lyDoTraLaiGanNhat, duocDuyet },
     items: (await themTachThuong(items)).map((p) => themChiTiet(p, chiTiet.ngayCongChuan)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };
@@ -292,6 +298,8 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   const [nam, soThang] = thang.split('-').map(Number);
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
   const id = await chayTransaction(async (ketNoi) => {
+    // Khóa nhân viên như chốt / mở chốt công: không để tháng bị mở chốt giữa lúc đang lập bảng (CCG-C-31)
+    await chamCongRepository.khoaTatCaNhanVien(ketNoi);
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
     // Lỗi 1 (rà soát đợt 2): kiểm tra chốt công ngay sau khóa hợp đồng để bảo toàn snapshot REPEATABLE READ và chặn tháng chưa chốt
     await chanThangChuaChot(thang, ketNoi);
@@ -461,13 +469,19 @@ async function guiDuyet(nguoiDung, id, diaChiIP) {
 }
 
 // Lỗi 2 (rà soát đợt 2): HR thu hồi bảng CHO_DUYET về BAN_NHAP (tránh kẹt vĩnh viễn khi chỉ còn 1 Giám đốc kiêm HR)
-async function thuHoiBang(nguoiDung, id, diaChiIP) {
+async function thuHoiBang(nguoiDung, id, lyDo, diaChiIP) {
   canHoSo(nguoiDung);
   await chayTransaction(async (ketNoi) => {
     const bang = await khoaBangTonTai(id, ketNoi);
     chanKhacTrangThai(bang, 'CHO_DUYET', 'Chỉ thu hồi được bảng lương đang chờ duyệt');
     await luongRepository.capNhatTrangThaiBang(id, 'BAN_NHAP', null, ketNoi);
-    await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, 'THU_HOI_BANG_LUONG', diaChiIP ?? null, bang.maBangLuong, ketNoi);
+    await nhatKyRepository.themNhatKy(
+      nguoiDung.nguoiDungId,
+      'THU_HOI_BANG_LUONG',
+      diaChiIP ?? null,
+      `${bang.maBangLuong}: ${lyDo.trim()}`.slice(0, 1000),
+      ketNoi,
+    );
   });
   return themChiTietBang(await luongRepository.layBangTheoId(id));
 }
@@ -535,7 +549,7 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
   if (body.tongPhuCap !== undefined) moi.tongPhuCap = laySoTien(body.tongPhuCap, 'Phụ cấp');
   if (body.khauTruBaoHiem !== undefined) moi.khauTruBaoHiem = laySoTien(body.khauTruBaoHiem, 'Khấu trừ bảo hiểm');
   if (body.khauTruThueTNCN !== undefined) moi.khauTruThueTNCN = laySoTien(body.khauTruThueTNCN, 'Thuế TNCN');
-  if (!Object.keys(moi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+  if (!Object.keys(moi).length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
 
   const banDau = await luongRepository.layPhieuTheoId(id);
   if (!banDau) throw new LoiUngDung(404, 'Không tìm thấy phiếu lương');
@@ -552,7 +566,7 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
       throw new LoiUngDung(400, `Số ngày công không được vượt quá số ngày công chuẩn (${ngayCongChuan})`);
     }
     const thayDoi = Object.keys(moi).filter((c) => moi[c] !== phieu[c]);
-    if (!thayDoi.length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi');
+    if (!thayDoi.length) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
     const thangChuoi = maThang(bang.thang, bang.nam);
     const { tuNgay, denNgay } = khoangNgayCuaThang(thangChuoi);
     // Đổi ngày công -> chia lại phụ cấp và bảo hiểm (C5.3: nếu có ≥ 2 HĐ trong tháng thì tỷ lệ theo phụ cấp đang phân bổ)
@@ -733,7 +747,7 @@ async function xuatExcel(id, nguoiDung, diaChiIP) {
     'Lương cơ bản',
     'Lương theo công',
     'Lương làm thêm',
-    'Thưởng/Phạt',
+    'Thưởng/Khấu trừ',
     'Trong đó thưởng KPI',
     'Trong đó khen thưởng - kỷ luật',
     'Quyết định KT/KL trong tháng',

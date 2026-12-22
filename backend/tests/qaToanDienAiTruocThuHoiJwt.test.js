@@ -209,7 +209,8 @@ describe('Endpoint AI: xác thực và phân quyền', () => {
     await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId = ?', [id]);
     const res = await goi(pt, dd, tk).send({ cauHoi: 'Quy chế nghỉ phép?' });
     expect(res.status).toBe(403);
-    dungLoiChuan(res, 403);
+    // Bị chặn ở phanQuyen nên có maLoi SAI_VAI_TRO (phân biệt với 403 vượt phạm vi dữ liệu ở service)
+    expect(res.body).toEqual({ success: false, code: 403, message: expect.any(String), data: null, maLoi: 'SAI_VAI_TRO' });
     expect(goiAi).not.toHaveBeenCalled();
   });
 

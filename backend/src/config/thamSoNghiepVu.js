@@ -10,6 +10,15 @@ const THAM_SO_CHAM_CONG = {
   nguongLamThemPhut: 30, // ở lại sau giờ ra ca từ 30 phút trở lên mới tính OT
 };
 
+// Trần làm thêm giờ (Bộ luật Lao động 2019 Điều 107; Nghị định 145/2020 Điều 60). Chỉ cảnh báo người duyệt OT, không chặn:
+// giờ đã làm thật thì vẫn phải trả lương, và schema không lưu văn bản đồng ý làm thêm / ngành nghề được tới 300 giờ/năm.
+const THAM_SO_LAM_THEM = {
+  toiDaNgayThuong: 4, // 50% của 8 giờ làm việc bình thường
+  toiDaNgayNghi: 12, // ngày nghỉ hằng tuần, ngày lễ
+  toiDaThang: 40,
+  toiDaNam: 200,
+};
+
 // Nghỉ phép: chuỗi duyệt theo docs/phan-quyen.md quy tắc 5
 const THAM_SO_NGHI_PHEP = {
   soNgayChuyenGiamDoc: 5, // đơn nghỉ dài hơn 5 ngày làm việc chuyển thẳng giamDoc duyệt
@@ -76,6 +85,22 @@ const THAM_SO_LUONG = {
   ],
 };
 
+// Hợp đồng lao động (Bộ luật Lao động 2019)
+const THAM_SO_HOP_DONG = {
+  soLanKyXacDinhToiDa: 2, // Điều 20 khoản 2: ký xác định thời hạn lần đầu + 1 lần ký thêm, sau đó phải không xác định thời hạn
+  soLanGiaHanToiDa: 1, // mỗi hợp đồng gia hạn tối đa 1 lần, tính là một lần ký thêm
+  tyLeLuongThuViecToiThieu: 0.85, // Điều 26
+  // Điều 35, 36: thời hạn báo trước khi đơn phương chấm dứt
+  baoTruoc: { khongXacDinh: 45, tu12Thang: 30, duoi12ThangNgayLamViec: 3 },
+  // Lương tối thiểu tháng Vùng II (Nghị định 293/2025/NĐ-CP, 399/2026/NĐ-CP), [ngày hiệu lực, mức], mới nhất trước.
+  // Công ty đặt ở vùng khác hoặc có nghị định mới thì sửa tại đây.
+  vungLuongToiThieu: 'II',
+  luongToiThieuThang: [
+    ['2027-01-01', 5080000],
+    ['2026-01-01', 4730000],
+  ],
+};
+
 // KPI (docs/phan-quyen.md mục 8): điểm mỗi chỉ tiêu thang 0-10 (cột DECIMAL(4,2)).
 // Điểm tổng = trung bình có trọng số điểm nghiệm thu; xếp loại theo ngưỡng (xét từ cao xuống thấp).
 const THAM_SO_KPI = {
@@ -95,4 +120,4 @@ const THAM_SO_KPI = {
   heSoThuongThuViec: 0, // nhân viên đang thử việc không hưởng thưởng KPI (đổi sang 1 nếu muốn áp dụng)
 };
 
-module.exports = { THAM_SO_CHAM_CONG, THAM_SO_NGHI_PHEP, THAM_SO_NGAY_LE, THAM_SO_LUONG, THAM_SO_KPI };
+module.exports = { THAM_SO_CHAM_CONG, THAM_SO_LAM_THEM, THAM_SO_NGHI_PHEP, THAM_SO_NGAY_LE, THAM_SO_LUONG, THAM_SO_HOP_DONG, THAM_SO_KPI };

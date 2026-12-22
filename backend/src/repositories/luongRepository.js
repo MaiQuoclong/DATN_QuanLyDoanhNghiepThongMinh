@@ -1,4 +1,5 @@
 const { pool } = require('../config/ketNoiCsdl');
+const { laHuyTruocHieuLuc } = require('./hopDongRepository');
 const { THAM_SO_LUONG } = require('../config/thamSoNghiepVu');
 const { layNgayLamViec } = require('../utils/tinhNgayNghi');
 const { chuanHoaSo } = require('../utils/chuanHoaSo');
@@ -214,10 +215,11 @@ async function layNhanVienTinhLuong(tuNgay, denNgay, ketNoi, nhanVienId = null) 
             (SELECT h.id FROM hopdonglaodong h
               WHERE h.nhanVienId = nv.id AND h.trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
                 AND h.ngayBatDau <= ? AND (h.ngayKetThuc IS NULL OR h.ngayKetThuc >= ?)
+                AND NOT ${laHuyTruocHieuLuc('h')}
               ORDER BY h.ngayBatDau DESC, h.id DESC LIMIT 1),
             (SELECT h.id FROM hopdonglaodong h
               WHERE h.nhanVienId = nv.id AND h.trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
-                AND h.ngayBatDau <= ?
+                AND h.ngayBatDau <= ? AND NOT ${laHuyTruocHieuLuc('h')}
                 AND (EXISTS (SELECT 1 FROM quyetdinhkhenthuongkyluat qd
                               WHERE qd.nhanVienId = nv.id AND qd.ngayBanHanh BETWEEN ? AND ?)
                      OR EXISTS (SELECT 1 FROM phieudanhgiakpi pk
@@ -270,6 +272,7 @@ async function layTatCaHopDongTrongThang(tuNgay, denNgay, ketNoi) {
        FROM hopdonglaodong
       WHERE trangThai IN ('HIEU_LUC', 'DA_CHAM_DUT')
         AND ngayBatDau <= ? AND (ngayKetThuc IS NULL OR ngayKetThuc >= ?)
+        AND NOT ${laHuyTruocHieuLuc('hopdonglaodong')}
       ORDER BY nhanVienId, ngayBatDau ASC, id ASC`,
     [denNgay, tuNgay],
   );
@@ -466,7 +469,8 @@ async function layThayDoiHopDongSauMoc(moc, tuNgay, denNgay, ketNoi) {
              (ls.hanhDong IN ('TAO_MOI', 'DIEU_CHINH') AND (ls.ngayKetThucMoi IS NULL OR ls.ngayKetThucMoi >= ?)
                AND (ls.hanhDong = 'TAO_MOI' OR ls.luongCoBanCu <> ls.luongCoBanMoi OR ls.mucPhuCapCu <> ls.mucPhuCapMoi))
           OR (ls.hanhDong = 'GIA_HAN' AND ls.ngayKetThucCu < ? AND ls.ngayKetThucMoi >= ?)
-          OR (ls.hanhDong = 'CHAM_DUT' AND ls.ngayKetThucMoi < ? AND (ls.ngayKetThucCu IS NULL OR ls.ngayKetThucCu >= ?))
+          OR (ls.hanhDong = 'CHAM_DUT' AND LEAST(ls.ngayKetThucMoi, COALESCE(ls.ngayKetThucCu, '9999-12-31')) < ?
+               AND GREATEST(ls.ngayKetThucMoi, COALESCE(ls.ngayKetThucCu, '9999-12-31')) >= ?)
         )
       ORDER BY nv.maNhanVien`,
     [moc.thoiDiem, moc.nhatKyId, DUOI_TIM_HOP_DONG, ...CAC_CAP_HOP_DONG.flat(), denNgay, tuNgay, tuNgay, tuNgay, denNgay, tuNgay],

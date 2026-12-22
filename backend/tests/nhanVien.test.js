@@ -730,7 +730,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
   });
 
   test('quay lại làm việc không mở khóa nếu lần khóa gần nhất do Admin khóa vì lý do khác', async () => {
-    expect((await doi(6, { trangThaiLamViec: 'DA_NGHI_VIEC' })).status).toBe(200);
+    expect((await doi(6, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' })).status).toBe(200);
     await pool.execute(
       "INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet) VALUES (6, 'KHOA_TAI_KHOAN', '127.0.0.1', 'test')",
     );
@@ -739,7 +739,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
   });
 
   test('quay lại làm việc khi vị trí cũ đã đủ định biên trả 409', async () => {
-    expect((await doi(6, { trangThaiLamViec: 'DA_NGHI_VIEC' })).status).toBe(200);
+    expect((await doi(6, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' })).status).toBe(200);
     await datDinhBien(5, 1); // chỉ còn NV0005 giữ vị trí
     const res = await doi(6, { trangThaiLamViec: 'THU_VIEC' });
     expect(res.status).toBe(409);
@@ -747,13 +747,13 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
   });
 
   test('cho trưởng bộ phận (id 3) nghỉ việc trả 409, không khóa tài khoản', async () => {
-    const res = await doi(3, { trangThaiLamViec: 'DA_NGHI_VIEC' });
+    const res = await doi(3, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' });
     expect(res.status).toBe(409);
     expect(await trangThaiTaiKhoan(3)).toBe('DANG_HOAT_DONG');
   });
 
   test('HR cho người có vai trò Admin (id 1) nghỉ việc trả 403', async () => {
-    const res = await doi(1, { trangThaiLamViec: 'DA_NGHI_VIEC' });
+    const res = await doi(1, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' });
     expect(res.status).toBe(403);
     expect(await trangThaiTaiKhoan(1)).toBe('DANG_HOAT_DONG');
   });
@@ -764,7 +764,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
   ])('HR cho người có vai trò %s nghỉ việc trả 403', async (_vt, vaiTroId) => {
     const { nhanVien } = await taoNhanVien();
     await pool.execute('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) VALUES (?, ?)', [nhanVien.nguoiDungId, vaiTroId]);
-    const res = await doi(nhanVien.id, { trangThaiLamViec: 'DA_NGHI_VIEC' });
+    const res = await doi(nhanVien.id, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' });
     expect(res.status).toBe(403);
     expect(await trangThaiTaiKhoan(nhanVien.nguoiDungId)).toBe('DANG_HOAT_DONG');
   });
@@ -791,7 +791,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
     expect((await doi(5, { trangThaiLamViec: 'TAM_NGHI' })).status).toBe(200);
     const res = await doi(5, { trangThaiLamViec: 'THU_VIEC' });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ success: false, code: 400, message: expect.stringContaining('TAM_NGHI'), data: null });
+    expect(res.body).toEqual({ success: false, code: 400, message: expect.stringContaining('Tạm nghỉ'), data: null });
     const [dong] = await pool.execute('SELECT trangThaiLamViec FROM nhanvien WHERE id = 5');
     expect(dong[0].trangThaiLamViec).toBe('TAM_NGHI');
     expect(await demNhatKy('DOI_TRANG_THAI_LAM_VIEC')).toBe(1); // chỉ bước 1 được ghi
@@ -804,7 +804,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
 
   test.each(['CHINH_THUC', 'DA_NGHI_VIEC'])('TAM_NGHI -> %s hợp lệ (200)', async (dich) => {
     expect((await doi(5, { trangThaiLamViec: 'TAM_NGHI' })).status).toBe(200);
-    const res = await doi(5, { trangThaiLamViec: dich });
+    const res = await doi(5, { trangThaiLamViec: dich, lyDo: 'Kiểm thử' });
     expect(res.status).toBe(200);
     expect(res.body.data.trangThaiLamViec).toBe(dich);
   });
@@ -818,7 +818,7 @@ describe('POST /api/v1/nhanVien/:id/doiTrangThai', () => {
 
     // Dung sai 1 giây trong kiemTraPhien: chờ > 2 giây để token chắc chắn cũ hơn mốc khóa
     await new Promise((r) => setTimeout(r, 2500));
-    expect((await doi(5, { trangThaiLamViec: 'DA_NGHI_VIEC' })).status).toBe(200);
+    expect((await doi(5, { trangThaiLamViec: 'DA_NGHI_VIEC', lyDo: 'Xin nghỉ' })).status).toBe(200);
     expect(await demNhatKy('KHOA_TAI_KHOAN_NGHI_VIEC', 5)).toBe(1);
     expect((await doi(5, { trangThaiLamViec: 'CHINH_THUC' })).status).toBe(200);
     expect(await trangThaiTaiKhoan(5)).toBe('DANG_HOAT_DONG');

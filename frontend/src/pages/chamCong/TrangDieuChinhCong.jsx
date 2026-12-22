@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Plus, X } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
@@ -219,6 +220,7 @@ function DanhSachYeuCau({ cheDo, onMoTao }) {
   const [dangXem, setDangXem] = useState(null);
   const [dangTao, setDangTao] = useState(false);
   const [mauDon, setMauDon] = useState(null);
+  const viec = useViecCanChuYChung();
   const { nguoiDung } = useXacThuc();
   useMoKhiCoThamSo(
     useCallback(
@@ -232,22 +234,32 @@ function DanhSachYeuCau({ cheDo, onMoTao }) {
     Boolean(nguoiDung.nhanVienId),
   );
 
+  // Chỉ nhận phản hồi của lần gọi mới nhất (đổi bộ lọc nhanh, phản hồi cũ về sau)
+  const lanGoi = useRef(0);
   const tai = useCallback(() => {
+    lanGoi.current += 1;
+    const lan = lanGoi.current;
     goiApi
       .get(laDuyet ? '/dieuChinhCong' : '/dieuChinhCong/cuaToi', {
         params: locThamSo({ tuKhoa, ...loc, thang, trang, kichThuoc: 20 }),
       })
       .then((kq) => {
+        if (lan !== lanGoi.current) return;
         setKetQua(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message));
+      .catch((e) => {
+        if (lan === lanGoi.current) baoLoi(e.message);
+      });
   }, [laDuyet, tuKhoa, loc, thang, trang, baoLoi]);
 
   // Chờ người dùng gõ xong mới gọi API
   useEffect(() => {
     const hen = setTimeout(tai, 300);
-    return () => clearTimeout(hen);
+    return () => {
+      clearTimeout(hen);
+      lanGoi.current += 1;
+    };
   }, [tai]);
 
   return (
@@ -318,6 +330,7 @@ function DanhSachYeuCau({ cheDo, onMoTao }) {
             setDangXem(null);
             baoThanhCong(tb);
             tai();
+            viec?.taiLai();
           }}
         />
       )}

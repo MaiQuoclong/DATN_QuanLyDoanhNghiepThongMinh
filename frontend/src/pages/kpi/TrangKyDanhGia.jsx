@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
@@ -19,6 +20,7 @@ const TRUONG_KY = [
 // Tab Kỳ đánh giá: HR mở / sửa / đóng / mở lại / xóa kỳ chưa có phiếu; giamDoc, quanLy xem
 function TrangKyDanhGia() {
   const { nguoiDung } = useXacThuc();
+  const { taiLai: taiLaiViecCanChuY } = useViecCanChuYChung();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const [ds, setDs] = useState([]);
   const [dangTai, setDangTai] = useState(true);
@@ -49,6 +51,7 @@ function TrangKyDanhGia() {
       setDangSua(null);
       baoThanhCong(kq.message);
       tai();
+      taiLaiViecCanChuY?.();
     } catch (e) {
       setDangSua(null);
       baoLoi(e.message);

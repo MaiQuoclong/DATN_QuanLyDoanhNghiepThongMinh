@@ -655,7 +655,7 @@ describe('Xuất Excel và báo cáo', () => {
     const dong = noiDung.slice(1).split('\r\n');
     expect(dong[0]).toBe(
       'Mã NV,Họ và tên,Phòng ban,Chức danh,Ngày công chuẩn,Ngày công thực tế,Lương cơ bản,Lương theo công,' +
-        'Lương làm thêm,Thưởng/Phạt,Trong đó thưởng KPI,Trong đó khen thưởng - kỷ luật,Quyết định KT/KL trong tháng,Phụ cấp,Tổng thu nhập,Bảo hiểm,Thuế TNCN,Thực lĩnh',
+        'Lương làm thêm,Thưởng/Khấu trừ,Trong đó thưởng KPI,Trong đó khen thưởng - kỷ luật,Quyết định KT/KL trong tháng,Phụ cấp,Tổng thu nhập,Bảo hiểm,Thuế TNCN,Thực lĩnh',
     );
     const dongNv = dong.find((x) => x.startsWith(nv.maNhanVien));
     expect(dongNv).toContain('"\'=HYPERLINK(""x"")"');

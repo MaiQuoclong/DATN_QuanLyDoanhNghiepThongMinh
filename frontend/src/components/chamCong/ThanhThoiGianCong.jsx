@@ -29,15 +29,17 @@ function ThanhThoiGianCong({ banGhi, ca }) {
   const nghiTu = doiPhut(ca.batDauNghiTrua);
   const nghiDen = doiPhut(ca.ketThucNghiTrua);
   const ketThucCa = Math.min(ra, gioRaCa);
+  // Cuối tuần, ngày lễ: toàn bộ thời gian là làm thêm (backend trả giờ công 0, chỉ có giờ OT)
+  const lopTrongCa = banGhi.gioRa && !Number(banGhi.soGioLamThucTe) && Number(banGhi.soGioLamThemOT) > 0 ? 'tangCa' : 'lamViec';
   return (
     <div
       className="thanhThoiGian"
       title={`${String(banGhi.gioVao).slice(0, 5)} - ${banGhi.gioRa ? String(banGhi.gioRa).slice(0, 5) : 'chưa check-out'}`}
     >
       {banGhi.diMuon && doan('diMuon', doiPhut(ca.gioVaoCa), vao)}
-      {doan('lamViec', vao, Math.min(ketThucCa, nghiTu))}
+      {doan(lopTrongCa, vao, Math.min(ketThucCa, nghiTu))}
       {doan('nghiTrua', Math.max(vao, nghiTu), Math.min(ra, nghiDen))}
-      {doan('lamViec', Math.max(vao, nghiDen), ketThucCa)}
+      {doan(lopTrongCa, Math.max(vao, nghiDen), ketThucCa)}
       {doan('tangCa', Math.max(vao, gioRaCa), ra)}
     </div>
   );

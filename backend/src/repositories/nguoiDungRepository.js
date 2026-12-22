@@ -131,8 +131,8 @@ async function layDanhSachTaiKhoan({ tuKhoa, trangThai, maVaiTro, viTri, soLuong
 }
 
 // Hồ sơ liên kết với tài khoản, đọc không khóa (dùng trước transaction để biết cần khóa phòng ban/nhân viên nào)
-async function layHoSoLienKet(nguoiDungId) {
-  const [dong] = await pool.execute(
+async function layHoSoLienKet(nguoiDungId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
     `SELECT nv.id AS nhanVienId, cdpb.phongBanId
        FROM nhanvien nv
        LEFT JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId

@@ -6,7 +6,7 @@ Người dùng duyệt 2026-11-25. Không đổi schema.
 1. Ghi `nhatkyhethong` hành động `XUAT_EXCEL_NHAN_VIEN` mọi lần xuất (số dòng, bộ lọc, có cột ngân hàng hay không, IP).
 2. Trần 5000 dòng: vượt → 400 "Kết quả vượt 5000 nhân viên, vui lòng thu hẹp bộ lọc" (không cắt âm thầm).
 3. Cột Địa chỉ hiện cho cả `quanLy` (khớp API chi tiết); `quanLy` chỉ bị ẩn `soTaiKhoanNganHang`, `tenNganHang`.
-4. SĐT / số tài khoản giữ dạng chuỗi như module Lương (chống CSV injection bằng `oCsv`).
+4. SĐT / số tài khoản giữ dạng chuỗi như module Lương (chống CSV injection bằng `oCsv`). Từ 2026-12-22: chuỗi toàn chữ số ghi dạng `="0905..."` (`chuoiSo` trong `utils/xuatCsv.js`) để Excel giữ số 0 đầu.
 
 ## API
 `GET /api/v1/nhanVien/xuatExcel` — `phanQuyen(['HR','giamDoc','quanLy'])` (khai báo trước `/:id`).

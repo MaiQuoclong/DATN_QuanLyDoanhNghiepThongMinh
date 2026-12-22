@@ -38,6 +38,18 @@ for (const d of donThangTruoc) {
   kiem(`LT.3 quanly duyệt đơn ${d.maDon}`, x.status === 200, tom(x));
 }
 
+// 3b. Duyệt điều chỉnh làm phát sinh OT (NV0005 đến 19:00) -> chuông của quanly mở đúng tháng, duyệt xong mới chốt được
+r = await goi('GET', '/viecCanChuY', { tk: 'quanly' });
+const chuongOt = (r.d?.items ?? []).find((m) => m.loai === 'OT_CHO_DUYET');
+kiem('LT.3b chuông OT chờ duyệt mở tháng trước', chuongOt?.duongDan === `/chamCong/bangCong?thang=${T1}`, tom(r));
+r = await goi('GET', `/chamCong/bangCong/5?thang=${T1}`, { tk: 'quanly' });
+const cacOt = (r.d?.items ?? []).filter((b) => b.duocDuyetOt);
+kiem('LT.3b quanly thấy OT duyệt được của NV0005', cacOt.length >= 1, tom(r));
+for (const b of cacOt) {
+  const x = await goi('POST', `/chamCong/${b.id}/duyetOt`, { tk: 'quanly', body: { chapNhan: true } });
+  kiem(`LT.3b quanly duyệt OT ngày ${b.ngayChamCong}`, x.status === 200, tom(x));
+}
+
 // 4. Chốt công + lập bảng lương
 r = await goi('POST', '/chamCong/chotCong', { tk: 'hr', body: { thang: T1 } });
 kiem('LT.4 HR chốt công tháng trước', r.status === 200 || r.status === 201, tom(r));

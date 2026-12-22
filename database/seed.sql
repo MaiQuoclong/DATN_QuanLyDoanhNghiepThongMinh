@@ -149,14 +149,14 @@ INSERT INTO loainghiphep (id, maLoai, tenLoai, soNgayToiDa, coLuong, truVaoQuyPh
 -- 7. Quỹ phép năm trước / hiện tại / năm sau (năm theo CURDATE(); soNgayDaNghi tính lại từ đơn đã duyệt ở mục 10)
 --    Theo utils/tinhNgayNghi.tinhSoNgayPhepNam (BLLĐ 2019 Điều 113-114): vào làm trước năm -> 12 + 1 ngày/5 năm
 --    thâm niên tính tới 01/01; vào làm trong năm -> 12 x số tháng / 12 (tháng vào làm tính khi số ngày làm việc
---    từ ngày vào làm >= 50% ngày làm việc của tháng), làm tròn 0.5. 12 = THAM_SO_NGHI_PHEP.soNgayPhepNamMacDinh.
+--    từ ngày vào làm >= 50% ngày làm việc của tháng), làm tròn hàng đơn vị (NĐ 145/2020 Điều 66). 12 = THAM_SO_NGHI_PHEP.soNgayPhepNamMacDinh.
 --    NV0012 đã nghỉ việc nên không cấp quỹ.
 -- ---------------------------------------------------------------------
 INSERT INTO quyngayphep (nhanVienId, namHieuLuc, tongSoNgayPhep, soNgayDaNghi)
 SELECT nv.id, n.nam,
        IF(nv.ngayVaoLam < MAKEDATE(n.nam, 1),
           12 + FLOOR(TIMESTAMPDIFF(YEAR, nv.ngayVaoLam, MAKEDATE(n.nam, 1)) / 5),
-          ROUND(12 * (12 - MONTH(nv.ngayVaoLam) + (tv.soNgay > 0 AND tv.sauVao * 2 >= tv.soNgay)) / 12 * 2) / 2),
+          ROUND(12 * (12 - MONTH(nv.ngayVaoLam) + (tv.soNgay > 0 AND tv.sauVao * 2 >= tv.soNgay)) / 12)),
        0.0
   FROM nhanvien nv
   CROSS JOIN (SELECT YEAR(CURDATE()) - 1 AS nam UNION ALL SELECT YEAR(CURDATE()) UNION ALL SELECT YEAR(CURDATE()) + 1) n
@@ -182,10 +182,9 @@ SELECT nv.id, n.nam,
 -- HD2024-0001 kết thúc CURDATE()+20 (demo sắp hết hạn); hợp đồng xác định thời hạn tối đa 36 tháng nên ngày bắt đầu
 -- giữ 2024-06-03 tới khi chạm giới hạn, sau đó tự dời theo CURDATE() (seed luôn hợp lệ dù dựng lại vào năm nào)
 SET @ketThucHd6 = DATE_ADD(CURDATE(), INTERVAL 20 DAY);
-SET @batDauHd6 = GREATEST('2024-06-03', DATE_ADD(DATE_SUB(@ketThucHd6, INTERVAL 36 MONTH), INTERVAL 1 DAY));
--- Lịch sử: ký 12 tháng, gia hạn trước khi hết hạn 2 tuần, điều chỉnh lương sau đó (mốc tự dời theo @batDauHd6)
-SET @ketThucDauHd6 = DATE_SUB(DATE_ADD(@batDauHd6, INTERVAL 12 MONTH), INTERVAL 1 DAY);
-SET @ngayGiaHanHd6 = TIMESTAMP(DATE_SUB(@ketThucDauHd6, INTERVAL 13 DAY), '10:00:00');
+SET @batDauHd6 = GREATEST('2024-06-03', DATE_ADD(DATE_SUB(@ketThucHd6, INTERVAL 33 MONTH), INTERVAL 1 DAY));
+-- Lịch sử: ký xác định thời hạn, điều chỉnh lương sau đó (mốc tự dời theo @batDauHd6).
+-- Thời hạn tối đa 33 tháng và chưa gia hạn lần nào để luôn demo được thao tác Gia hạn (mỗi hợp đồng chỉ gia hạn 1 lần)
 SET @ngayDieuChinhHd6 = TIMESTAMP(GREATEST('2026-01-05', DATE_ADD(@batDauHd6, INTERVAL 13 MONTH)), '09:00:00');
 INSERT INTO hopdonglaodong (id, maHopDong, nhanVienId, loaiHopDong, ngayBatDau, ngayKetThuc,
                             luongCoBan, mucPhuCap, trangThai, duongDanFileHopDong) VALUES
@@ -213,8 +212,7 @@ INSERT INTO lichsuhopdong (hopDongLaoDongId, hanhDong, loaiHopDongCu, loaiHopDon
   (4, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 15000000.00, NULL, 1500000.00, NULL, '2020-03-01', NULL, NULL, NULL, 'HIEU_LUC', NULL, 2, '2020-03-01 08:00:00'),
   (4, 'DIEU_CHINH', 'KHONG_XAC_DINH_THOI_HAN', 'KHONG_XAC_DINH_THOI_HAN', 15000000.00, 16000000.00, 1500000.00, 1500000.00, '2020-03-01', '2020-03-01', NULL, NULL, 'HIEU_LUC', 'HIEU_LUC', 'Tăng lương định kỳ 2025', 2, '2025-01-02 09:00:00'),
   (5, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 18000000.00, NULL, 1000000.00, NULL, '2022-01-10', NULL, NULL, NULL, 'HIEU_LUC', NULL, 4, '2022-01-10 08:00:00'),
-  (6, 'TAO_MOI', NULL, 'XAC_DINH_THOI_HAN', NULL, 12000000.00, NULL, 800000.00, NULL, @batDauHd6, NULL, @ketThucDauHd6, NULL, 'HIEU_LUC', NULL, 4, TIMESTAMP(@batDauHd6, '08:00:00')),
-  (6, 'GIA_HAN', 'XAC_DINH_THOI_HAN', 'XAC_DINH_THOI_HAN', 12000000.00, 12000000.00, 800000.00, 800000.00, @batDauHd6, @batDauHd6, @ketThucDauHd6, @ketThucHd6, 'HIEU_LUC', 'HIEU_LUC', 'Gia hạn theo đánh giá năm', 4, @ngayGiaHanHd6),
+  (6, 'TAO_MOI', NULL, 'XAC_DINH_THOI_HAN', NULL, 12000000.00, NULL, 800000.00, NULL, @batDauHd6, NULL, @ketThucHd6, NULL, 'HIEU_LUC', NULL, 4, TIMESTAMP(@batDauHd6, '08:00:00')),
   (6, 'DIEU_CHINH', 'XAC_DINH_THOI_HAN', 'XAC_DINH_THOI_HAN', 12000000.00, 13000000.00, 800000.00, 800000.00, @batDauHd6, @batDauHd6, @ketThucHd6, @ketThucHd6, 'HIEU_LUC', 'HIEU_LUC', 'Điều chỉnh lương sau đánh giá KPI', 4, @ngayDieuChinhHd6),
   (7, 'TAO_MOI', NULL, 'THU_VIEC', NULL, 8500000.00, NULL, 0.00, NULL, DATE_SUB(CURDATE(), INTERVAL 60 DAY), NULL, DATE_ADD(CURDATE(), INTERVAL 100 DAY), NULL, 'HIEU_LUC', 'Thử việc lập trình viên', 4, TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 60 DAY), '08:00:00')),
   (8, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 15000000.00, NULL, 1500000.00, NULL, '2023-04-03', NULL, NULL, NULL, 'HIEU_LUC', NULL, 2, '2023-04-03 08:00:00'),
@@ -272,6 +270,12 @@ DELETE FROM banghichamcong WHERE nhanVienId = 10 AND ngayChamCong = @ngay2;
 UPDATE banghichamcong SET gioVao = '08:00:00', gioRa = '17:00:00', soGioLamThucTe = 8.00, soGioLamThemOT = 0,
        diMuon = 0, veSom = 0, trangThai = 'DA_DIEU_CHINH'
  WHERE nhanVienId = 6 AND ngayChamCong = @ngay3;
+
+-- OT chờ duyệt để demo duyệt làm thêm giờ: NV0006 (quanly duyệt), NV0010 (quanly2 duyệt), NV0003 quanly (giám đốc duyệt).
+-- Chỉ đặt khi @ngay1 thuộc tháng này, để không chặn demo chốt công tháng trước vào đầu tháng.
+UPDATE banghichamcong SET gioVao = '07:55:00', gioRa = '19:30:00', soGioLamThucTe = 8.00, soGioLamThemOT = 2.50,
+       diMuon = 0, veSom = 0, trangThai = 'CHO_DUYET_OT'
+ WHERE nhanVienId IN (3, 6, 10) AND ngayChamCong = @ngay1 AND @ngay1 >= DATE_FORMAT(CURDATE(), '%Y-%m-01');
 
 -- Yêu cầu điều chỉnh công:
 --   chờ duyệt: NV0005 (quanly duyệt, PKT-PT thuộc PKT), NV0010 (quanly2 duyệt, PKD), NV0007 hr2 (hr/giamdoc duyệt, không tự duyệt)
@@ -401,6 +405,12 @@ UPDATE dondexuatnghiphep d
                           AND WEEKDAY(DATE_ADD(d.ngayBatDau, INTERVAL s.n DAY)) < 5
                           AND DATE_ADD(d.ngayBatDau, INTERVAL s.n DAY) NOT IN (SELECT ngay FROM tamNgayLe))
  WHERE d.soNgayNghi >= 1;
+
+-- Đơn chờ duyệt của NV0005 trong tháng trước (đơn 13): nhân viên không đi làm hôm đó. Còn bản ghi công thì quanly duyệt bị 409
+-- "đã chấm công" và demo chốt công tháng trước bị kẹt. Bỏ qua bản ghi đang gắn với yêu cầu điều chỉnh công (khóa ngoại).
+DELETE cc FROM banghichamcong cc
+  JOIN dondexuatnghiphep d ON d.nhanVienId = cc.nhanVienId AND cc.ngayChamCong BETWEEN d.ngayBatDau AND d.ngayKetThuc
+ WHERE d.id = 13 AND cc.id NOT IN (SELECT banGhiChamCongId FROM yeucaudieuchinhchamcong WHERE banGhiChamCongId IS NOT NULL);
 
 -- Ngày nghỉ cả ngày đã duyệt thì không có bản ghi chấm công (đơn nửa ngày vẫn giữ)
 DELETE cc FROM banghichamcong cc

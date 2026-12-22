@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
@@ -54,14 +54,21 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
   const [dangXem, setDangXem] = useState(null);
   const [canhBaoTao, setCanhBaoTao] = useState('');
 
+  // Chỉ nhận kết quả của lần gọi mới nhất: gõ tìm nhanh thì kết quả cũ về sau không ghi đè
+  const lanGoi = useRef(0);
   const tai = useCallback(() => {
+    lanGoi.current += 1;
+    const lanNay = lanGoi.current;
     goiApi
       .get('/hopDong', { params: locThamSo({ tuKhoa, ...loc, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (lanNay !== lanGoi.current) return;
         setKetQua(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        if (lanNay === lanGoi.current) setLoi(e.message);
+      });
     goiApi
       .get('/hopDong/sapHetHan', { params: { soNgay: soNgayCanhBao } })
       .then((kq) => {
@@ -79,6 +86,12 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
     const hen = setTimeout(tai, 300);
     return () => clearTimeout(hen);
   }, [tai]);
+
+  const moHopDongVuaLap = (hd) => {
+    tai();
+    setCanhBaoTao(hd.canhBao ?? '');
+    setDangXem(hd.id);
+  };
 
   const quaHan = sapHetHan.filter((hd) => hd.soNgayConLai < 0).length;
   const sapHetHanThuc = sapHetHan.length - quaHan;
@@ -167,8 +180,10 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
 
       {dangXem && (
         <HopThoaiChiTietHopDong
+          key={dangXem}
           hopDongId={dangXem}
           canhBaoBanDau={canhBaoTao}
+          onDaKyTiep={moHopDongVuaLap}
           onDong={() => {
             setDangXem(null);
             setCanhBaoTao('');
@@ -182,9 +197,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
           onDong={() => setDangLap(false)}
           onDaTao={(hd) => {
             setDangLap(false);
-            tai();
-            setCanhBaoTao(hd.canhBao ?? '');
-            setDangXem(hd.id);
+            moHopDongVuaLap(hd);
           }}
         />
       )}

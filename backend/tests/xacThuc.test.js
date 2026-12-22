@@ -648,7 +648,8 @@ describe('C2.2: Khóa tạm theo tài khoản khi đăng nhập sai nhiều lầ
     }
     const biKhoa1 = await dangNhap('nhanvien2', MAT_KHAU);
     expect(biKhoa1.status).toBe(429);
-    expect(biKhoa1.body.message).toMatch(/tạm thời bị khóa/i);
+    // XT-C-07: dùng chung câu với bộ giới hạn theo IP để không lộ tên đăng nhập có tồn tại
+    expect(biKhoa1.body.message).toBe('Bạn thử sai quá nhiều lần, vui lòng thử lại sau 15 phút');
 
     // Gọi lần nữa vẫn bị 429 nhưng không spam thêm bản ghi DANG_NHAP_TAM_KHOA
     const biKhoa2 = await dangNhap('nhanvien2', MAT_KHAU);

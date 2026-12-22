@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Users } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
@@ -23,7 +24,9 @@ const TRANG_THAI = [
 // HR/quanLy tạo phiếu (từng người hoặc hàng loạt), quanLy/giamDoc nghiệm thu
 function TrangDanhGiaKpi() {
   const { nguoiDung } = useXacThuc();
-  const taoDuoc = nguoiDung.vaiTro.includes('HR') || nguoiDung.vaiTro.includes('quanLy');
+  const { taiLai: taiLaiViecCanChuY } = useViecCanChuYChung();
+  const taoDuoc = Boolean(nguoiDung?.nhanVienId) && (nguoiDung.vaiTro.includes('HR') || nguoiDung.vaiTro.includes('quanLy'));
+  const lanTaiRef = useRef(0);
   const [dsKy, setDsKy] = useState([]);
   const [dangTai, setDangTai] = useState(true);
   const [kyId, setKyId] = useState('');
@@ -57,15 +60,21 @@ function TrangDanhGiaKpi() {
 
   const tai = useCallback(() => {
     if (!kyId) return;
+    const lan = ++lanTaiRef.current;
     setDangTai(true);
     goiApi
       .get('/phieuDanhGiaKPI', { params: locThamSo({ kyDanhGiaId: kyId, tuKhoa, ...loc, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (lan !== lanTaiRef.current) return;
         setKetQua(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message))
-      .finally(() => setDangTai(false));
+      .catch((e) => {
+        if (lan === lanTaiRef.current) baoLoi(e.message);
+      })
+      .finally(() => {
+        if (lan === lanTaiRef.current) setDangTai(false);
+      });
   }, [kyId, tuKhoa, loc, trang, baoLoi]);
 
   useEffect(() => {
@@ -117,6 +126,7 @@ function TrangDanhGiaKpi() {
     setDangTao(null);
     baoThanhCong(kq.message);
     tai();
+    taiLaiViecCanChuY?.();
   };
 
   return (

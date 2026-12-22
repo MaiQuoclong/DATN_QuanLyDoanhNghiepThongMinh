@@ -21,10 +21,10 @@ function layNgay(giaTri, nhan) {
   return giaTri;
 }
 
-// Tháng dạng YYYY-MM (01-12)
+// Tháng dạng YYYY-MM (01-12), năm 2000-2100 như API ngày lễ: năm ngoài khoảng làm phép tính lịch âm lỗi 500
 function layThang(giaTri, macDinh, nhan = 'Tháng') {
   if (giaTri === undefined || giaTri === '') return macDinh;
-  if (typeof giaTri !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(giaTri)) {
+  if (typeof giaTri !== 'string' || !/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(giaTri)) {
     throw new LoiUngDung(400, `${nhan} phải có dạng YYYY-MM`);
   }
   return giaTri;
@@ -36,8 +36,11 @@ function layGiaTriTrongDanhSach(giaTri, danhSach, nhan) {
   return giaTri;
 }
 
+// Tham số lặp (?tuKhoa=a&tuKhoa=b) là mảng: báo lỗi thay vì âm thầm bỏ lọc rồi trả/xuất toàn bộ
 function layTuKhoa(giaTri) {
-  return typeof giaTri === 'string' && giaTri.trim() ? giaTri.trim().slice(0, 100) : undefined;
+  if (giaTri === undefined) return undefined;
+  if (typeof giaTri !== 'string') throw new LoiUngDung(400, 'Từ khóa tìm kiếm không hợp lệ');
+  return giaTri.trim().normalize('NFC').slice(0, 100) || undefined;
 }
 
 // Phân trang chuẩn: ?trang=1&kichThuoc=20 (tối đa 100)

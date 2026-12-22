@@ -18,15 +18,21 @@ export default function useTroLyAi() {
   const [loi, setLoi] = useState('');
   // Bỏ kết quả tải tin nhắn đã lỗi thời khi người dùng chuyển phiên nhanh
   const phienYeuCau = useRef(null);
+  const lanTaiPhienRef = useRef(0);
+  const tinNhanRef = useRef(tinNhan);
+  useEffect(() => {
+    tinNhanRef.current = tinNhan;
+  }, [tinNhan]);
 
   const taiDanhSachPhien = useCallback(async () => {
+    const lan = ++lanTaiPhienRef.current;
     try {
       const kq = await goiApi.get('/troLyAi/phien');
-      setDsPhien(kq.data);
+      if (lan === lanTaiPhienRef.current) setDsPhien(kq.data);
     } catch (e) {
-      setLoi(e.message);
+      if (lan === lanTaiPhienRef.current) setLoi(e.message);
     } finally {
-      setDangTaiPhien(false);
+      if (lan === lanTaiPhienRef.current) setDangTaiPhien(false);
     }
   }, []);
 
@@ -106,11 +112,10 @@ export default function useTroLyAi() {
         if (phienYeuCau.current !== (phienGui?.id ?? null)) return true;
         phienYeuCau.current = phien.id;
         setPhienDangChon(phien);
-        let conThePhaiDongBo = false;
+        // Không có bản nháp mới mà khung đang có thẻ chờ xác nhận (vd. người dùng nhắn "hủy") → server có thể đã
+        // đổi trạng thái thẻ: kiểm tra trước setTinNhan để không phụ thuộc thời điểm chạy updater trong React 18 batching
+        const conThePhaiDongBo = !banNhap && tinNhanRef.current.some((t) => t.banNhap?.trangThai === 'CHO_XAC_NHAN');
         setTinNhan((ds) => {
-          // Không có bản nháp mới mà khung đang có thẻ chờ xác nhận (vd. người dùng nhắn "hủy") → server có thể đã
-          // đổi trạng thái thẻ: tải lại tin nhắn để thẻ đúng trạng thái thật (rà soát A1)
-          conThePhaiDongBo = !banNhap && ds.some((t) => t.banNhap?.trangThai === 'CHO_XAC_NHAN');
           // Bản nháp mới thay bản nháp đang chờ cũ của phiên (server đã chuyển bản cũ sang HUY)
           const capNhat = banNhap
             ? ds.map((t) => (t.banNhap?.trangThai === 'CHO_XAC_NHAN' ? { ...t, banNhap: { ...t.banNhap, trangThai: 'HUY' } } : t))

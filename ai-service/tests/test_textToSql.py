@@ -973,6 +973,7 @@ def test_quanLyDeXuatKtklChiDoMinhTao_khongXemVeChinhMinh():
         "SELECT * FROM phongban a JOIN phongban b",
         "SELECT * FROM phongban a, phongban b WHERE 1 = 1",
         "SELECT * FROM phongban a JOIN phongban b WHERE a.id > 0",
+        "SELECT * FROM phongban a, phongban b WHERE a.id > 0 AND b.id > 0",
         "SELECT * FROM phongban a LEFT JOIN phongban b WHERE a.id = 1",
     ],
 )

@@ -127,7 +127,7 @@ Quy ước: "Menu X → tab Y" = bấm icon X ở thanh trái, rồi tab Y trên
 | 1 | `hr` | **Nhân sự → Nhân viên** → **Thêm nhân viên** | "Nguyễn Test", Nhóm Phát triển – LTV, vào làm hôm nay | Hộp "Đã thêm nhân viên" kèm tài khoản/mật khẩu tạm → **Xem hồ sơ**. Nhật ký `THEM_NHAN_VIEN` |
 | 2 | `hr` | Trong hồ sơ → **Lập hợp đồng** | THU_VIEC, lương 8.000.000 | HĐ HIEU_LUC hiện ở tab Hợp đồng |
 | 3 | `hr` | **Nhân sự → Hợp đồng** → `HD2024-0001` (NV0005) → **Điều chỉnh** | Lương 14.000.000, lý do "Tăng lương" | Lịch sử thêm `DIEU_CHINH` 13tr → 14tr. Nhật ký `DIEU_CHINH_HOP_DONG` |
-| 4 | `hr` | Cùng HĐ → **Gia hạn** | Kết thúc mới +5 tháng (HĐ bắt đầu 06/2024, tổng thời hạn tối đa 36 tháng; +12 tháng → 400 "tối đa 36 tháng") | Lịch sử `GIA_HAN`, hết cảnh báo sắp hết hạn |
+| 4 | `hr` | Cùng HĐ → **Gia hạn** | Kết thúc mới +3 tháng (tổng thời hạn tối đa 36 tháng; +12 tháng → 400 "tối đa 36 tháng") | Lịch sử `GIA_HAN`, hết cảnh báo sắp hết hạn; nút Gia hạn biến mất (mỗi HĐ gia hạn 1 lần) |
 | 5 | `hr` | Mở `HD2019-0001` (NV0003) | – | Lịch sử `TAO_MOI` → `CHAM_DUT` |
 | 6 | `hr` | Gia hạn với ngày kết thúc trước ngày bắt đầu | – | 400, message tiếng Việt |
 | 7 | `hr` | Hồ sơ NV0006 → **Sửa** / **Điều chuyển** / **Đổi trạng thái** | – | Lưu thành công, có nhật ký |
@@ -145,6 +145,8 @@ Quy ước: "Menu X → tab Y" = bấm icon X ở thanh trái, rồi tab Y trên
 | 6 | `quanly` | Yêu cầu NV0005 → **Duyệt** | – | DA_DUYET; Lịch công NV có giờ ra 17:30. Nhật ký `DUYET_DIEU_CHINH_CONG` |
 | 7 | `quanly2` | **Cần duyệt** → NV0010 → **Từ chối** | "Không có xác nhận" | TU_CHOI, lý do hiện cho NV0010 |
 | 8 | `hr` | **Chấm công → Bảng công** → tháng hiện tại − 1 → **Chốt công tháng** (**làm SAU F5 bước 2**, vì F5.2 cần tháng −1 chưa chốt) | – | "Đã chốt công"; chốt lại → 409; gửi điều chỉnh vào tháng đó bị chặn (409); chốt tháng hiện tại → 409 "tháng chưa kết thúc" |
+| 9 | `quanly` | Bấm chuông → **Ngày làm thêm giờ (OT) chờ duyệt** → bấm NV0006 → bấm dòng "Chờ duyệt OT" → **Từ chối** không lý do, rồi **Duyệt** | – | Bảng công mở đúng tháng; từ chối thiếu lý do → báo lỗi; duyệt xong số trên chuông giảm. (Seed chỉ có OT chờ duyệt khi ngày làm việc gần nhất thuộc tháng này) |
+| 10 | `giamdoc` | Chuông → OT chờ duyệt → NV0003 (`quanly`) → **Duyệt** | – | Được duyệt; `quanly` không tự duyệt được OT của mình (403) |
 
 ### F4. Nghỉ phép (gửi → duyệt → quỹ phép trừ)
 | # | Tài khoản | Thao tác | Dữ liệu | Mong đợi |
@@ -287,6 +289,7 @@ Dữ liệu seed: tháng trước có 2 yêu cầu điều chỉnh công `CHO_DU
 | 1 | `hr` | Chấm công → **Chốt công** tháng trước | 409 "còn … yêu cầu điều chỉnh công chờ duyệt" |
 | 2 | `quanly`, `quanly2` | Điều chỉnh công → lọc tháng trước → **Duyệt** | 200, bản ghi công cập nhật |
 | 3 | `hr` → `quanly` | Chốt lại (409 "còn … đơn nghỉ phép chờ duyệt") → `quanly` duyệt đơn của NV0005 | 409 rồi 200 |
+| 3b | `quanly` | Bấm chuông **OT chờ duyệt** (phát sinh từ yêu cầu 19:00 của NV0005 ở bước 2) → NV0005 → **Duyệt** | Bảng công mở đúng tháng trước; duyệt xong chuông giảm; chưa duyệt mà chốt công → 409 |
 | 4 | `hr` | Chốt công → **Lương** → Lập bảng lương tháng trước | 201; NV0007 có "Thưởng KPI (nghiệm thu trong tháng)" |
 | 5 | `giamdoc` | KT/KL → Quyết định → **Lập quyết định** khen NV0005 1.000.000, ngày 15 tháng trước | Hộp thoại hiện "Khoản này sẽ tính vào lương tháng MM/YYYY … đang nháp: phiếu lương sẽ được tự cộng/trừ"; 201 + cảnh báo; phiếu NV0005 tăng 1.000.000, chi tiết phiếu có bảng "Khen thưởng / Kỷ luật trong tháng" |
 | 6 | `hr` | **Gửi duyệt** bảng | `CHO_DUYET` |

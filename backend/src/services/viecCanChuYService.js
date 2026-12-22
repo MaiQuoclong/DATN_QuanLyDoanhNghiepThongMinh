@@ -15,7 +15,8 @@ const TRANG_DAU = { trang: 1, kichThuoc: SO_BAN_GHI_TOI_DA };
 const coVaiTro = (nguoiDung, ...vaiTro) => vaiTro.some((v) => nguoiDung.vaiTro.includes(v));
 const coHoSo = (nguoiDung) => Boolean(nguoiDung.nhanVienId);
 
-// Kết quả đếm: số, hoặc { soLuong, vuotTran } khi đếm qua danh sách bị chặn ở SO_BAN_GHI_TOI_DA
+// Kết quả đếm: số, hoặc { soLuong, vuotTran?, duongDan? }: vuotTran khi đếm qua danh sách bị chặn ở SO_BAN_GHI_TOI_DA,
+// duongDan khi đường dẫn phụ thuộc dữ liệu (thay đường dẫn mặc định của nguồn)
 function demQuaDanhSach({ items, phanTrang }, loc) {
   return { soLuong: items.filter(loc).length, vuotTran: phanTrang.tongSo > SO_BAN_GHI_TOI_DA };
 }
@@ -39,6 +40,17 @@ const NGUON = [
     duongDan: '/chamCong/dieuChinh',
     apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'giamDoc', 'quanLy', 'HR'),
     dem: (nd) => chamCongService.demYeuCauChoDuyet(nd),
+  },
+  {
+    // OT chờ duyệt chặn chốt công: mở thẳng bảng công của tháng cũ nhất còn OT chờ
+    loai: 'OT_CHO_DUYET',
+    tieuDe: 'Ngày làm thêm giờ (OT) chờ duyệt',
+    duongDan: '/chamCong/bangCong',
+    apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'giamDoc', 'quanLy'),
+    dem: async (nd) => {
+      const { soLuong, thangCuNhat } = await chamCongService.demOtChoDuyet(nd);
+      return { soLuong, duongDan: thangCuNhat ? `/chamCong/bangCong?thang=${thangCuNhat}` : undefined };
+    },
   },
   {
     loai: 'DE_XUAT_CHO_XU_LY',
@@ -89,6 +101,13 @@ const NGUON = [
     },
   },
   {
+    loai: 'CHO_CHUYEN_CHINH_THUC',
+    tieuDe: 'Nhân viên thử việc đã có hợp đồng chính thức, cần chuyển trạng thái',
+    duongDan: '/nhanSu/danhSach?trangThaiLamViec=THU_VIEC',
+    apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'HR'),
+    dem: (nd) => hopDongService.demChoChuyenChinhThuc(nd.nhanVienId),
+  },
+  {
     loai: 'BANG_LUONG_CHO_DUYET',
     tieuDe: 'Bảng lương chờ duyệt',
     duongDan: '/luong/bangLuong',
@@ -121,7 +140,7 @@ async function layViecCanChuY(nguoiDung) {
     const soLuong = typeof kq.value === 'number' ? kq.value : kq.value.soLuong;
     if (typeof kq.value === 'object' && kq.value.vuotTran) vuotTran.push(loai);
     theoLoai[loai] = soLuong;
-    if (soLuong > 0) items.push({ loai, tieuDe, soLuong, duongDan });
+    if (soLuong > 0) items.push({ loai, tieuDe, soLuong, duongDan: kq.value.duongDan ?? duongDan });
   });
   return {
     tongSo: items.reduce((tong, m) => tong + m.soLuong, 0),

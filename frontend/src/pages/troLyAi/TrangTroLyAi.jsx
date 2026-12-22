@@ -19,13 +19,20 @@ function TrangTroLyAi() {
   const [aiKhaDung, setAiKhaDung] = useState(true);
 
   useEffect(() => {
+    let daHuy = false;
     goiApi
       .get('/sucKhoe')
-      .then((kq) => setAiKhaDung(kq.data?.ai === 'HOAT_DONG'))
+      .then((kq) => {
+        if (!daHuy) setAiKhaDung(kq.data?.ai === 'HOAT_DONG');
+      })
       .catch(() => {});
+    return () => {
+      daHuy = true;
+    };
   }, []);
 
   const xacNhanXoa = async () => {
+    if (!dangXoa || dangGuiXoa) return;
     setDangGuiXoa(true);
     try {
       await troLy.xoaPhien(dangXoa);
@@ -119,10 +126,10 @@ function TrangTroLyAi() {
       {dangXoa && (
         <HopThoai
           tieuDe="Xóa cuộc trò chuyện"
-          onDong={() => setDangXoa(null)}
+          onDong={dangGuiXoa ? undefined : () => setDangXoa(null)}
           chanTrang={
             <>
-              <NutBam bienThe="phu" onClick={() => setDangXoa(null)}>
+              <NutBam bienThe="phu" onClick={() => setDangXoa(null)} disabled={dangGuiXoa}>
                 Hủy
               </NutBam>
               <NutBam bienThe="vang" onClick={xacNhanXoa} disabled={dangGuiXoa}>

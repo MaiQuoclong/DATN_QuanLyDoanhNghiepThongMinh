@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, UserPlus } from 'lucide-react';
 import { taiTepTuApi, tenTepTheoNgay } from '../../utils/taiTepBlob';
@@ -43,22 +43,40 @@ export async function layLuaChonViTri() {
     }));
 }
 
+// Bộ lọc mở sẵn từ đường dẫn: ?phongBanId= (trang Phòng ban), ?trangThaiLamViec= (chuông việc cần chú ý)
+function layLocTuDuongDan(thamSo) {
+  const pbId = thamSo.get('phongBanId');
+  const trangThai = thamSo.get('trangThaiLamViec');
+  return {
+    ...(pbId && /^\d+$/.test(pbId) ? { phongBanId: pbId } : {}),
+    ...(NHAN_TRANG_THAI_LAM_VIEC[trangThai] ? { trangThaiLamViec: trangThai } : {}),
+  };
+}
+
 function TrangDanhSachNhanVien() {
   const { nguoiDung } = useXacThuc();
   const dieuHuong = useNavigate();
   const [thamSo, setThamSo] = useSearchParams();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const [tuKhoa, setTuKhoa] = useState('');
-  const [loc, setLoc] = useState(() => {
-    const pbId = thamSo.get('phongBanId');
-    return pbId && /^\d+$/.test(pbId) ? { phongBanId: pbId } : {};
-  });
+  const [loc, setLoc] = useState(() => layLocTuDuongDan(thamSo));
   const [trang, setTrang] = useState(1);
+  // Bấm chuông khi đang ở sẵn trang này: trang không dựng lại nên áp bộ lọc mới ngay khi đường dẫn đổi
+  const [thamSoDaXem, setThamSoDaXem] = useState(thamSo.toString());
+  if (thamSo.toString() !== thamSoDaXem) {
+    setThamSoDaXem(thamSo.toString());
+    const locMoi = layLocTuDuongDan(thamSo);
+    if (Object.keys(locMoi).length > 0) {
+      setLoc(locMoi);
+      setTrang(1);
+    }
+  }
 
   useEffect(() => {
-    if (thamSo.has('phongBanId')) {
+    if (thamSo.has('phongBanId') || thamSo.has('trangThaiLamViec')) {
       const moi = new URLSearchParams(thamSo);
       moi.delete('phongBanId');
+      moi.delete('trangThaiLamViec');
       setThamSo(moi, { replace: true });
     }
   }, [thamSo, setThamSo]);
@@ -75,14 +93,21 @@ function TrangDanhSachNhanVien() {
       .catch(() => {});
   }, [nguoiDung]);
 
+  // Chỉ nhận kết quả của lần tải mới nhất: phản hồi chậm của từ khóa/bộ lọc trước không ghi đè kết quả hiện tại
+  const lanTai = useRef(0);
   const tai = useCallback(() => {
+    lanTai.current += 1;
+    const lanNay = lanTai.current;
     goiApi
       .get('/nhanVien', { params: locThamSo({ tuKhoa, ...loc, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (lanNay !== lanTai.current) return;
         setKetQua(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        if (lanNay === lanTai.current) setLoi(e.message);
+      });
   }, [tuKhoa, loc, trang]);
 
   useEffect(() => {
@@ -178,7 +203,7 @@ function TrangDanhSachNhanVien() {
       {viTri && (
         <HopThoaiBieuMau
           tieuDe="Thêm nhân viên"
-          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 72 giờ kể từ ngày vào làm) và tự động cấp quỹ phép năm."
+          moTa="Hệ thống tạo tài khoản với mật khẩu tạm (hết hạn sau 72 giờ kể từ ngày vào làm, tối đa 7 ngày kể từ lúc cấp) và tự động cấp quỹ phép năm."
           truong={[
             { ten: 'hoVaTen', nhan: 'Họ và tên', batBuoc: true, rongHet: true },
             { ten: 'gioiTinh', nhan: 'Giới tính', kieu: 'select', luaChon: thanhLuaChon(NHAN_GIOI_TINH), batBuoc: true },

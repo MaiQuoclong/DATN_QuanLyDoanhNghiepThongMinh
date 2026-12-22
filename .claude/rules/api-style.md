@@ -16,7 +16,7 @@ Trường tùy chọn `maLoi` (chuỗi chữ hoa không dấu) chỉ có khi fro
 { "success": false, "code": 403, "message": "Bạn cần đổi mật khẩu tạm trước khi tiếp tục", "data": null, "maLoi": "CAN_DOI_MAT_KHAU" }
 ```
 - Khai báo mã trong `backend/src/utils/maLoi.js` (`MA_LOI`), ném bằng `new LoiUngDung(code, message, MA_LOI.X)`; không có mã thì bỏ hẳn trường.
-- Mã hiện có: `CAN_DOI_MAT_KHAU`, `KHONG_CO_THAY_DOI`.
+- Mã hiện có: `CAN_DOI_MAT_KHAU`, `KHONG_CO_THAY_DOI`, `SAI_VAI_TRO` (do `phanQuyen` trả khi sai vai trò; 403 vượt phạm vi dữ liệu ở service không có mã này).
 
 ## Route
 - Tiền tố `/api/v1`, tài nguyên viết camelCase tiếng Việt số nhiều theo nghĩa: `/api/v1/nhanVien`, `/api/v1/donNghiPhep/:id/duyet`.

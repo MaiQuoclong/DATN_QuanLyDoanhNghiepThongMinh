@@ -46,7 +46,7 @@ function layCacThang(tuNgay, denNgay) {
 //  - thâm niên: cứ đủ 5 năm làm việc (tính đến 01/01 năm cấp) cộng 1 ngày;
 //  - vào làm trong năm (chưa đủ 12 tháng): (cơ bản + thâm niên) / 12 × số tháng làm việc; tháng vào làm tính
 //    1 tháng khi số ngày làm việc từ ngày vào làm đến cuối tháng đạt ít nhất 50% ngày làm việc của tháng.
-//  Kết quả làm tròn tới bước 0.5 ngày (cột DECIMAL(4,1)).
+//  Nghị định 145/2020 Điều 66: kết quả lấy tròn hàng đơn vị, phần thập phân từ 0,5 trở lên làm tròn lên 1 ngày.
 function tinhSoNgayPhepNam(ngayVaoLam, nam) {
   const ngayStr = ngayVaoLam instanceof Date ? ngayVaoLam.toLocaleDateString('sv-SE') : ngayVaoLam;
   if (!ngayStr || ngayStr > `${nam}-12-31`) return 0;
@@ -63,7 +63,7 @@ function tinhSoNgayPhepNam(ngayVaoLam, nam) {
   const ngayLamSauKhiVao = layNgayLamViec(ngayStr, cuoiThang).length;
   const tinhThangVao = ngayLamCuaThang > 0 && ngayLamSauKhiVao * 2 >= ngayLamCuaThang;
   const soThang = 12 - thangVao + (tinhThangVao ? 1 : 0);
-  return Math.round(((coBan * soThang) / 12) * 2) / 2;
+  return Math.round((coBan * soThang) / 12);
 }
 
 module.exports = { congNgay, layNgayLamViec, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam };

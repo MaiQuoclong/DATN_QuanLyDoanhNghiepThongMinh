@@ -193,15 +193,17 @@ def _doSauTruyVanCon(node: exp.Expression) -> int:
 
 
 def _coDieuKienNoiTrongWhere(where: exp.Expression | None) -> bool:
-    """Kiểm tra WHERE có chứa điều kiện nối giữa 2 bảng (hoặc 2 cột khác nhau) để chống lách bằng WHERE 1=1 / WHERE a.id > 0."""
+    """Kiểm tra WHERE có chứa phép so sánh nối giữa 2 cột khác bảng (hoặc 2 cột khác nhau) để chống lách bằng WHERE a.id > 0 AND b.id > 0."""
     if where is None:
         return False
-    cacBang = {c.table.lower() for c in where.find_all(exp.Column) if c.table}
-    if len(cacBang) >= 2:
-        return True
-    for eq in where.find_all(exp.EQ):
-        if isinstance(eq.left, exp.Column) and isinstance(eq.right, exp.Column) and eq.left.sql() != eq.right.sql():
-            return True
+    for cmp_node in where.find_all((exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE)):
+        if isinstance(cmp_node.left, exp.Column) and isinstance(cmp_node.right, exp.Column):
+            bangTrai = (cmp_node.left.table or "").lower()
+            bangPhai = (cmp_node.right.table or "").lower()
+            if bangTrai and bangPhai and bangTrai != bangPhai:
+                return True
+            if not (bangTrai and bangPhai) and cmp_node.left.sql() != cmp_node.right.sql():
+                return True
     return False
 
 

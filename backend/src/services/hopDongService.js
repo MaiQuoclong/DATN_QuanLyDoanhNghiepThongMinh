@@ -7,6 +7,8 @@ const nhatKyRepository = require('../repositories/nhatKyRepository');
 const luongService = require('./luongService');
 const { LOAI_HOP_DONG } = require('../utils/trangThai');
 const { ngayHomNayCong, congThang, ngayDauThangSau } = require('../utils/ngayThang');
+const { layNgayLamViec } = require('../utils/tinhNgayNghi');
+const { THAM_SO_HOP_DONG } = require('../config/thamSoNghiepVu');
 const {
   HANH_DONG_HOP_DONG,
   HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
@@ -26,6 +28,16 @@ function congNgay(ngay, soNgay) {
   d.setUTCDate(d.getUTCDate() + soNgay);
   return d.toISOString().slice(0, 10);
 }
+
+// Ngày cuối của thời hạn soThang tháng tính từ ngayBatDau: 01/06/2024 + 36 tháng -> 31/05/2027.
+// Tháng đích không có ngày tương ứng (bắt đầu 29/02) thì hết hạn vào ngày cuối tháng đó (Bộ luật Dân sự 2015 Điều 148)
+function ngayCuoiThoiHan(ngayBatDau, soThang) {
+  const ngayTuongUng = congThang(ngayBatDau, soThang);
+  return ngayTuongUng.slice(8) === ngayBatDau.slice(8) ? congNgay(ngayTuongUng, -1) : ngayTuongUng;
+}
+
+const dinhDangNgay = (ngay) => ngay.split('-').reverse().join('/');
+const dinhDangTien = (soTien) => `${Number(soTien).toLocaleString('vi-VN')}đ`;
 
 function xemToanCongTy(vaiTro) {
   return vaiTro.includes('HR') || vaiTro.includes('giamDoc');
@@ -51,7 +63,7 @@ function kiemTraThoiHan(loaiHopDong, ngayBatDau, ngayKetThuc) {
   if (loaiHopDong === 'THU_VIEC' && ngayKetThuc > congNgay(ngayBatDau, SO_NGAY_THU_VIEC_TOI_DA - 1)) {
     throw new LoiUngDung(400, `Thời gian thử việc tối đa ${SO_NGAY_THU_VIEC_TOI_DA} ngày`);
   }
-  if (loaiHopDong === 'XAC_DINH_THOI_HAN' && ngayKetThuc > congNgay(congThang(ngayBatDau, SO_THANG_XAC_DINH_TOI_DA), -1)) {
+  if (loaiHopDong === 'XAC_DINH_THOI_HAN' && ngayKetThuc > ngayCuoiThoiHan(ngayBatDau, SO_THANG_XAC_DINH_TOI_DA)) {
     throw new LoiUngDung(
       400,
       `Hợp đồng xác định thời hạn tối đa ${SO_THANG_XAC_DINH_TOI_DA} tháng, quá hạn này phải ký hợp đồng không xác định thời hạn`,
@@ -67,6 +79,92 @@ async function chanChongLan(nhanVienId, ngayBatDau, ngayKetThuc, boQuaId, ketNoi
   }
 }
 
+// ===================== Đối chiếu Bộ luật Lao động 2019 =====================
+
+// Các hợp đồng của đợt làm việc hiện tại (sau lần nghỉ việc gần nhất), cũ trước mới sau; tái tuyển thì đếm lại từ đầu
+async function layChuoiDotNay(nhanVien, ketNoi) {
+  const tatCa = await hopDongRepository.layChuoiHopDong(nhanVien.id, ketNoi);
+  const nghiViecLuc = await nhatKyRepository.layThoiDiemNghiViecGanNhat(nhanVien.maNhanVien, ketNoi);
+  // So cả lúc tạo: nghỉ việc và tái tuyển cùng ngày thì hợp đồng mới có thể bắt đầu đúng ngày nghỉ việc
+  const thuocDotNay = (hd) => hd.ngayBatDau > nghiViecLuc.slice(0, 10) || hd.ngayTao > nghiViecLuc;
+  return { tatCa, dotNay: nghiViecLuc ? tatCa.filter(thuocDotNay) : tatCa };
+}
+
+// Số lần đã ký xác định thời hạn (gia hạn tính là một lần ký thêm)
+const demLanKyXacDinh = (dsHopDong) =>
+  dsHopDong.filter((hd) => hd.loaiHopDong === 'XAC_DINH_THOI_HAN').reduce((tong, hd) => tong + 1 + hd.soLanGiaHan, 0);
+
+function chanVuotLanKyXacDinh(dsHopDong) {
+  if (demLanKyXacDinh(dsHopDong) >= THAM_SO_HOP_DONG.soLanKyXacDinhToiDa) {
+    throw new LoiUngDung(
+      409,
+      `Nhân viên đã ký hợp đồng xác định thời hạn ${THAM_SO_HOP_DONG.soLanKyXacDinhToiDa} lần (tính cả gia hạn), lần tiếp theo phải là hợp đồng không xác định thời hạn (Bộ luật Lao động 2019, Điều 20)`,
+    );
+  }
+}
+
+// Điều 90, 91: so với mức áp dụng tại ngày hợp đồng còn chạy (hợp đồng tương lai lấy ngày bắt đầu, đã hết hạn lấy ngày kết thúc).
+// Thử việc so với 85% mức tối thiểu (Điều 26). Chỉ cảnh báo, không chặn.
+function canhBaoLuongToiThieu({ loaiHopDong, luongCoBan, ngayBatDau, ngayKetThuc }) {
+  const homNay = ngayHomNayCong(0);
+  let ngayXet = homNay;
+  if (ngayBatDau > homNay) ngayXet = ngayBatDau;
+  else if (ngayKetThuc && ngayKetThuc < homNay) ngayXet = ngayKetThuc;
+  const muc = THAM_SO_HOP_DONG.luongToiThieuThang.find(([hieuLuc]) => hieuLuc <= ngayXet)?.[1];
+  if (!muc) return null;
+  const laThuViec = loaiHopDong === 'THU_VIEC';
+  const mucSoSanh = laThuViec ? Math.round(muc * THAM_SO_HOP_DONG.tyLeLuongThuViecToiThieu) : muc;
+  if (Number(luongCoBan) >= mucSoSanh) return null;
+  return `Lương cơ bản thấp hơn ${laThuViec ? '85% ' : ''}lương tối thiểu Vùng ${THAM_SO_HOP_DONG.vungLuongToiThieu} (${dinhDangTien(mucSoSanh)}/tháng)`;
+}
+
+// Cảnh báo theo luật khi lập hợp đồng mới (tatCa, dotNay: các hợp đồng có trước)
+function canhBaoKhiLap(nhanVien, hopDong, { tatCa, dotNay }, daChuyenChinhThuc) {
+  const cau = [canhBaoLuongToiThieu(hopDong)];
+  if (hopDong.loaiHopDong === 'THU_VIEC') {
+    const thuViecCu = tatCa.filter((hd) => hd.loaiHopDong === 'THU_VIEC').map((hd) => hd.maHopDong);
+    if (thuViecCu.length) {
+      cau.push(
+        `Nhân viên đã thử việc theo ${thuViecCu.join(', ')}; mỗi công việc chỉ được thử việc một lần (Điều 25), chỉ ký tiếp nếu đây là công việc khác`,
+      );
+    }
+    return cau;
+  }
+  // Điều 26: chỉ đối chiếu khi hợp đồng liền trước là thử việc (lên chính thức lần đầu)
+  const lienTruoc = dotNay.filter((hd) => hd.ngayBatDau < hopDong.ngayBatDau).at(-1);
+  const luongToiThieuThuViec = hopDong.luongCoBan * THAM_SO_HOP_DONG.tyLeLuongThuViecToiThieu;
+  if (lienTruoc?.loaiHopDong === 'THU_VIEC' && Number(lienTruoc.luongCoBan) < luongToiThieuThuViec) {
+    cau.push(`Lương thử việc theo ${lienTruoc.maHopDong} thấp hơn 85% lương chính thức (Điều 26), cần xem lại phần lương thử việc`);
+  }
+  if (nhanVien.trangThaiLamViec === 'THU_VIEC' && !daChuyenChinhThuc && hopDong.ngayBatDau > ngayHomNayCong(0)) {
+    cau.push(`Nhân viên vẫn ở trạng thái Thử việc, nhớ chuyển sang Chính thức từ ngày ${dinhDangNgay(hopDong.ngayBatDau)}`);
+  }
+  return cau;
+}
+
+// Điều 35, 36: thời hạn báo trước khi đơn phương chấm dứt, tính từ hôm nay. Không áp dụng cho thử việc (Điều 27),
+// hợp đồng chưa bắt đầu và chấm dứt đúng ngày hết hạn. Hai bên thỏa thuận thì không cần báo trước nên chỉ nhắc.
+function canhBaoBaoTruoc({ loaiHopDong, ngayBatDau }, ngayKetThucThoaThuan, ngayChamDut) {
+  const homNay = ngayHomNayCong(0);
+  if (loaiHopDong === 'THU_VIEC' || ngayBatDau > homNay || ngayChamDut === ngayKetThucThoaThuan) return null;
+  const { khongXacDinh, tu12Thang, duoi12ThangNgayLamViec } = THAM_SO_HOP_DONG.baoTruoc;
+  let hanBaoTruoc;
+  let duHan;
+  if (ngayKetThucThoaThuan && ngayKetThucThoaThuan < ngayCuoiThoiHan(ngayBatDau, 12)) {
+    hanBaoTruoc = `${duoi12ThangNgayLamViec} ngày làm việc`;
+    duHan = ngayChamDut > homNay && layNgayLamViec(congNgay(homNay, 1), ngayChamDut).length >= duoi12ThangNgayLamViec;
+  } else {
+    const soNgay = ngayKetThucThoaThuan ? tu12Thang : khongXacDinh;
+    hanBaoTruoc = `${soNgay} ngày`;
+    duHan = ngayChamDut >= congNgay(homNay, soNgay);
+  }
+  return duHan
+    ? null
+    : `Ngày chấm dứt chưa đủ thời hạn báo trước ${hanBaoTruoc} nếu là đơn phương chấm dứt (Điều 35, 36); bỏ qua nếu hai bên đã thỏa thuận`;
+}
+
+const ghepCanhBao = (cacCau) => cacCau.filter(Boolean).join('. ') || null;
+
 async function layHopDongHoacLoi(id, ketNoi) {
   const hopDong = await hopDongRepository.layTheoId(id, ketNoi);
   if (!hopDong) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
@@ -75,9 +173,12 @@ async function layHopDongHoacLoi(id, ketNoi) {
 
 // Khóa nhân viên rồi mới khóa hợp đồng (cùng thứ tự với taoHopDong): mọi thay đổi hợp đồng của một người
 // chạy tuần tự, nên kiểm tra chồng thời gian không bị lọt khi gia hạn và tạo mới cùng lúc
-async function khoaVaLayHopDong(nguoiDung, id, ketNoi) {
+// nhanVienId đọc trước transaction (hợp đồng không đổi chủ): đọc thường bên trong trước khi khóa sẽ chốt ảnh chụp cũ,
+// khiến gia hạn ghi đè lên hợp đồng vừa bị chấm dứt
+const docTruocHopDong = (id) => (ketNoi) => hopDongRepository.layNhanVienCuaHopDong(id, ketNoi);
+
+async function khoaVaLayHopDong(nguoiDung, id, nhanVienId, ketNoi) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể thao tác hợp đồng');
-  const nhanVienId = await hopDongRepository.layNhanVienCuaHopDong(id, ketNoi);
   if (!nhanVienId) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
   await nhanVienRepository.khoaNhanVien(nhanVienId, ketNoi);
   if (!(await hopDongRepository.khoaHopDong(id, ketNoi))) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
@@ -113,7 +214,7 @@ async function ghiDauVet(nguoiDung, { hopDongCu, hopDongMoi, hanhDongLichSu, han
 // (luongRepository.layNhanVienTinhLuong: hợp đồng giao với tháng) và luongRepository.layThayDoiHopDongSauMoc:
 // - tạo mới / điều chỉnh lương-phụ cấp: cả thời hạn hợp đồng (schema không có ngày hiệu lực phụ lục nên áp cả kỳ)
 // - gia hạn: các tháng sau tháng chứa ngày kết thúc cũ, tới ngày kết thúc mới (tháng chứa ngày kết thúc cũ đã có hợp đồng)
-// - chấm dứt: các tháng sau tháng chứa ngày chấm dứt, tới ngày kết thúc cũ (tháng chứa ngày chấm dứt vẫn tính lương như cũ)
+// - chấm dứt: từ ngày chấm dứt tới ngày kết thúc cũ; sửa ngày chấm dứt ra xa hơn thì ngược lại, từ ngày cũ tới ngày mới
 function khoangAnhHuong(hanhDong, cu, moi) {
   if (hanhDong === 'TAO_MOI') return { tuNgay: moi.ngayBatDau, denNgay: moi.ngayKetThuc };
   if (hanhDong === 'DIEU_CHINH') {
@@ -122,7 +223,10 @@ function khoangAnhHuong(hanhDong, cu, moi) {
   }
   if (hanhDong === 'GIA_HAN') return { tuNgay: ngayDauThangSau(cu.ngayKetThuc), denNgay: moi.ngayKetThuc };
   // Lỗi 2 (rà soát đợt 2): chấm dứt giữa tháng có thể đổi phân bổ công 2 HĐ ngay trong tháng chứa ngày chấm dứt
-  if (hanhDong === 'CHAM_DUT') return { tuNgay: moi.ngayKetThuc, denNgay: cu.ngayKetThuc };
+  if (hanhDong === 'CHAM_DUT') {
+    const luiRaXa = cu.ngayKetThuc && cu.ngayKetThuc < moi.ngayKetThuc;
+    return luiRaXa ? { tuNgay: cu.ngayKetThuc, denNgay: moi.ngayKetThuc } : { tuNgay: moi.ngayKetThuc, denNgay: cu.ngayKetThuc };
+  }
   return null;
 }
 
@@ -140,6 +244,14 @@ async function layChiTietKemCanhBao(nguoiDung, id, canhBao) {
   const hopDong = await layChiTiet(nguoiDung, id);
   return canhBao ? { ...hopDong, canhBao } : hopDong;
 }
+
+// Hợp đồng đã chấm dứt với ngày chưa tới thì còn sửa được ngày (nhập nhầm); đã tới ngày hoặc đã nghỉ việc thì không
+const duocSuaNgayChamDut = (hopDong) =>
+  hopDong.trangThai === 'DA_CHAM_DUT' &&
+  hopDong.trangThaiLamViec !== 'DA_NGHI_VIEC' &&
+  hopDong.ngayKetThuc > ngayHomNayCong(0) &&
+  // Đã hủy trước ngày bắt đầu: phải lập hợp đồng mới, nếu không sẽ lách được giới hạn số lần ký
+  hopDong.ngayKetThuc !== hopDong.ngayBatDau;
 
 async function layDanhSach(boLoc) {
   const { trang, kichThuoc } = boLoc;
@@ -163,7 +275,24 @@ async function layChiTiet(nguoiDung, id) {
     // Ngoài phạm vi trả 404 (cùng quy ước nhanVien, lương, KPI) để không lộ id hợp đồng nào tồn tại
     throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
   }
-  return { ...hopDong, lichSu: await hopDongRepository.layLichSu(id) };
+  const [lichSu, { tatCa, dotNay }] = await Promise.all([
+    hopDongRepository.layLichSu(id),
+    layChuoiDotNay({ id: hopDong.nhanVienId, maNhanVien: hopDong.maNhanVien }),
+  ]);
+  const conLuotKyXacDinh = demLanKyXacDinh(dotNay) < THAM_SO_HOP_DONG.soLanKyXacDinhToiDa;
+  return {
+    ...hopDong,
+    lichSu,
+    // Cho giao diện ẩn thao tác chắc chắn bị từ chối
+    conLuotKyXacDinh,
+    duocGiaHan:
+      hopDong.loaiHopDong === 'XAC_DINH_THOI_HAN' &&
+      hopDong.trangThai === 'HIEU_LUC' &&
+      conLuotKyXacDinh &&
+      lichSu.filter((ls) => ls.hanhDong === 'GIA_HAN').length < THAM_SO_HOP_DONG.soLanGiaHanToiDa,
+    duocSuaNgayChamDut: duocSuaNgayChamDut(hopDong),
+    laHopDongMoiNhat: !tatCa.some((hd) => hd.ngayBatDau > hopDong.ngayBatDau),
+  };
 }
 
 async function laySapHetHan(soNgay) {
@@ -186,7 +315,10 @@ async function taoVoiThuLaiKhiTrungMa(congViec) {
 async function taoHopDong(nguoiDung, body, diaChiIP) {
   const nhanVienId = Number(body.nhanVienId);
   kiemTraNguoiThucHien(nguoiDung, nhanVienId);
-  const { loaiHopDong, ngayBatDau } = body;
+  const { loaiHopDong, ngayBatDau, chuyenChinhThuc } = body;
+  if (chuyenChinhThuc !== undefined && chuyenChinhThuc !== null && typeof chuyenChinhThuc !== 'boolean') {
+    throw new LoiUngDung(400, 'Chuyển chính thức phải là true hoặc false');
+  }
   const ngayKetThuc = kiemTraThoiHan(loaiHopDong, ngayBatDau, body.ngayKetThuc || null);
   if (ngayBatDau > ngayHomNayCong(SO_NGAY_BAT_DAU_TRUOC_TOI_DA)) {
     throw new LoiUngDung(400, `Ngày bắt đầu không được sau hôm nay quá ${SO_NGAY_BAT_DAU_TRUOC_TOI_DA} ngày`);
@@ -215,7 +347,7 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
         }
       }
       if (ngayBatDau < nhanVien.ngayVaoLam) throw new LoiUngDung(400, 'Ngày bắt đầu hợp đồng không được trước ngày vào làm');
-      const canChuyenChinhThuc = nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && body.chuyenChinhThuc === true;
+      const canChuyenChinhThuc = nhanVien.trangThaiLamViec === 'THU_VIEC' && loaiHopDong !== 'THU_VIEC' && chuyenChinhThuc === true;
       // C3.2: kiểm tra trước khi lấy mã & INSERT để không giữ gap lock / hao AUTO_INCREMENT khi từ chối
       if (canChuyenChinhThuc && ngayBatDau > ngayHomNayCong(0)) {
         throw new LoiUngDung(
@@ -223,7 +355,12 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
           'Chỉ có thể chuyển sang chính thức ngay khi hợp đồng đã bắt đầu hiệu lực (ngày bắt đầu không sau hôm nay)',
         );
       }
+      if (canChuyenChinhThuc && ngayKetThuc && ngayKetThuc < ngayHomNayCong(0)) {
+        throw new LoiUngDung(400, 'Hợp đồng đã hết hạn nên không thể dùng để chuyển nhân viên sang chính thức');
+      }
       await chanChongLan(nhanVienId, ngayBatDau, ngayKetThuc, null, ketNoi);
+      const chuoiHopDong = await layChuoiDotNay(nhanVien, ketNoi);
+      if (loaiHopDong === 'XAC_DINH_THOI_HAN') chanVuotLanKyXacDinh(chuoiHopDong.dotNay);
 
       const nam = ngayBatDau.slice(0, 4);
       const soMa = (await hopDongRepository.laySoMaLonNhat(nam, ketNoi)) + 1;
@@ -262,16 +399,18 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
         diaChiIP,
         ketNoi,
       );
-      return { id: idMoi, canhBao: await timCanhBaoLuong('TAO_MOI', null, hopDong, ketNoi) };
+      const canhBaoLuong = await timCanhBaoLuong('TAO_MOI', null, hopDong, ketNoi);
+      return { id: idMoi, canhBao: ghepCanhBao([canhBaoLuong, ...canhBaoKhiLap(nhanVien, hopDong, chuoiHopDong, canChuyenChinhThuc)]) };
     }),
   );
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
-// Gia hạn: chỉ hợp đồng xác định thời hạn (thử việc không được kéo dài, hết thử việc phải ký hợp đồng mới)
+// Gia hạn: chỉ hợp đồng xác định thời hạn (thử việc không được kéo dài, hết thử việc phải ký hợp đồng mới), tối đa 1 lần
+// và tính là một lần ký thêm (người dùng quyết định 2026-12-22; Điều 22 không cho phụ lục sửa thời hạn, xem HD-E-04)
 async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) {
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
     if (hopDong.trangThai === 'DA_CHAM_DUT') throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt, không thể gia hạn');
     // Hết hạn rồi mới gia hạn sẽ hợp thức hóa ngược khoảng thời gian không có hợp đồng -> phải ký hợp đồng mới
     if (hopDong.trangThai === 'HET_HAN') throw new LoiUngDung(409, 'Hợp đồng đã hết hạn, cần lập hợp đồng mới thay vì gia hạn');
@@ -282,6 +421,11 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
     if (ngayKetThucMoi <= hopDong.ngayKetThuc) throw new LoiUngDung(400, 'Ngày kết thúc mới phải sau ngày kết thúc hiện tại');
     kiemTraThoiHan(hopDong.loaiHopDong, hopDong.ngayBatDau, ngayKetThucMoi);
     await chanChongLan(hopDong.nhanVienId, hopDong.ngayBatDau, ngayKetThucMoi, id, ketNoi);
+    const { tatCa, dotNay } = await layChuoiDotNay({ id: hopDong.nhanVienId, maNhanVien: hopDong.maNhanVien }, ketNoi);
+    if ((tatCa.find((hd) => hd.id === hopDong.id)?.soLanGiaHan ?? 0) >= THAM_SO_HOP_DONG.soLanGiaHanToiDa) {
+      throw new LoiUngDung(409, 'Hợp đồng đã gia hạn một lần, hết hạn phải ký hợp đồng không xác định thời hạn');
+    }
+    chanVuotLanKyXacDinh(dotNay);
 
     await hopDongRepository.capNhat(id, { ngayKetThuc: ngayKetThucMoi }, ketNoi);
     await ghiDauVet(
@@ -298,7 +442,7 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
       ketNoi,
     );
     return timCanhBaoLuong('GIA_HAN', hopDong, { ...hopDong, ngayKetThuc: ngayKetThucMoi }, ketNoi);
-  });
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
@@ -306,8 +450,8 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
 async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
   const lyDoSach = typeof body?.lyDo === 'string' ? body.lyDo.trim() : '';
   if (!lyDoSach) throw new LoiUngDung(400, 'Lý do điều chỉnh hợp đồng không được để trống');
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
     if (hopDong.trangThai !== 'HIEU_LUC') throw new LoiUngDung(409, 'Chỉ điều chỉnh được hợp đồng đang hiệu lực');
     if (hopDong.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể điều chỉnh hợp đồng');
 
@@ -326,7 +470,8 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
       const duongDan = body.duongDanFileHopDong?.trim() || null;
       if (duongDan !== hopDong.duongDanFileHopDong) {
         truong.duongDanFileHopDong = duongDan;
-        moTa.push('duongDanFileHopDong: đã thay đổi');
+        // lichsuhopdong không có cột file: ghi đường dẫn cũ vào nhật ký để còn tìm lại được bản hợp đồng gốc
+        moTa.push(`duongDanFileHopDong: đã thay đổi (${hopDong.duongDanFileHopDong ?? 'trống'} -> ${duongDan ?? 'trống'})`);
       }
     }
     if (moTa.length === 0) throw new LoiUngDung(400, 'Không có thông tin nào thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
@@ -345,27 +490,43 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
       diaChiIP,
       ketNoi,
     );
-    return timCanhBaoLuong('DIEU_CHINH', hopDong, { ...hopDong, ...truong }, ketNoi);
-  });
+    const hopDongMoi = { ...hopDong, ...truong };
+    return ghepCanhBao([
+      await timCanhBaoLuong('DIEU_CHINH', hopDong, hopDongMoi, ketNoi),
+      truong.luongCoBan !== undefined && canhBaoLuongToiThieu(hopDongMoi),
+    ]);
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
-// Chấm dứt: ngày chấm dứt thành ngày kết thúc thực tế của hợp đồng
+// Chấm dứt: ngày chấm dứt thành ngày kết thúc thực tế của hợp đồng.
+// Gọi lại trên hợp đồng đã chấm dứt mà ngày cũ chưa tới = sửa ngày chấm dứt nhập nhầm (ghi thêm một dòng lịch sử)
 async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
   const lyDoSach = typeof lyDo === 'string' ? lyDo.trim() : '';
   if (!lyDoSach) throw new LoiUngDung(400, 'Lý do chấm dứt hợp đồng không được để trống');
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
-    if (hopDong.trangThai === 'DA_CHAM_DUT') throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt trước đó');
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
+    const laSuaNgay = duocSuaNgayChamDut(hopDong);
+    if (hopDong.trangThai === 'DA_CHAM_DUT' && !laSuaNgay) throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt trước đó');
     // C3.1: đồng nhất với giaHanHopDong & dieuChinhHopDong — không chấm dứt hợp đồng đã hết hạn
     if (hopDong.trangThai === 'HET_HAN') throw new LoiUngDung(409, 'Hợp đồng đã hết hạn, không thể chấm dứt');
     if (ngayChamDut < hopDong.ngayBatDau) throw new LoiUngDung(400, 'Ngày chấm dứt không được trước ngày bắt đầu hợp đồng');
-    if (hopDong.ngayKetThuc && ngayChamDut > hopDong.ngayKetThuc) {
+    // Sửa ngày: giới hạn theo ngày kết thúc ban đầu, không phải ngày chấm dứt đang sửa
+    let ngayKetThucThoaThuan = hopDong.ngayKetThuc;
+    if (laSuaNgay) {
+      const banDau = await hopDongRepository.layNgayKetThucTruocChamDut(id, ketNoi);
+      ngayKetThucThoaThuan = banDau === undefined ? hopDong.ngayKetThuc : banDau;
+      if (ngayChamDut === hopDong.ngayKetThuc) {
+        throw new LoiUngDung(400, 'Ngày chấm dứt không thay đổi', MA_LOI.KHONG_CO_THAY_DOI);
+      }
+    }
+    if (ngayKetThucThoaThuan && ngayChamDut > ngayKetThucThoaThuan) {
       throw new LoiUngDung(400, 'Ngày chấm dứt không được sau ngày kết thúc hợp đồng');
     }
-    if (!hopDong.ngayKetThuc && ngayChamDut > ngayHomNayCong(SO_NGAY_BAT_DAU_TRUOC_TOI_DA)) {
+    if (!ngayKetThucThoaThuan && ngayChamDut > ngayHomNayCong(SO_NGAY_BAT_DAU_TRUOC_TOI_DA)) {
       throw new LoiUngDung(400, `Ngày chấm dứt không được sau hôm nay quá ${SO_NGAY_BAT_DAU_TRUOC_TOI_DA} ngày`);
     }
+    if (laSuaNgay) await chanChongLan(hopDong.nhanVienId, hopDong.ngayBatDau, ngayChamDut, id, ketNoi);
 
     await hopDongRepository.capNhat(id, { ngayKetThuc: ngayChamDut, trangThai: 'DA_CHAM_DUT' }, ketNoi);
     await ghiDauVet(
@@ -376,22 +537,25 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
         hanhDongLichSu: 'CHAM_DUT',
         hanhDongNhatKy: HANH_DONG_HOP_DONG.CHAM_DUT,
         lyDo: lyDoSach,
-        chiTiet: `chấm dứt từ ${ngayChamDut}`,
+        chiTiet: laSuaNgay ? `sửa ngày chấm dứt ${hopDong.ngayKetThuc} -> ${ngayChamDut}` : `chấm dứt từ ${ngayChamDut}`,
       },
       diaChiIP,
       ketNoi,
     );
     const canhBaoLuong = await timCanhBaoLuong('CHAM_DUT', hopDong, { ...hopDong, ngayKetThuc: ngayChamDut }, ketNoi);
-    // D3: Cảnh báo nếu nhân viên đang làm việc không còn hợp đồng hiệu lực nào khác
-    const conLai = await hopDongRepository.layHopDongHieuLucCuaNhanVien(hopDong.nhanVienId, ketNoi);
+    // D3: Cảnh báo nếu sau ngày chấm dứt nhân viên đang làm việc không còn hợp đồng nào khác
     const homNay = ngayHomNayCong(0);
-    const conHdConHan = conLai.some((h) => !h.ngayKetThuc || h.ngayKetThuc >= homNay);
+    const conLai = (await hopDongRepository.layChuoiHopDong(hopDong.nhanVienId, ketNoi)).filter((h) => h.id !== hopDong.id);
+    const ngayKeTiep = congNgay(ngayChamDut, 1);
+    const mocXet = ngayKeTiep > homNay ? ngayKeTiep : homNay;
+    const conHdConHan = conLai.some((h) => !h.ngayKetThuc || h.ngayKetThuc >= mocXet);
+    const thoiDiem = ngayChamDut > homNay ? `Từ ngày ${dinhDangNgay(ngayKeTiep)} nhân viên` : 'Nhân viên hiện';
     const canhBaoMoCoi =
       hopDong.trangThaiLamViec !== 'DA_NGHI_VIEC' && !conHdConHan
-        ? 'Nhân viên hiện không còn hợp đồng hiệu lực nào — hãy lập hợp đồng mới hoặc cập nhật trạng thái nghỉ việc'
+        ? `${thoiDiem} không còn hợp đồng hiệu lực nào — hãy lập hợp đồng mới hoặc cập nhật trạng thái nghỉ việc`
         : null;
-    return [canhBaoLuong, canhBaoMoCoi].filter(Boolean).join('. ') || null;
-  });
+    return ghepCanhBao([canhBaoLuong, canhBaoMoCoi, canhBaoBaoTruoc(hopDong, ngayKetThucThoaThuan, ngayChamDut)]);
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
@@ -410,6 +574,7 @@ module.exports = {
   laySapHetHan,
   layLichSuLuong,
   demNhanVienChuaCoHopDong: hopDongRepository.demNhanVienChuaCoHopDong,
+  demChoChuyenChinhThuc: hopDongRepository.demChoChuyenChinhThuc,
   taoHopDong,
   giaHanHopDong,
   dieuChinhHopDong,

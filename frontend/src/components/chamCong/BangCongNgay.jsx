@@ -17,6 +17,14 @@ export function GhiChuNgayCong({ banGhi }) {
   }
   if (banGhi.diMuon) nhan.push(<ChipTrangThai key="muon" trangThai="CHO_DUYET" nhan="Đi muộn" />);
   if (banGhi.veSom) nhan.push(<ChipTrangThai key="som" trangThai="CHO_DUYET" nhan="Về sớm" />);
+  if (banGhi.lyDoTuChoiOt) {
+    nhan.push(<ChipTrangThai key="ot" trangThai="TU_CHOI" nhan="OT bị từ chối" />);
+    nhan.push(
+      <span key="lyDoOt" className="chuPhu">
+        {banGhi.lyDoTuChoiOt}
+      </span>,
+    );
+  }
   return nhan.length ? <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>{nhan}</span> : <span className="chuPhu">—</span>;
 }
 
