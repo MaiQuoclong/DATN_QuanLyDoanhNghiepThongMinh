@@ -60,8 +60,11 @@ Quy trình bổ nhiệm: HR tiếp nhận tờ trình đề xuất, kiểm tra t
 | Check-in / check-out, xem lịch công | Mình | Mình | Mình | Mình | Mình |
 | Gửi yêu cầu điều chỉnh công | Mình | Mình | Mình | Mình | Mình |
 | Duyệt / từ chối điều chỉnh công | | ✓ | PM | ✓ (trừ mình) | |
+| Duyệt / từ chối làm thêm giờ OT (từ chối bắt buộc lý do; vượt trần Điều 107 chỉ cảnh báo) | | ✓ (trừ mình, trừ khi là giamDoc duy nhất đang hoạt động) | PM (trừ mình) | | |
+| Xử lý ngày thiếu check-out (bắt buộc lý do) | | | | ✓ (trừ mình) | |
+| Chuông: ngày OT chờ duyệt | | ✓ | PM | | |
 | Bảng công tháng | | ✓ | PM | ✓ | |
-| Chốt công tháng (khóa điều chỉnh) | | | | ✓ | |
+| Chốt công tháng (khóa điều chỉnh), mở chốt khi chưa có bảng lương (bắt buộc lý do) | | | | ✓ | |
 
 ## 6. Nghỉ phép
 | Chức năng | Admin | giamDoc | quanLy | HR | nhanVien |
@@ -122,7 +125,7 @@ Hủy quyết định: xóa bản ghi quyết định, đề xuất liên kết 
 | Phòng ban: quân số, đi muộn, đơn chờ duyệt, KPI | | | PM | | |
 | Cá nhân: công, phép còn lại, lương gần nhất, KPI | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-Thẻ "việc cần xử lý" (đơn nghỉ phép, điều chỉnh công, KPI nghiệm thu, hợp đồng sắp hết hạn, đề xuất KTKL chờ xử lý/chờ ký) lấy số từ `GET /api/v1/viecCanChuY` (`theoLoai`), cùng nguồn với chuông nên luôn khớp; thẻ chỉ hiện với vai trò có nguồn đó. Thẻ quanLy "Đề xuất KTKL đã gửi" là thẻ thông tin, không tính vào chuông.
+Thẻ "việc cần xử lý" (đơn nghỉ phép, điều chỉnh công, OT chờ duyệt, KPI nghiệm thu, hợp đồng sắp hết hạn, đề xuất KTKL chờ xử lý/chờ ký) lấy số từ `GET /api/v1/viecCanChuY` (`theoLoai`), cùng nguồn với chuông nên luôn khớp; thẻ chỉ hiện với vai trò có nguồn đó. Thẻ quanLy "Đề xuất KTKL đã gửi" là thẻ thông tin, không tính vào chuông.
 
 ## 11. AI Agent
 | Chức năng | Admin | giamDoc | quanLy | HR | nhanVien |
