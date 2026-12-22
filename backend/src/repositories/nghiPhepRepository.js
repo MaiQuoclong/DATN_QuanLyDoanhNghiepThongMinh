@@ -1,3 +1,4 @@
+const LoiUngDung = require('../utils/LoiUngDung');
 const { pool } = require('../config/ketNoiCsdl');
 const { chuanHoaSo } = require('../utils/chuanHoaSo');
 
@@ -94,8 +95,17 @@ async function capNhatTongQuy(id, tongSoNgayPhep, ketNoi) {
   await ketNoi.execute('UPDATE quyngayphep SET tongSoNgayPhep = ? WHERE id = ?', [tongSoNgayPhep, id]);
 }
 
+// Không kẹp về 0 trong im lặng: nếu hoàn quỹ làm số ngày đã nghỉ âm thì dữ liệu quỹ đã lệch,
+// báo lỗi để transaction rollback thay vì che giấu sai lệch (bất biến BB-F-01, BB-F-02).
 async function congNgayDaNghi(id, soNgay, ketNoi) {
-  await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = GREATEST(0, soNgayDaNghi + ?) WHERE id = ?', [soNgay, id]);
+  const [kq] = await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = soNgayDaNghi + ? WHERE id = ? AND soNgayDaNghi + ? >= 0', [
+    soNgay,
+    id,
+    soNgay,
+  ]);
+  if (kq.affectedRows === 0) {
+    throw new LoiUngDung(409, 'Quỹ phép không khớp số ngày đã duyệt, vui lòng liên hệ quản trị hệ thống');
+  }
 }
 
 // Nhân viên chưa nghỉ việc, đã vào làm trước hết năm và chưa có quỹ năm đó (người đã có quỹ giữ nguyên).
