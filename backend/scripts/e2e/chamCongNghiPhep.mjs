@@ -1,4 +1,7 @@
 import { kiemTraMayChu, goi, dangNhap, kiem, tom, coNhatKy, tongKet, ngay, congNgay, thang, thuTuanSau } from './lib.mjs';
+import ngayLe from '../../src/utils/ngayLe.js';
+
+const { laNgayNghiChung } = ngayLe;
 
 await kiemTraMayChu();
 
@@ -111,6 +114,14 @@ if (choThangTruoc.length) {
     (d) => String(d.ngayBatDau).slice(0, 7) === thang(-1),
   );
   for (const d of donCho) await goi('POST', `/donNghiPhep/${d.id}/duyet`, { tk: 'quanly' });
+  // Điều chỉnh có giờ ra muộn sinh OT chờ duyệt -> giám đốc duyệt trước khi chốt
+  const bangCong = (await goi('GET', `/chamCong/bangCong?thang=${thang(-1)}&kichThuoc=100`, { tk: 'giamdoc' })).d?.items ?? [];
+  for (const nv of bangCong.filter((x) => x.soNgayChoDuyetOt)) {
+    const ct = await goi('GET', `/chamCong/bangCong/${nv.nhanVienId}?thang=${thang(-1)}`, { tk: 'giamdoc' });
+    for (const b of (ct.d?.items ?? []).filter((x) => x.duocDuyetOt)) {
+      await goi('POST', `/chamCong/${b.id}/duyetOt`, { tk: 'giamdoc', body: { chapNhan: true } });
+    }
+  }
   r = await goi('POST', '/chamCong/chotCong', { tk: 'hr', body: { thang: thang(-1) } });
   kiem('F3.8 chốt sau khi xử lý hết', r.status === 200, tom(r));
 }
@@ -142,6 +153,19 @@ r = await goi('GET', '/loaiNghiPhep', { tk: 'nhanvien' });
 const loai = r.d?.items ?? r.d ?? [];
 const phepNam = loai.find((x) => /năm/i.test(x.tenLoai) && x.truVaoQuyPhepNam);
 kiem('F4 có loại Nghỉ phép năm', !!phepNam, JSON.stringify(loai).slice(0, 300));
+// Vượt quỹ: 5 tuần liền ở tương lai xa (chưa có công, chưa có đơn), nằm gọn trong một năm vì đơn không được kéo sang năm khác
+let tuanVuot = 8;
+while (thuTuanSau(1, tuanVuot).getFullYear() !== thuTuanSau(5, tuanVuot + 4).getFullYear()) tuanVuot += 1;
+r = await goi('POST', '/donNghiPhep', {
+  tk: 'nhanvien',
+  body: {
+    loaiNghiPhepId: phepNam?.id,
+    ngayBatDau: ngay(thuTuanSau(1, tuanVuot)),
+    ngayKetThuc: ngay(thuTuanSau(5, tuanVuot + 4)),
+    lyDo: 'Vượt quỹ',
+  },
+});
+kiem('F4.4 vượt quỹ -> 409/400', (r.status === 409 || r.status === 400) && /quỹ|phép/i.test(r.msg), tom(r));
 // T3–T4 tuần sau nữa: nếu sang năm sau thì quỹ khác -> chọn trong năm
 let bd = thuTuanSau(2, 1),
   kt = thuTuanSau(3, 1);
@@ -163,11 +187,6 @@ r = await goi('POST', '/donNghiPhep', {
   body: { loaiNghiPhepId: phepNam?.id, ngayBatDau: ngay(bd), ngayKetThuc: ngay(bd), lyDo: 'Trùng' },
 });
 kiem('F4.3 trùng ngày -> 409', r.status === 409, tom(r));
-r = await goi('POST', '/donNghiPhep', {
-  tk: 'nhanvien',
-  body: { loaiNghiPhepId: phepNam?.id, ngayBatDau: `${nam}-12-14`, ngayKetThuc: `${nam}-12-31`, lyDo: 'Vượt quỹ' },
-});
-kiem('F4.4 vượt quỹ -> 409/400', (r.status === 409 || r.status === 400) && /quỹ|phép/i.test(r.msg), tom(r));
 r = await goi('POST', '/donNghiPhep', {
   tk: 'nhanvien',
   body: { loaiNghiPhepId: phepNam?.id, ngayBatDau: ngay(kt), ngayKetThuc: ngay(bd), lyDo: 'Ngược' },
@@ -223,10 +242,17 @@ kiem('F4.10 lịch nghỉ HR có đơn đã duyệt', JSON.stringify(r.d).includ
 r = await goi('GET', `/donNghiPhep/lich?thang=${ngay(bd).slice(0, 7)}`, { tk: 'giamdoc' });
 kiem('F4.10 lịch nghỉ giamdoc', r.status === 200, tom(r));
 
-r = await goi('POST', '/donNghiPhep', {
-  tk: 'nhanvien',
-  body: { loaiNghiPhepId: phepNam?.id, ngayBatDau: ngay(thuTuanSau(5, 0)), ngayKetThuc: ngay(thuTuanSau(5, 0)), lyDo: 'Để hủy' },
-});
+// Thứ Sáu gần nhất không trùng ngày lễ (đơn 0 ngày bị từ chối) và chưa có đơn khác (409)
+for (let tuan = 0; tuan < 8; tuan += 1) {
+  const ngayHuy = ngay(thuTuanSau(5, tuan));
+  if (laNgayNghiChung(ngayHuy)) continue;
+  r = await goi('POST', '/donNghiPhep', {
+    tk: 'nhanvien',
+    body: { loaiNghiPhepId: phepNam?.id, ngayBatDau: ngayHuy, ngayKetThuc: ngayHuy, lyDo: 'Để hủy' },
+  });
+  if (r.status !== 409) break;
+}
+kiem('F4.11 tạo đơn để hủy', r.status === 201, tom(r));
 const donHuy = r.d;
 const truocHuy = (await goi('GET', `/quyPhep/cuaToi?nam=${nam}`, { tk: 'nhanvien' })).d;
 r = await goi('POST', `/donNghiPhep/${donHuy?.id}/huy`, { tk: 'nhanvien2' });

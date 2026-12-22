@@ -271,6 +271,12 @@ UPDATE banghichamcong SET gioVao = '08:00:00', gioRa = '17:00:00', soGioLamThucT
        diMuon = 0, veSom = 0, trangThai = 'DA_DIEU_CHINH'
  WHERE nhanVienId = 6 AND ngayChamCong = @ngay3;
 
+-- OT chờ duyệt để demo duyệt làm thêm giờ: NV0006 (quanly duyệt), NV0010 (quanly2 duyệt), NV0003 quanly (giám đốc duyệt).
+-- Chỉ đặt khi @ngay1 thuộc tháng này, để không chặn demo chốt công tháng trước vào đầu tháng.
+UPDATE banghichamcong SET gioVao = '07:55:00', gioRa = '19:30:00', soGioLamThucTe = 8.00, soGioLamThemOT = 2.50,
+       diMuon = 0, veSom = 0, trangThai = 'CHO_DUYET_OT'
+ WHERE nhanVienId IN (3, 6, 10) AND ngayChamCong = @ngay1 AND @ngay1 >= DATE_FORMAT(CURDATE(), '%Y-%m-01');
+
 -- Yêu cầu điều chỉnh công:
 --   chờ duyệt: NV0005 (quanly duyệt, PKT-PT thuộc PKT), NV0010 (quanly2 duyệt, PKD), NV0007 hr2 (hr/giamdoc duyệt, không tự duyệt)
 --   đã xử lý: NV0006 DA_DUYET bởi quanly NV0003, NV0001 admin TU_CHOI bởi giám đốc NV0002
@@ -399,6 +405,12 @@ UPDATE dondexuatnghiphep d
                           AND WEEKDAY(DATE_ADD(d.ngayBatDau, INTERVAL s.n DAY)) < 5
                           AND DATE_ADD(d.ngayBatDau, INTERVAL s.n DAY) NOT IN (SELECT ngay FROM tamNgayLe))
  WHERE d.soNgayNghi >= 1;
+
+-- Đơn chờ duyệt của NV0005 trong tháng trước (đơn 13): nhân viên không đi làm hôm đó. Còn bản ghi công thì quanly duyệt bị 409
+-- "đã chấm công" và demo chốt công tháng trước bị kẹt. Bỏ qua bản ghi đang gắn với yêu cầu điều chỉnh công (khóa ngoại).
+DELETE cc FROM banghichamcong cc
+  JOIN dondexuatnghiphep d ON d.nhanVienId = cc.nhanVienId AND cc.ngayChamCong BETWEEN d.ngayBatDau AND d.ngayKetThuc
+ WHERE d.id = 13 AND cc.id NOT IN (SELECT banGhiChamCongId FROM yeucaudieuchinhchamcong WHERE banGhiChamCongId IS NOT NULL);
 
 -- Ngày nghỉ cả ngày đã duyệt thì không có bản ghi chấm công (đơn nửa ngày vẫn giữ)
 DELETE cc FROM banghichamcong cc
