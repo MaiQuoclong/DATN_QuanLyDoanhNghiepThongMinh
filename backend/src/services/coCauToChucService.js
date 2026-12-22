@@ -110,7 +110,13 @@ async function themPhongBan(nguoiDung, { maPhongBan, tenPhongBan, phongBanChaId 
     const chaId = phongBanChaId ? Number(phongBanChaId) : null;
     if (chaId) await kiemTraPhongBanCha(chaId, ketNoi);
     const ma = maPhongBan.trim().toUpperCase();
-    const idMoi = await phongBanRepository.themPhongBan({ maPhongBan: ma, tenPhongBan: tenPhongBan.trim(), phongBanChaId: chaId }, ketNoi);
+    let idMoi;
+    try {
+      idMoi = await phongBanRepository.themPhongBan({ maPhongBan: ma, tenPhongBan: tenPhongBan.trim(), phongBanChaId: chaId }, ketNoi);
+    } catch (loi) {
+      if (loi.code === 'ER_DUP_ENTRY') throw new LoiUngDung(409, `Mã phòng ban ${ma} đã tồn tại`);
+      throw loi;
+    }
     await themNhatKy(nguoiDung.nguoiDungId, 'THEM_PHONG_BAN', diaChiIP, `${ma} - ${tenPhongBan.trim()}`, ketNoi);
     return idMoi;
   });
@@ -173,7 +179,7 @@ async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
           nguoiDung.nguoiDungId,
           'MIEN_NHIEM_TRUONG_BO_PHAN',
           diaChiIP,
-          `${phongBan.maPhongBan}: nhanVienId=${phongBan.truongBoPhanId} (tự động khi ngừng phòng ban)`,
+          `${phongBan.maPhongBan}: ${await moTaNhanVien(phongBan.truongBoPhanId, ketNoi)} (tự động khi ngừng phòng ban)`,
           ketNoi,
         );
       }
@@ -189,6 +195,12 @@ async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
     await themNhatKy(nguoiDung.nguoiDungId, hanhDong, diaChiIP, phongBan.maPhongBan, ketNoi);
   });
   return layChiTietPhongBan(nguoiDung.vaiTro, id);
+}
+
+// Nhật ký bổ nhiệm/miễn nhiệm nêu mã + tên người, không ghi id nội bộ (CC-B-11)
+async function moTaNhanVien(nhanVienId, ketNoi) {
+  const nv = await nhanVienRepository.layTheoId(nhanVienId, ketNoi);
+  return nv ? `${nv.maNhanVien} - ${nv.hoVaTen}` : `nhanVienId=${nhanVienId}`;
 }
 
 // ===================== Bổ nhiệm trưởng bộ phận (giamDoc) =====================
@@ -235,6 +247,7 @@ async function thuHoiQuanLyNeuHetPhong(nguoiDung, nhanVienId, phongBanBoQuaId, d
 async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, kiemNhiem = false) {
   const nvId = Number(nhanVienId);
   if (nguoiDung.nhanVienId === nvId) throw new LoiUngDung(403, 'Không được tự bổ nhiệm chính mình');
+  let canhBao = null;
   await chayTransaction(async (ketNoi) => {
     const phongBan = await khoaPhongBanVaPhongCuaTruong(phongBanId, ketNoi);
     if (phongBan.trangThai !== 'DANG_HOAT_DONG') throw new LoiUngDung(409, 'Phòng ban đã ngừng hoạt động');
@@ -264,10 +277,17 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, 
     await phongBanRepository.capNhatPhongBan(phongBanId, { truongBoPhanId: nvId }, ketNoi);
     await ganQuanLyNeuChuaCo(nguoiDung, nhanVien, diaChiIP, ketNoi);
     const ghiChuKiemNhiem = laKiemNhiem ? ` [kiêm nhiệm từ ${nhanVien.tenPhongBan}]` : '';
-    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${ghiChuKiemNhiem}${phongBan.truongBoPhanId ? ` (thay nhanVienId=${phongBan.truongBoPhanId})` : ''}`;
+    // Người đang thử việc vẫn được bổ nhiệm (luật không cấm), chỉ cảnh báo giamDoc và ghi rõ trong nhật ký (CC-E-05)
+    const dangThuViec = nhanVien.trangThaiLamViec === 'THU_VIEC';
+    if (dangThuViec) {
+      canhBao = `${nhanVien.maNhanVien} - ${nhanVien.hoVaTen} đang thử việc, nên cân nhắc bổ nhiệm sau khi ký hợp đồng chính thức`;
+    }
+    const ghiChuThuViec = dangThuViec ? ' (đang thử việc)' : '';
+    const ghiChuThay = phongBan.truongBoPhanId ? ` (thay ${await moTaNhanVien(phongBan.truongBoPhanId, ketNoi)})` : '';
+    const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${ghiChuThuViec}${ghiChuKiemNhiem}${ghiChuThay}`;
     await themNhatKy(nguoiDung.nguoiDungId, 'BO_NHIEM_TRUONG_BO_PHAN', diaChiIP, chiTiet, ketNoi);
   });
-  return layChiTietPhongBan(nguoiDung.vaiTro, phongBanId);
+  return { ...(await layChiTietPhongBan(nguoiDung.vaiTro, phongBanId)), canhBao };
 }
 
 async function mienNhiemTruongBoPhan(nguoiDung, phongBanId, diaChiIP) {
@@ -281,7 +301,7 @@ async function mienNhiemTruongBoPhan(nguoiDung, phongBanId, diaChiIP) {
       nguoiDung.nguoiDungId,
       'MIEN_NHIEM_TRUONG_BO_PHAN',
       diaChiIP,
-      `${phongBan.maPhongBan}: nhanVienId=${phongBan.truongBoPhanId}`,
+      `${phongBan.maPhongBan}: ${await moTaNhanVien(phongBan.truongBoPhanId, ketNoi)}`,
       ketNoi,
     );
   });
@@ -299,7 +319,13 @@ async function khoaChucDanhHoacLoi(id, ketNoi) {
 async function themChucDanh(nguoiDung, { maChucDanh, tenChucDanh, capBac }, diaChiIP) {
   const ma = maChucDanh.trim().toUpperCase();
   const id = await chayTransaction(async (ketNoi) => {
-    const idMoi = await phongBanRepository.themChucDanh({ maChucDanh: ma, tenChucDanh: tenChucDanh.trim(), capBac: capBac.trim() }, ketNoi);
+    let idMoi;
+    try {
+      idMoi = await phongBanRepository.themChucDanh({ maChucDanh: ma, tenChucDanh: tenChucDanh.trim(), capBac: capBac.trim() }, ketNoi);
+    } catch (loi) {
+      if (loi.code === 'ER_DUP_ENTRY') throw new LoiUngDung(409, `Mã chức danh ${ma} đã tồn tại`);
+      throw loi;
+    }
     await themNhatKy(nguoiDung.nguoiDungId, 'THEM_CHUC_DANH', diaChiIP, `${ma} - ${tenChucDanh.trim()}`, ketNoi);
     return idMoi;
   });
@@ -395,16 +421,27 @@ async function themViTri(nguoiDung, { phongBanId, chucDanhId, dinhBien, ghiChu }
     if (phongBan.trangThai !== 'DANG_HOAT_DONG' || chucDanh.trangThai !== 'DANG_HOAT_DONG') {
       throw new LoiUngDung(409, 'Phòng ban hoặc chức danh đã ngừng hoạt động');
     }
-    // Trùng (phongBanId, chucDanhId) bị khóa UNIQUE chặn -> middleware lỗi trả 409
-    const idMoi = await phongBanRepository.themViTri(
-      {
-        phongBanId: phongBan.id,
-        chucDanhId: chucDanh.id,
-        dinhBien: so,
-        ghiChu: ghiChu?.trim() || null,
-      },
-      ketNoi,
-    );
+    // Trùng (phongBanId, chucDanhId) bị khóa UNIQUE chặn: báo rõ để HR kích hoạt lại vị trí cũ thay vì tạo mới (CC-C-14)
+    let idMoi;
+    try {
+      idMoi = await phongBanRepository.themViTri(
+        {
+          phongBanId: phongBan.id,
+          chucDanhId: chucDanh.id,
+          dinhBien: so,
+          ghiChu: ghiChu?.trim() || null,
+        },
+        ketNoi,
+      );
+    } catch (loi) {
+      if (loi.code === 'ER_DUP_ENTRY') {
+        throw new LoiUngDung(
+          409,
+          'Phòng ban đã có vị trí chức danh này (có thể đang ngừng áp dụng), hãy sửa hoặc kích hoạt lại vị trí đó thay vì thêm mới',
+        );
+      }
+      throw loi;
+    }
     await themNhatKy(
       nguoiDung.nguoiDungId,
       'THEM_VI_TRI',

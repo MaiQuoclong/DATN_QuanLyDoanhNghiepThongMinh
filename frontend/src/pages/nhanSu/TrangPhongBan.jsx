@@ -25,8 +25,8 @@ function HopThoaiBoNhiem({ chiTiet, nguoiDung, onDong, onDaBoNhiem }) {
     setDangGui(true);
     setLoi('');
     try {
-      await goiApi.post(`/phongBan/${chiTiet.id}/boNhiem`, { nhanVienId: Number(nhanVienId), kiemNhiem });
-      onDaBoNhiem();
+      const kq = await goiApi.post(`/phongBan/${chiTiet.id}/boNhiem`, { nhanVienId: Number(nhanVienId), kiemNhiem });
+      onDaBoNhiem(kq.data?.canhBao);
     } catch (err) {
       setLoi(err.message);
       setDangGui(false);
@@ -71,6 +71,7 @@ function HopThoaiBoNhiem({ chiTiet, nguoiDung, onDong, onDaBoNhiem }) {
             value={nhanVienId}
             onChange={(e) => setNhanVienId(e.target.value)}
             batBuoc
+            hienThuViec
             loc={{
               ...(kiemNhiem ? {} : { phongBanId: chiTiet.id }),
               trangThai: ['THU_VIEC', 'CHINH_THUC'],
@@ -138,6 +139,7 @@ function TrangPhongBan() {
   const [dangChon, setDangChon] = useState(null);
   const [chiTiet, setChiTiet] = useState(null);
   const [loi, setLoi] = useState('');
+  const [canhBao, setCanhBao] = useState(''); // cảnh báo từ backend sau khi bổ nhiệm (người đang thử việc)
   const [dangGui, setDangGui] = useState(false);
   const [thaoTac, setThaoTac] = useState(null); // { loai, duLieu }
   const [tab, setTab] = useState('phongBan');
@@ -177,8 +179,13 @@ function TrangPhongBan() {
   const luaChonChucDanh = chucDanh.filter((cd) => cd.trangThai === 'DANG_HOAT_DONG').map((cd) => ({ giaTri: cd.id, nhan: cd.tenChucDanh }));
   const idKhongLamCha = thaoTac?.loai === 'suaPhongBan' && chiTiet ? layIdNhanh([chiTiet.id], danhSach) : new Set();
 
-  const xong = () => {
+  const chonPhongBan = (id) => {
+    setCanhBao(''); // cảnh báo bổ nhiệm chỉ thuộc phòng ban vừa thao tác
+    setDangChon(id);
+  };
+  const xong = (canhBaoMoi) => {
     setThaoTac(null);
+    setCanhBao(canhBaoMoi ?? '');
     taiDanhSach();
     taiChiTiet();
   };
@@ -245,6 +252,7 @@ function TrangPhongBan() {
         )}
       </div>
       {loi && <div className="thongBao loi">{loi}</div>}
+      {canhBao && <div className="thongBao canhBao">{canhBao}</div>}
 
       {(laHR || laGiamDoc) && (
         <div className="tabGachChan">
@@ -269,7 +277,7 @@ function TrangPhongBan() {
         <div className="boCucPhongBan">
           <div className="the cayPhongBan">
             {goc.map((pb) => (
-              <NutCay key={pb.id} phongBan={pb} theoCha={theoCha} dangChon={dangChon} onChon={setDangChon} />
+              <NutCay key={pb.id} phongBan={pb} theoCha={theoCha} dangChon={dangChon} onChon={chonPhongBan} />
             ))}
           </div>
 
@@ -365,7 +373,7 @@ function TrangPhongBan() {
       {thaoTac?.loai === 'xacNhanNgung' && chiTiet && (
         <HopThoaiXacNhan
           tieuDe="Ngừng hoạt động phòng ban"
-          noiDung={`Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng.`}
+          noiDung={`Ngừng hoạt động phòng ban "${chiTiet.tenPhongBan}"? Toàn bộ vị trí đang áp dụng trong phòng ban này sẽ tự động chuyển sang ngừng áp dụng. Nếu kích hoạt lại phòng ban sau này, các vị trí vẫn ở trạng thái ngừng và cần kích hoạt lại từng vị trí trước khi thêm hoặc điều chuyển nhân viên vào.`}
           nhanXacNhan="Ngừng hoạt động"
           onXacNhan={async () => {
             await doiTrangThai(`/phongBan/${chiTiet.id}/doiTrangThai`, 'NGUNG_HOAT_DONG');

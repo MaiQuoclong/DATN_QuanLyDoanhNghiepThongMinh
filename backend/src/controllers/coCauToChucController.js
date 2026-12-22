@@ -58,7 +58,8 @@ async function boNhiemTruongBoPhan(req, res) {
     layId(req, 'Mã phòng ban'),
     req.body.nhanVienId,
     req.ip,
-    Boolean(req.body?.kiemNhiem),
+    // Chỉ true (boolean) hoặc chuỗi 'true' mới bật kiêm nhiệm: chuỗi "false" không được coi là bật (CC-C-22)
+    req.body?.kiemNhiem === true || req.body?.kiemNhiem === 'true',
   );
   return thanhCong(res, phongBan, 'Bổ nhiệm trưởng bộ phận thành công');
 }
