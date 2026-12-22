@@ -43,8 +43,8 @@ qa-tester cập nhật bảng này sau mỗi lượt (đếm theo trạng thái 
 | Chấm công | [CCG.md](CCG.md) | 17/17 | 12/12 | 33/33 (L9, L13 thuần giao diện chờ Playwright) | 1/4 | 8/8 KET_LUAN | 2026-12-22 (`tests/kichBan/CCG.test.js`) |
 | Nghỉ phép | [NP.md](NP.md) | 16/16 | 16/16 | 22/22 | 0/4 | 4/8 | 2026-12-22 (qa-tester, `tests/kichBan/NP.test.js`) |
 | Lương | [LG.md](LG.md) | 14/14 | 11/11 | 27/27 (L1, L2, L4, L5 thuần giao diện chờ Playwright) | 3/3 | 9/9 KET_LUAN | 2026-12-22 (`tests/kichBan/LG.test.js`) |
-| KPI | [KPI.md](KPI.md) | 25/25 | | | | | |
-| Khen thưởng, kỷ luật | [KT.md](KT.md) | 15/15 | | | | | |
+| KPI | [KPI.md](KPI.md) | 25/25 | 11/11 | 19/19 (L4, L5 thuần giao diện chờ Playwright) | 2/2 | 6/6 KET_LUAN | 2026-12-22 (`tests/kichBan/KPI.test.js`) |
+| Khen thưởng, kỷ luật | [KT.md](KT.md) | 15/15 | 9/9 | 12/12 (L3, L4 thuần giao diện chờ Playwright) | 2/2 | 5/5 KET_LUAN | 2026-12-22 (`tests/kichBan/KT.test.js`) |
 | Danh mục | [DM.md](DM.md) | 3/3 | | | | | |
 | AI | [AI.md](AI.md) | 16/16 | | | | | |
 | Giao diện | [UI.md](UI.md) | | | | | | |
