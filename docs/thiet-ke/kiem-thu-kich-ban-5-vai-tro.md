@@ -25,7 +25,7 @@ reviewer và qa-tester kiểm được toàn bộ kịch bản, luồng, module,
 | 7 | Làm tròn phép năm theo tỷ lệ | Lấy tròn hàng đơn vị theo NĐ 145/2020 Điều 66 (đã làm) |
 | 8 | Bổ nhiệm người THU_VIEC làm trưởng bộ phận (CC-E-05) | Cho phép nhưng cảnh báo: backend trả `canhBao` + nhật ký "(đang thử việc)"; frontend ghi "(thử việc)" trong ô chọn và hiện cảnh báo; test CC-C-41 (đã làm) |
 | 9 | Module Hợp đồng (HD-C-43..52) | Chặn 409 từ lần ký XĐTH thứ 3 (gia hạn tính là một lần ký, đếm lại khi tái tuyển); giữ gia hạn nhưng tối đa 1 lần mỗi HĐ; chỉ cảnh báo: thử việc lần 2, lương thử việc < 85%, chưa đủ hạn báo trước, quên chuyển chính thức (thêm mục chuông HR), lương tối thiểu Vùng II; cho sửa ngày chấm dứt khi ngày cũ chưa tới (đã làm) |
-| 10 | Module Chấm công (Claude chọn theo hướng của quyết định 8, 9; **chờ người dùng xác nhận**) | OT vượt trần Điều 107 (4 giờ ngày thường, 12 giờ ngày nghỉ, 40 giờ/tháng, 200 giờ/năm) chỉ cảnh báo, không chặn; từ chối OT, xử lý thiếu check-out, mở chốt công bắt buộc lý do ở backend; thêm mục chuông "OT chờ duyệt" cho giamDoc/quanLy |
+| 10 | Module Chấm công (người dùng duyệt 2026-12-22) | OT vượt trần Điều 107 (4 giờ ngày thường, 12 giờ ngày nghỉ, 40 giờ/tháng, 200 giờ/năm) chỉ cảnh báo, không chặn, vì duyệt sau khi đã làm nên giờ làm thật vẫn phải trả lương (Điều 98); từ chối OT, xử lý thiếu check-out, mở chốt công bắt buộc lý do ở backend; thêm mục chuông "OT chờ duyệt" cho giamDoc/quanLy |
 
 ## Thiết kế
 1. **Ma trận quyền dữ liệu hóa:** `backend/tests/maTran/maTranQuyen.js` (154 dòng, mã `<MODULE>-A-xx`).
