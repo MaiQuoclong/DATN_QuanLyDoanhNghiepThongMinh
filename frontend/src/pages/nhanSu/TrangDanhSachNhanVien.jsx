@@ -43,22 +43,40 @@ export async function layLuaChonViTri() {
     }));
 }
 
+// Bộ lọc mở sẵn từ đường dẫn: ?phongBanId= (trang Phòng ban), ?trangThaiLamViec= (chuông việc cần chú ý)
+function layLocTuDuongDan(thamSo) {
+  const pbId = thamSo.get('phongBanId');
+  const trangThai = thamSo.get('trangThaiLamViec');
+  return {
+    ...(pbId && /^\d+$/.test(pbId) ? { phongBanId: pbId } : {}),
+    ...(NHAN_TRANG_THAI_LAM_VIEC[trangThai] ? { trangThaiLamViec: trangThai } : {}),
+  };
+}
+
 function TrangDanhSachNhanVien() {
   const { nguoiDung } = useXacThuc();
   const dieuHuong = useNavigate();
   const [thamSo, setThamSo] = useSearchParams();
   const laHR = nguoiDung.vaiTro.includes('HR');
   const [tuKhoa, setTuKhoa] = useState('');
-  const [loc, setLoc] = useState(() => {
-    const pbId = thamSo.get('phongBanId');
-    return pbId && /^\d+$/.test(pbId) ? { phongBanId: pbId } : {};
-  });
+  const [loc, setLoc] = useState(() => layLocTuDuongDan(thamSo));
   const [trang, setTrang] = useState(1);
+  // Bấm chuông khi đang ở sẵn trang này: trang không dựng lại nên áp bộ lọc mới ngay khi đường dẫn đổi
+  const [thamSoDaXem, setThamSoDaXem] = useState(thamSo.toString());
+  if (thamSo.toString() !== thamSoDaXem) {
+    setThamSoDaXem(thamSo.toString());
+    const locMoi = layLocTuDuongDan(thamSo);
+    if (Object.keys(locMoi).length > 0) {
+      setLoc(locMoi);
+      setTrang(1);
+    }
+  }
 
   useEffect(() => {
-    if (thamSo.has('phongBanId')) {
+    if (thamSo.has('phongBanId') || thamSo.has('trangThaiLamViec')) {
       const moi = new URLSearchParams(thamSo);
       moi.delete('phongBanId');
+      moi.delete('trangThaiLamViec');
       setThamSo(moi, { replace: true });
     }
   }, [thamSo, setThamSo]);

@@ -81,6 +81,14 @@ const THE_VIEC_CAN_XU_LY = [
     mauCanhBao: 'do',
   },
   {
+    loai: 'CHO_CHUYEN_CHINH_THUC',
+    vaiTro: ['HR'],
+    duongDan: '/nhanSu/danhSach?trangThaiLamViec=THU_VIEC',
+    tieuDe: 'Chờ chuyển chính thức',
+    moTa: 'Đã có hợp đồng chính thức, còn ở Thử việc',
+    bieuTuong: UserCheck,
+  },
+  {
     loai: 'DE_XUAT_CHO_XU_LY',
     vaiTro: ['HR'],
     duongDan: '/khenThuongKyLuat/deXuat',

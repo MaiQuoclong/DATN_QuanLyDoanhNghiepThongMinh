@@ -46,12 +46,14 @@ const COT_LICH_SU = [
 
 // Chi tiết hợp đồng + lịch sử; HR (không phải hợp đồng của mình) có thêm gia hạn / điều chỉnh / chấm dứt.
 // onThayDoi: báo nơi gọi tải lại danh sách sau khi thao tác thành công.
-// canhBaoBanDau: cảnh báo bảng lương trả về khi vừa lập hợp đồng (mở chi tiết ngay sau khi tạo)
-export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBanDau = '' }) {
+// onDaKyTiep(hopDongMoi): vừa ký tiếp hợp đồng mới, nơi gọi tải lại và mở hợp đồng đó kèm cảnh báo.
+// canhBaoBanDau: cảnh báo trả về khi vừa lập hợp đồng (mở chi tiết ngay sau khi tạo)
+// Nơi gọi đặt key={hopDongId} để mở hợp đồng khác thì dựng lại toàn bộ state.
+export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, onDaKyTiep, canhBaoBanDau = '' }) {
   const { nguoiDung } = useXacThuc();
   const [hopDong, setHopDong] = useState(null);
   const [loi, setLoi] = useState('');
-  // Bảng lương nháp/đã duyệt bị ảnh hưởng bởi thao tác vừa làm (backend trả data.canhBao)
+  // Bảng lương bị ảnh hưởng, nhắc theo Bộ luật Lao động... của thao tác vừa làm (backend trả data.canhBao)
   const [canhBao, setCanhBao] = useState(canhBaoBanDau);
   const [thaoTac, setThaoTac] = useState(null);
 
@@ -130,7 +132,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
 
             {laHR && (
               <div className="hangNutPhai" style={{ margin: '16px 0' }}>
-                {hopDong.loaiHopDong === 'XAC_DINH_THOI_HAN' && hopDong.trangThai === 'HIEU_LUC' && (
+                {hopDong.duocGiaHan && (
                   <NutBam bienThe="phu" bieuTuong={CalendarPlus} onClick={() => setThaoTac('giaHan')}>
                     Gia hạn
                   </NutBam>
@@ -145,7 +147,12 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
                     Chấm dứt
                   </NutBam>
                 )}
-                {(hopDong.loaiHopDong === 'THU_VIEC' || hopDong.trangThai === 'HET_HAN' || Boolean(hopDong.ngayKetThuc)) && (
+                {hopDong.duocSuaNgayChamDut && (
+                  <NutBam bienThe="phu" bieuTuong={Ban} onClick={() => setThaoTac('suaNgayChamDut')}>
+                    Sửa ngày chấm dứt
+                  </NutBam>
+                )}
+                {Boolean(hopDong.ngayKetThuc) && hopDong.laHopDongMoiNhat && hopDong.trangThaiLamViec !== 'DA_NGHI_VIEC' && (
                   <NutBam bienThe="phu" bieuTuong={CalendarPlus} onClick={() => setThaoTac('kyTiep')}>
                     Ký tiếp hợp đồng
                   </NutBam>
@@ -162,7 +169,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
       {thaoTac === 'giaHan' && (
         <HopThoaiBieuMau
           tieuDe="Gia hạn hợp đồng"
-          moTa="Hợp đồng xác định thời hạn tối đa 36 tháng kể từ ngày bắt đầu (Bộ luật Lao động 2019, Điều 20)."
+          moTa="Hợp đồng xác định thời hạn tối đa 36 tháng kể từ ngày bắt đầu, chỉ gia hạn một lần và tính là một lần ký thêm (Bộ luật Lao động 2019, Điều 20)."
           truong={[
             { ten: 'ngayKetThucMoi', nhan: 'Ngày kết thúc mới', kieu: 'date', batBuoc: true },
             { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea' },
@@ -183,7 +190,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
           }}
           truong={[
             { ten: 'luongCoBan', nhan: 'Lương cơ bản (đ)', kieu: 'number', batBuoc: true },
-            { ten: 'mucPhuCap', nhan: 'Phụ cấp (đ)', kieu: 'number' },
+            { ten: 'mucPhuCap', nhan: 'Phụ cấp (đ)', kieu: 'number', batBuoc: true, ghiChu: 'Nhập 0 nếu không có phụ cấp' },
             {
               ten: 'duongDanFileHopDong',
               nhan: 'Đường dẫn file phụ lục',
@@ -192,7 +199,15 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
             },
             { ten: 'lyDo', nhan: 'Lý do điều chỉnh', kieu: 'textarea', batBuoc: true },
           ]}
-          onGui={thucHien('dieuChinh')}
+          onGui={({ lyDo, ...giaTri }) => {
+            // Chỉ gửi trường đã sửa: gửi lại giá trị cũ trên màn hình sẽ ghi đè thay đổi HR khác vừa lưu
+            const thayDoi = Object.fromEntries(
+              Object.entries(giaTri).filter(([ten, v]) =>
+                ten === 'duongDanFileHopDong' ? v.trim() !== (hopDong[ten] ?? '') : Number(v) !== Number(hopDong[ten]),
+              ),
+            );
+            return thucHien('dieuChinh')({ ...thayDoi, lyDo });
+          }}
           onDong={() => setThaoTac(null)}
         />
       )}
@@ -200,7 +215,7 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
         <HopThoaiLapHopDong
           nhanVien={{ id: hopDong.nhanVienId, hoVaTen: hopDong.hoVaTen, trangThaiLamViec: hopDong.trangThaiLamViec }}
           giaTriKhoiTao={{
-            loaiHopDong: hopDong.loaiHopDong === 'THU_VIEC' ? 'XAC_DINH_THOI_HAN' : 'KHONG_XAC_DINH_THOI_HAN',
+            loaiHopDong: hopDong.loaiHopDong === 'THU_VIEC' && hopDong.conLuotKyXacDinh ? 'XAC_DINH_THOI_HAN' : 'KHONG_XAC_DINH_THOI_HAN',
             ngayBatDau: hopDong.ngayKetThuc
               ? new Date(new Date(`${hopDong.ngayKetThuc}T00:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10)
               : '',
@@ -209,22 +224,25 @@ export function HopThoaiChiTietHopDong({ hopDongId, onDong, onThayDoi, canhBaoBa
             lyDo: `Ký tiếp hợp đồng ${hopDong.maHopDong}`,
           }}
           onDong={() => setThaoTac(null)}
-          onDaTao={() => {
+          onDaTao={(hopDongMoi) => {
             setThaoTac(null);
-            onThayDoi?.();
-            onDong();
+            onDaKyTiep?.(hopDongMoi);
           }}
         />
       )}
-      {thaoTac === 'chamDut' && (
+      {(thaoTac === 'chamDut' || thaoTac === 'suaNgayChamDut') && (
         <HopThoaiBieuMau
-          tieuDe="Chấm dứt hợp đồng"
-          moTa="Hợp đồng chấm dứt sẽ không thể mở lại. Trạng thái lao động của nhân viên đổi riêng ở hồ sơ nhân sự."
+          tieuDe={thaoTac === 'chamDut' ? 'Chấm dứt hợp đồng' : 'Sửa ngày chấm dứt'}
+          moTa={
+            thaoTac === 'chamDut'
+              ? 'Hợp đồng chấm dứt sẽ không thể mở lại, chỉ sửa được ngày khi ngày chấm dứt chưa tới. Trạng thái lao động của nhân viên đổi riêng ở hồ sơ nhân sự. Đơn phương chấm dứt phải báo trước: 45 ngày (không xác định thời hạn), 30 ngày (12-36 tháng), 3 ngày làm việc (dưới 12 tháng).'
+              : `Ngày chấm dứt hiện tại: ${dinhDangNgay(hopDong.ngayKetThuc)}. Chỉ sửa được khi ngày này chưa tới.`
+          }
           truong={[
             { ten: 'ngayChamDut', nhan: 'Ngày chấm dứt', kieu: 'date', batBuoc: true },
             { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', batBuoc: true },
           ]}
-          nhanNutGui="Chấm dứt"
+          nhanNutGui={thaoTac === 'chamDut' ? 'Chấm dứt' : 'Lưu'}
           onGui={thucHien('chamDut')}
           onDong={() => setThaoTac(null)}
         />
@@ -284,7 +302,7 @@ export function HopThoaiLapHopDong({ nhanVien, giaTriKhoiTao = {}, onDong, onDaT
   return (
     <HopThoaiBieuMau
       tieuDe={nhanVien ? `Lập hợp đồng cho ${nhanVien.hoVaTen}` : 'Lập hợp đồng'}
-      moTa="Thử việc tối đa 180 ngày; xác định thời hạn tối đa 36 tháng. Không được chồng thời gian với hợp đồng đang hiệu lực."
+      moTa="Thử việc tối đa 180 ngày; xác định thời hạn tối đa 36 tháng và ký tối đa 2 lần (tính cả gia hạn). Không được chồng thời gian với hợp đồng đang hiệu lực."
       truong={truong}
       giaTriBanDau={{ chuyenChinhThuc: macDinhChuyenChinhThuc, ...giaTriKhoiTao }}
       nhanNutGui="Lập hợp đồng"

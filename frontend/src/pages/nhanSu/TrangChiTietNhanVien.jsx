@@ -29,7 +29,8 @@ function nhacNghiViec({ trangThaiLamViec, lyDo }) {
   if (!lyDo.trim()) return { loai: 'canhBao', noiDung: 'Vui lòng nhập lý do nghỉ việc.', khoaGui: true };
   return {
     loai: 'canhBao',
-    noiDung: 'Nghỉ việc có hiệu lực từ hôm nay. Nếu ngày nghỉ khác hôm nay, hãy chấm dứt hợp đồng với đúng ngày đó trước.',
+    noiDung:
+      'Nghỉ việc có hiệu lực từ hôm nay. Nếu đã nghỉ từ trước, hãy chấm dứt hợp đồng với đúng ngày đó rồi mới đổi trạng thái. Nếu ngày nghỉ chưa tới, chỉ chấm dứt hợp đồng với ngày đó và đợi đến ngày mới đổi trạng thái.',
   };
 }
 
@@ -54,6 +55,13 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
   }, [nhanVien.id, chiCuaToi]);
   // Đổi trạng thái lao động có thể chấm dứt hợp đồng ở backend -> tải lại
   useEffect(tai, [tai, nhanVien.trangThaiLamViec]);
+
+  const moHopDongVuaLap = (hd) => {
+    tai();
+    onDaLapHopDong();
+    setCanhBaoTao(hd.canhBao ?? '');
+    setDangXem(hd.id);
+  };
 
   const cotLichSuLuong = [
     { khoa: 'maHopDong', tieuDe: 'Hợp đồng' },
@@ -102,8 +110,10 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
       )}
       {dangXem && (
         <HopThoaiChiTietHopDong
+          key={dangXem}
           hopDongId={dangXem}
           canhBaoBanDau={canhBaoTao}
+          onDaKyTiep={moHopDongVuaLap}
           onDong={() => {
             setDangXem(null);
             setCanhBaoTao('');
@@ -117,10 +127,7 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
           onDong={() => setDangLap(false)}
           onDaTao={(hd) => {
             setDangLap(false);
-            tai();
-            onDaLapHopDong();
-            setCanhBaoTao(hd.canhBao ?? '');
-            setDangXem(hd.id);
+            moHopDongVuaLap(hd);
           }}
         />
       )}
