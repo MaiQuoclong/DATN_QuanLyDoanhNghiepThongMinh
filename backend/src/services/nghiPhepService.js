@@ -369,7 +369,10 @@ async function chayVoiThuLai(congViec) {
 // Tạo đơn CHO_DUYET cho chính mình. phuongThucTao: FORM_GIAO_DIEN (web) | AI_CHAT (Function Calling dùng lại hàm này)
 function kiemTraDuLieuDon(body) {
   if (!body || typeof body !== 'object') throw new LoiUngDung(400, 'Dữ liệu đơn nghỉ phép không hợp lệ');
-  if (!/^[1-9]\d{0,9}$/.test(String(body.loaiNghiPhepId ?? ''))) throw new LoiUngDung(400, 'Loại nghỉ phép phải là số nguyên dương');
+  // Luồng AI không qua kiemTraDuLieu: chặn cả số vượt INT (2147483647) cho thống nhất với middleware
+  const loaiId = String(body.loaiNghiPhepId ?? '');
+  if (!/^[1-9]\d{0,9}$/.test(loaiId) || Number(loaiId) > 2147483647)
+    throw new LoiUngDung(400, 'Loại nghỉ phép phải là số nguyên dương');
   for (const [truong, nhan] of [
     ['ngayBatDau', 'Ngày bắt đầu'],
     ['ngayKetThuc', 'Ngày kết thúc'],

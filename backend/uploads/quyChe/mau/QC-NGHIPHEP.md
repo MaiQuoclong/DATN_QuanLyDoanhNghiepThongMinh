@@ -5,7 +5,7 @@ Mã tài liệu: QC-NGHIPHEP. Quy định về quỹ phép năm, các loại ngh
 ### Điều 1. Quỹ phép năm
 1. Người lao động làm đủ 12 tháng được nghỉ 12 ngày phép năm hưởng nguyên lương (Điều 113 Bộ luật Lao động 2019).
 2. Cứ đủ 05 năm làm việc thì số ngày phép năm được tăng thêm 01 ngày (Điều 114 Bộ luật Lao động 2019). Thâm niên tính đến ngày 01/01 của năm cấp quỹ.
-3. Người lao động vào làm trong năm được tính phép năm theo tỷ lệ số tháng làm việc; tháng vào làm được tính khi làm việc từ 50% số ngày làm việc của tháng trở lên (Điều 66 Nghị định 145/2020/NĐ-CP). Số ngày được làm tròn đến 0,5 ngày.
+3. Người lao động vào làm trong năm được tính phép năm theo tỷ lệ số tháng làm việc; tháng vào làm được tính khi làm việc từ 50% số ngày làm việc của tháng trở lên (Điều 66 Nghị định 145/2020/NĐ-CP). Số ngày được lấy tròn hàng đơn vị, phần thập phân từ 0,5 trở lên được làm tròn lên 01 ngày.
 4. Bộ phận Nhân sự cấp quỹ phép năm cho toàn công ty vào đầu mỗi năm.
 
 ### Điều 2. Các loại nghỉ

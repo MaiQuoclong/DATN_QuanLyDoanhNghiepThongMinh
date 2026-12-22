@@ -149,14 +149,14 @@ INSERT INTO loainghiphep (id, maLoai, tenLoai, soNgayToiDa, coLuong, truVaoQuyPh
 -- 7. Quỹ phép năm trước / hiện tại / năm sau (năm theo CURDATE(); soNgayDaNghi tính lại từ đơn đã duyệt ở mục 10)
 --    Theo utils/tinhNgayNghi.tinhSoNgayPhepNam (BLLĐ 2019 Điều 113-114): vào làm trước năm -> 12 + 1 ngày/5 năm
 --    thâm niên tính tới 01/01; vào làm trong năm -> 12 x số tháng / 12 (tháng vào làm tính khi số ngày làm việc
---    từ ngày vào làm >= 50% ngày làm việc của tháng), làm tròn 0.5. 12 = THAM_SO_NGHI_PHEP.soNgayPhepNamMacDinh.
+--    từ ngày vào làm >= 50% ngày làm việc của tháng), làm tròn hàng đơn vị (NĐ 145/2020 Điều 66). 12 = THAM_SO_NGHI_PHEP.soNgayPhepNamMacDinh.
 --    NV0012 đã nghỉ việc nên không cấp quỹ.
 -- ---------------------------------------------------------------------
 INSERT INTO quyngayphep (nhanVienId, namHieuLuc, tongSoNgayPhep, soNgayDaNghi)
 SELECT nv.id, n.nam,
        IF(nv.ngayVaoLam < MAKEDATE(n.nam, 1),
           12 + FLOOR(TIMESTAMPDIFF(YEAR, nv.ngayVaoLam, MAKEDATE(n.nam, 1)) / 5),
-          ROUND(12 * (12 - MONTH(nv.ngayVaoLam) + (tv.soNgay > 0 AND tv.sauVao * 2 >= tv.soNgay)) / 12 * 2) / 2),
+          ROUND(12 * (12 - MONTH(nv.ngayVaoLam) + (tv.soNgay > 0 AND tv.sauVao * 2 >= tv.soNgay)) / 12)),
        0.0
   FROM nhanvien nv
   CROSS JOIN (SELECT YEAR(CURDATE()) - 1 AS nam UNION ALL SELECT YEAR(CURDATE()) UNION ALL SELECT YEAR(CURDATE()) + 1) n
