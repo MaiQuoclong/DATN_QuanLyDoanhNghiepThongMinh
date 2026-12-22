@@ -43,7 +43,7 @@ Quy trình bổ nhiệm: HR tiếp nhận tờ trình đề xuất, kiểm tra t
 | Xem thông tin ngân hàng | Mình | ✓ | | ✓ | Mình |
 | Thêm nhân viên (sinh `maNhanVien`, tạo tài khoản – transaction) | | | | ✓ | |
 | Sửa hồ sơ | SĐT, địa chỉ, ngân hàng của mình | | | ✓ (trừ mình) | SĐT, địa chỉ, ngân hàng của mình |
-| Đổi trạng thái lao động, điều chuyển | | | | ✓ (ghi nhật ký) | |
+| Đổi trạng thái lao động (nghỉ việc bắt buộc lý do), điều chuyển (trưởng kiêm nhiệm phòng khác vẫn giữ kiêm nhiệm) | | | | ✓ (ghi nhật ký) | |
 | Xuất Excel | | ✓ | PM | ✓ | |
 
 ## 4. Hợp đồng lao động
