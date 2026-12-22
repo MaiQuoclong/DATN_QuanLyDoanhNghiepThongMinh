@@ -1,5 +1,7 @@
 # Ma trận 666 kịch bản kiểm thử toàn diện 5 vai trò (Smart HRM & AI Agent)
 
+> **Đã chuyển sang lưu trữ (2026-12-22).** Nguồn chuẩn hiện tại là [docs/kich-ban-kiem-thu/](../kich-ban-kiem-thu/README.md). Khi chuyển một kịch bản KB-xxx sang mã mới, ghi mã KB cũ ở cột Căn cứ của file module.
+
 - **Ngày lập:** 2026-12-09 (nhánh `feature/qa-666-kich-ban-5-vai-tro`)
 - **Phạm vi:** 5 vai trò (`Admin`, `giamDoc`, `quanLy`, `HR`, `nhanVien`) + `Chưa đăng nhập` + tài khoản kiêm nhiệm (`Admin+HR`, `Admin+quanLy`, `giamDoc+HR`) + tài khoản chưa gắn hồ sơ (`nhanVienId = null`) trên **11 phân hệ** (`M1`..`M11`).
 - **Tổng số kịch bản:** **666** (`KB-001` → `KB-666`).

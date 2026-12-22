@@ -48,9 +48,12 @@ process.stdin.on('end', () => {
       const hopLe =
         /^(backend|ai-service)\/tests\//.test(duongDan) ||
         /^frontend\/src\/.*\.test\.[jt]sx?$/.test(duongDan) ||
+        // Kịch bản kiểm thử (đánh dấu DAT/LOI, ghi kịch bản mới) và spec Playwright E2E giao diện
+        /^docs\/kich-ban-kiem-thu\/[\w-]+\.md$/.test(duongDan) ||
+        /^frontend\/e2e\/[\w./-]+\.spec\.[jt]s$/.test(duongDan) ||
         duongDan === 'docs/progress.md';
       if (!hopLe) {
-        chan(`qa-tester chỉ được ghi file test và docs/progress.md, bị chặn: ${duongDan}. Nếu phát hiện lỗi nghiệp vụ, hãy báo lại thay vì tự sửa.`);
+        chan(`qa-tester chỉ được ghi file test, docs/kich-ban-kiem-thu/*.md, frontend/e2e/*.spec và docs/progress.md, bị chặn: ${duongDan}. Nếu phát hiện lỗi nghiệp vụ, hãy báo lại thay vì tự sửa.`);
       }
     }
     if (tenCongCu === 'Bash') {
@@ -67,11 +70,12 @@ process.stdin.on('end', () => {
         !coNoiLenh &&
         !/--fix|--unsafe-fixes/.test(lenh) &&
         (/^(npm test|npm run test|npx jest|pytest|python -m pytest|git (diff|status))\b/.test(lenh) ||
+          /^npx playwright test\b/.test(lenh) ||
           lenhRuff.test(lenh) ||
           (lenhNpmPrefix.test(lenh) && !lenh.includes('..')));
       if (!hopLe) {
         chan(
-          'qa-tester chỉ được chạy lệnh test (npm test, npx jest, pytest), ruff check (không --fix) hoặc ' +
+          'qa-tester chỉ được chạy lệnh test (npm test, npx jest, pytest, npx playwright test), ruff check (không --fix) hoặc ' +
             'npm --prefix <backend|frontend> test | run lint | run khoiTaoCsdl.',
         );
       }
