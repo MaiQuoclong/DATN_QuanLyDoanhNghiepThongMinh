@@ -21,3 +21,7 @@ backend/uploads/quyChe/*
 
 # Dữ liệu chạy của ai-service (Chroma, SQLite lịch sử chat) - dựng lại bằng script lập chỉ mục
 ai-service/duLieu/
+
+# Báo cáo Playwright E2E
+frontend/playwright-report/
+frontend/test-results/

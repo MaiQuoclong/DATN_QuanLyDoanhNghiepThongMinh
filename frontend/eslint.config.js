@@ -6,7 +6,7 @@ import react from 'eslint-plugin-react';
 import prettier from 'eslint-config-prettier';
 
 export default [
-  { ignores: ['dist/', 'node_modules/'] },
+  { ignores: ['dist/', 'node_modules/', 'playwright-report/', 'test-results/'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],
@@ -28,6 +28,6 @@ export default [
       'prefer-const': 'error',
     },
   },
-  { files: ['vite.config.js', 'tests/**/*.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['vite.config.js', 'playwright.config.js', 'tests/**/*.js', 'e2e/**/*.js'], languageOptions: { globals: { ...globals.node } } },
   prettier,
 ];
