@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Download, FilePlus, RefreshCw, Send, Trash2, Undo2 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import goiApi from '../../services/goiApi';
@@ -6,6 +6,7 @@ import { taiTepTuApi } from '../../utils/taiTepBlob';
 import useThongBao from '../../hooks/useThongBao';
 import useMoKhiCoThamSo from '../../hooks/useMoKhiCoThamSo';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
@@ -35,9 +36,12 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   const [dangXem, setDangXem] = useState(null);
   const [dangSua, setDangSua] = useState(null);
   const [dangTraLai, setDangTraLai] = useState(false);
+  const [dangThuHoi, setDangThuHoi] = useState(false);
   const [dangXoa, setDangXoa] = useState(false);
   const [dangDuyet, setDangDuyet] = useState(false);
   const [dangTinhLai, setDangTinhLai] = useState(false);
+  const lanTaiRef = useRef(0);
+  const { taiLai: taiLaiViecCanChuY } = useViecCanChuYChung() ?? {};
 
   useEffect(() => {
     goiApi
@@ -47,18 +51,41 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
   }, []);
 
   const tai = useCallback(() => {
+    const luot = ++lanTaiRef.current;
     goiApi
       .get(`/bangLuong/${bangId}`, { params: locThamSo({ tuKhoa, phongBanId, trang, kichThuoc: 20 }) })
       .then((kq) => {
+        if (luot !== lanTaiRef.current) return;
         setKetQua(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message));
+      .catch((e) => {
+        if (luot === lanTaiRef.current) baoLoi(e.message);
+      });
   }, [bangId, tuKhoa, phongBanId, trang, baoLoi]);
   useEffect(() => {
     const hen = setTimeout(tai, 300);
-    return () => clearTimeout(hen);
+    return () => {
+      clearTimeout(hen);
+      lanTaiRef.current += 1;
+    };
   }, [tai]);
+
+  const dangXemId = dangXem?.id;
+  const daCoChiTietCong = Boolean(dangXem?.chiTietCong);
+  useEffect(() => {
+    if (!dangXemId || daCoChiTietCong) return;
+    let daHuy = false;
+    goiApi
+      .get(`/phieuLuong/${dangXemId}`)
+      .then((kq) => {
+        if (!daHuy && kq.data) setDangXem((cu) => (cu?.id === dangXemId ? { ...cu, ...kq.data } : cu));
+      })
+      .catch(() => {});
+    return () => {
+      daHuy = true;
+    };
+  }, [dangXemId, daCoChiTietCong]);
 
   const bang = ketQua?.bangLuong;
   const laNhap = bang?.trangThai === 'BAN_NHAP';
@@ -71,6 +98,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
     try {
       const kq = await goiApi.post(`/bangLuong/${bangId}/${hanhDong}`);
       baoThanhCong(kq.message);
+      if (hanhDong === 'guiDuyet' || hanhDong === 'duyet') taiLaiViecCanChuY?.();
       tai();
     } catch (e) {
       baoLoi(e.message);
@@ -162,7 +190,12 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
                 </NutBam>
               </>
             )}
-            {laGiamDoc && bang.trangThai === 'CHO_DUYET' && bang.nguoiLapId !== nhanVienIdCuaToi && (
+            {laHR && bang.trangThai === 'CHO_DUYET' && (
+              <NutBam bienThe="phu" bieuTuong={Undo2} disabled={dangGui} onClick={() => setDangThuHoi(true)}>
+                Thu hồi
+              </NutBam>
+            )}
+            {laGiamDoc && bang.trangThai === 'CHO_DUYET' && bang.duocDuyet && (
               <>
                 <NutBam bienThe="phu" bieuTuong={Undo2} disabled={dangGui} onClick={() => setDangTraLai(true)}>
                   Trả lại
@@ -298,6 +331,22 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
           onDong={() => setDangSua(null)}
         />
       )}
+      {dangThuHoi && (
+        <HopThoaiBieuMau
+          tieuDe={`Thu hồi bảng lương tháng ${kyLuong(bang)}`}
+          moTa="Bảng lương sẽ quay về trạng thái bản nháp để chỉnh sửa và gửi duyệt lại."
+          truong={[{ ten: 'lyDo', nhan: 'Lý do thu hồi', kieu: 'textarea', batBuoc: true }]}
+          nhanNutGui="Thu hồi"
+          onGui={async (giaTri) => {
+            const kq = await goiApi.post(`/bangLuong/${bangId}/thuHoi`, { lyDo: giaTri.lyDo });
+            setDangThuHoi(false);
+            baoThanhCong(kq.message);
+            taiLaiViecCanChuY?.();
+            tai();
+          }}
+          onDong={() => setDangThuHoi(false)}
+        />
+      )}
       {dangTraLai && (
         <HopThoaiBieuMau
           tieuDe={`Trả lại bảng lương tháng ${kyLuong(bang)}`}
@@ -307,6 +356,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
             const kq = await goiApi.post(`/bangLuong/${bangId}/traLai`, { lyDo: giaTri.lyDo });
             setDangTraLai(false);
             baoThanhCong(kq.message);
+            taiLaiViecCanChuY?.();
             tai();
           }}
           onDong={() => setDangTraLai(false)}
@@ -384,6 +434,7 @@ function DanhSachBang({ laHR, onChon, thongBaoBanDau, moLapMacDinh = false, onDa
   const [thangDaChot, setThangDaChot] = useState([]);
   const { loi, baoLoi } = useThongBao();
   const [dangLap, setDangLap] = useState(moLapMacDinh);
+  const lanTaiRef = useRef(0);
 
   useEffect(() => {
     if (moLapMacDinh && laHR) {
@@ -392,21 +443,32 @@ function DanhSachBang({ laHR, onChon, thongBaoBanDau, moLapMacDinh = false, onDa
   }, [moLapMacDinh, laHR, onDaMoLap]);
 
   const tai = useCallback(() => {
+    const luot = ++lanTaiRef.current;
     goiApi
       .get('/bangLuong', { params: locThamSo({ nam }) })
       .then((kq) => {
+        if (luot !== lanTaiRef.current) return;
         setDsBang(kq.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message));
+      .catch((e) => {
+        if (luot === lanTaiRef.current) baoLoi(e.message);
+      });
     // Tháng đã có bảng phải tính trên mọi năm (không theo bộ lọc năm) để hộp thoại Lập bảng không đưa tháng đã lập
     if (laHR)
       goiApi
         .get('/bangLuong')
-        .then((kq) => setThangDaCoBang(kq.data.map((b) => b.thangNam)))
+        .then((kq) => {
+          if (luot === lanTaiRef.current) setThangDaCoBang(kq.data.map((b) => b.thangNam));
+        })
         .catch(() => {});
   }, [nam, baoLoi, laHR]);
-  useEffect(tai, [tai]);
+  useEffect(() => {
+    tai();
+    return () => {
+      lanTaiRef.current += 1;
+    };
+  }, [tai]);
   useEffect(() => {
     if (laHR)
       goiApi
