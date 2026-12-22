@@ -1,13 +1,22 @@
 const LoiUngDung = require('../utils/LoiUngDung');
 const { chayTransaction } = require('../config/ketNoiCsdl');
-const { THAM_SO_CHAM_CONG } = require('../config/thamSoNghiepVu');
-const { HANH_DONG_CHOT_CONG, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, chiTietChotCong, mauTimDoiTrangThai } = require('../utils/mauNhatKy');
+const { THAM_SO_CHAM_CONG, THAM_SO_LAM_THEM } = require('../config/thamSoNghiepVu');
+const {
+  HANH_DONG_CHOT_CONG,
+  HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+  HANH_DONG_TU_CHOI_OT,
+  chiTietChotCong,
+  chiTietDuyetOt,
+  docLyDoTuChoiOt,
+  mauTimDoiTrangThai,
+} = require('../utils/mauNhatKy');
 const chamCongRepository = require('../repositories/chamCongRepository');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const nghiPhepRepository = require('../repositories/nghiPhepRepository');
-const { tinhChiSoCong } = require('../utils/tinhCong');
+const { tinhChiSoCongCoDonNghi } = require('../utils/tinhCong');
+const { laNgayNghiChung } = require('../utils/ngayLe');
 const { congNgay } = require('../utils/tinhNgayNghi');
 // Công chuẩn dùng chung với lương (T2-T6 trừ ngày lễ)
 const { demNgayCongChuan } = require('../utils/tinhLuong');
@@ -17,8 +26,10 @@ const { kiemTraDoiTuong } = require('../middlewares/kiemTraDuLieu');
 const TRANG_THAI_KHONG_CHAM_CONG = ['TAM_NGHI', 'DA_NGHI_VIEC'];
 
 // Ngày/giờ theo giờ Việt Nam cố định (không nhận từ client, không phụ thuộc TZ máy chủ)
-function gioHienTai() {
-  return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+// Lấy ngày và giờ từ cùng một thời điểm: đọc đồng hồ hai lần quanh nửa đêm sẽ ghi 00:00:00 vào ngày hôm trước
+function bayGio() {
+  const [ngay, gio] = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).split(' ');
+  return { ngay, gio };
 }
 const thangCua = (ngay) => ngay.slice(0, 7);
 const chuanHoaGio = (gio) => (gio ? `${gio.slice(0, 5)}:00` : null);
@@ -30,6 +41,7 @@ function tongHopCong(banGhi) {
     soNgayThieuCheckOut: banGhi.filter((b) => !b.gioRa && b.ngayChamCong < ngayHomNay()).length,
     tongGioLamThucTe: lamTron(banGhi.reduce((tong, b) => tong + b.soGioLamThucTe, 0)),
     tongGioLamThem: lamTron(banGhi.reduce((tong, b) => tong + b.soGioLamThemOT, 0)),
+    tongGioLamThemDaDuyet: lamTron(banGhi.reduce((tong, b) => tong + (b.trangThai === 'CHO_DUYET_OT' ? 0 : b.soGioLamThemOT), 0)),
     soLanDiMuon: banGhi.filter((b) => b.diMuon).length,
     soLanVeSom: banGhi.filter((b) => b.veSom).length,
   };
@@ -79,8 +91,7 @@ async function khoaHoSoChamCong(nhanVienId, ketNoi) {
 
 async function layHomNay(nguoiDung) {
   canHoSo(nguoiDung);
-  const ngay = ngayHomNay();
-  const gioMayChu = gioHienTai();
+  const { ngay, gio: gioMayChu } = bayGio();
   const banGhi = await chamCongRepository.layBanGhiTheoNgay(nguoiDung.nhanVienId, ngay);
   // C4.1: khung 00:00-06:00 nếu hôm nay chưa check-in, hôm qua còn ca mở và tháng hôm qua chưa chốt công -> trả về để UI hiện nút chốt ca qua đêm
   let caQuaDemChuaChot = null;
@@ -97,7 +108,7 @@ async function layHomNay(nguoiDung) {
 async function checkIn(nguoiDung) {
   return chayTransaction(async (ketNoi) => {
     const hoSo = await khoaHoSoChamCong(nguoiDung.nhanVienId, ketNoi);
-    const ngay = ngayHomNay();
+    const { ngay, gio: gioVao } = bayGio();
     if (ngay < hoSo.ngayVaoLam) throw new LoiUngDung(409, 'Chưa đến ngày vào làm nên chưa thể chấm công');
     await chanThangDaChot(ngay, ketNoi);
     const donNghiHomNay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, ngay, ketNoi);
@@ -108,9 +119,7 @@ async function checkIn(nguoiDung) {
     }
     const daCo = await chamCongRepository.layBanGhiTheoNgay(hoSo.id, ngay, ketNoi, true);
     if (daCo) throw new LoiUngDung(409, `Hôm nay bạn đã check-in lúc ${daCo.gioVao.slice(0, 5)}`);
-    const gioVao = gioHienTai();
-    const chiSo = tinhChiSoCong(ngay, gioVao, null);
-    if (donNghiHomNay.some((d) => Number(d.soNgayNghi) === 0.5)) chiSo.diMuon = false;
+    const chiSo = tinhChiSoCongCoDonNghi(ngay, gioVao, null, donNghiHomNay);
     const id = await chamCongRepository.themBanGhi(
       {
         nhanVienId: hoSo.id,
@@ -129,8 +138,7 @@ async function checkIn(nguoiDung) {
 async function checkOut(nguoiDung) {
   return chayTransaction(async (ketNoi) => {
     const hoSo = await khoaHoSoChamCong(nguoiDung.nhanVienId, ketNoi);
-    const ngay = ngayHomNay();
-    const gioHienTaiStr = gioHienTai();
+    const { ngay, gio: gioHienTaiStr } = bayGio();
     let ngayChot = ngay;
     let gioRa = gioHienTaiStr;
     let canhBao = null;
@@ -146,18 +154,14 @@ async function checkOut(nguoiDung) {
         ngayChot = homQua;
         gioRa = banGhiHomQua.gioVao > '23:59:00' ? '23:59:59' : '23:59:00';
         canhBao =
-          'Đã chốt giờ ra ngày hôm qua lúc 23:59 (ca hành chính ghi nhận trong ngày đến 23:59). Nếu có OT sau 00:00, vui lòng gửi yêu cầu điều chỉnh công cho ngày hôm nay.';
+          'Đã chốt giờ ra ngày hôm qua lúc 23:59 (ca hành chính ghi nhận trong ngày đến 23:59). Phần làm sau 00:00 hệ thống không tự ghi nhận, vui lòng báo quản lý và HR. Đừng quên check-in khi bắt đầu ca hôm nay.';
       }
     }
     if (!banGhi) throw new LoiUngDung(409, 'Hôm nay bạn chưa check-in');
     if (banGhi.gioRa)
       throw new LoiUngDung(409, `Hôm nay bạn đã check-out lúc ${banGhi.gioRa.slice(0, 5)}, cần sửa giờ thì gửi yêu cầu điều chỉnh`);
-    const chiSo = tinhChiSoCong(ngayChot, banGhi.gioVao, gioRa);
     const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, ngayChot, ketNoi);
-    if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
-      chiSo.diMuon = false;
-      chiSo.veSom = false;
-    }
+    const chiSo = tinhChiSoCongCoDonNghi(ngayChot, banGhi.gioVao, gioRa, donNghiNgay);
     const trangThai = chiSo.soGioLamThemOT > 0 ? 'CHO_DUYET_OT' : banGhi.trangThai;
     await chamCongRepository.capNhatBanGhi(banGhi.id, { gioRa, ...chiSo, trangThai }, ketNoi);
     const kq = await chamCongRepository.layBanGhiTheoId(banGhi.id, ketNoi);
@@ -165,9 +169,20 @@ async function checkOut(nguoiDung) {
   });
 }
 
-async function layCongTheoThang(nhanVienId, thang) {
+// OT bị từ chối: giờ OT về 0, trạng thái HOP_LE nên nhìn như chưa từng làm thêm -> gắn lại lý do từ nhật ký cho chính chủ thấy.
+// Ngày đã điều chỉnh lại sau đó (DA_DIEU_CHINH, CHO_DUYET_OT hoặc có OT đã duyệt) thì không còn áp dụng.
+async function ganLyDoTuChoiOt(items, maNhanVien) {
+  if (!items.some((b) => b.trangThai === 'HOP_LE' && b.gioRa && !b.soGioLamThemOT)) return items;
+  const cacChiTiet = await nhatKyRepository.layChiTietTheoNhanVien(HANH_DONG_TU_CHOI_OT, maNhanVien);
+  const lyDoTheoId = new Map(cacChiTiet.map(docLyDoTuChoiOt).map((d) => [d?.id, d?.lyDo]));
+  return items.map((b) =>
+    b.trangThai === 'HOP_LE' && !b.soGioLamThemOT && lyDoTheoId.has(b.id) ? { ...b, lyDoTuChoiOt: lyDoTheoId.get(b.id) } : b,
+  );
+}
+
+async function layCongTheoThang({ id: nhanVienId, maNhanVien }, thang) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
-  const items = await chamCongRepository.layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay);
+  const items = await ganLyDoTuChoiOt(await chamCongRepository.layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay), maNhanVien);
   const chot = await chamCongRepository.layThongTinChot(thang);
   return {
     thang,
@@ -176,12 +191,13 @@ async function layCongTheoThang(nhanVienId, thang) {
     chot,
     items,
     tongHop: tongHopCong(items),
+    tranLamThemThang: THAM_SO_LAM_THEM.toiDaThang,
   };
 }
 
 async function layCuaToi(nguoiDung, thang = thangCua(ngayHomNay())) {
   canHoSo(nguoiDung);
-  return layCongTheoThang(nguoiDung.nhanVienId, thang);
+  return layCongTheoThang(await nhanVienRepository.layTheoId(nguoiDung.nhanVienId), thang);
 }
 
 // ===================== Bảng công tháng & chốt công =====================
@@ -220,10 +236,31 @@ async function layCongNhanVien(nguoiDung, nhanVienId, thang = thangCua(ngayHomNa
   }
   // Ngoài phạm vi trả 404 như id không tồn tại: không để lộ id nào là hồ sơ có thật
   if (!duocXem) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
+  const cong = await layCongTheoThang(hoSo, thang);
+  const duyetDuocOt = !cong.daChot && (await coQuyenDuyetOt(nguoiDung, hoSo));
+  const xuLyDuocThieuCheckOut =
+    !cong.daChot && Boolean(nguoiDung.nhanVienId) && nguoiDung.vaiTro.includes('HR') && nguoiDung.nhanVienId !== hoSo.id;
   return {
     nhanVien: { id: hoSo.id, maNhanVien: hoSo.maNhanVien, hoVaTen: hoSo.hoVaTen, tenPhongBan: hoSo.tenPhongBan },
-    ...(await layCongTheoThang(hoSo.id, thang)),
+    ...cong,
+    items: cong.items.map((b) => ({
+      ...b,
+      duocDuyetOt: duyetDuocOt && b.trangThai === 'CHO_DUYET_OT',
+      duocXuLyThieuCheckOut: xuLyDuocThieuCheckOut && !b.gioRa && b.ngayChamCong < ngayHomNay(),
+    })),
   };
+}
+
+// Cùng quy tắc với duyetOt (chỉ để giao diện biết dòng nào bấm được; duyetOt vẫn kiểm lại trong transaction)
+async function coQuyenDuyetOt(nguoiDung, hoSo) {
+  if (!nguoiDung.nhanVienId) return false;
+  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  if (nguoiDung.nhanVienId === hoSo.id) {
+    return laGiamDoc && (await nghiPhepRepository.demGiamDocHoatDongKhac(nguoiDung.nhanVienId)) === 0;
+  }
+  if (laGiamDoc) return true;
+  if (!nguoiDung.vaiTro.includes('quanLy')) return false;
+  return (await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId)).includes(hoSo.phongBanId);
 }
 
 function layDanhSachThangDaChot() {
@@ -299,6 +336,7 @@ async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
       }
       throw new LoiUngDung(409, `Tháng ${thang} đã có bảng lương ${bang.maBangLuong}, cần xóa bảng lương nháp trước khi mở chốt công`);
     }
+    if (!lyDoSach) throw new LoiUngDung(400, 'Lý do mở chốt công không được để trống');
     const chiTiet = chiTietChotCong(thang, lyDoSach).slice(0, 1000);
     await nhatKyRepository.themNhatKy(nguoiDung.nguoiDungId, HANH_DONG_CHOT_CONG.MO_CHOT, diaChiIP ?? null, chiTiet, ketNoi);
   });
@@ -308,6 +346,9 @@ async function moChotCong(nguoiDung, thang, diaChiIP, lyDo) {
 // HR xử lý ngày thiếu check-out (tránh dead-end chốt công khi nhân viên nghỉ việc/tạm nghỉ quên check-out)
 async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyDo }, diaChiIP) {
   canHoSo(nguoiDung);
+  // Chuỗi "false" là truthy: không kiểm kiểu thì chốt giờ ra bình thường lại thành 0 giờ công
+  if (typeof khongHopLe !== 'boolean') throw new LoiUngDung(400, 'Đánh dấu không hợp lệ (khongHopLe) phải là true hoặc false');
+  if (!lyDo) throw new LoiUngDung(400, 'Lý do xử lý không được để trống');
   const gioRaChuan = chuanHoaGio(gioRa);
   if (!khongHopLe && !gioRaChuan) {
     throw new LoiUngDung(400, 'Cần nhập giờ ra hoặc chọn đánh dấu không hợp lệ (0 giờ công)');
@@ -332,12 +373,8 @@ async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyD
       capNhat = { gioRa: khoa.gioVao, soGioLamThucTe: 0, soGioLamThemOT: 0, diMuon: khoa.diMuon, veSom: false, trangThai: 'DA_DIEU_CHINH' };
     } else {
       if (gioRaChuan <= khoa.gioVao) throw new LoiUngDung(400, 'Giờ ra phải sau giờ vào');
-      const chiSo = tinhChiSoCong(khoa.ngayChamCong, khoa.gioVao, gioRaChuan);
       const donNghiNgay = await chamCongRepository.layDonNghiDaDuyetTheoNgay(khoa.nhanVienId, khoa.ngayChamCong, ketNoi);
-      if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
-        chiSo.diMuon = false;
-        chiSo.veSom = false;
-      }
+      const chiSo = tinhChiSoCongCoDonNghi(khoa.ngayChamCong, khoa.gioVao, gioRaChuan, donNghiNgay);
       const trangThai = chiSo.soGioLamThemOT > 0 ? 'CHO_DUYET_OT' : 'DA_DIEU_CHINH';
       capNhat = { gioRa: gioRaChuan, ...chiSo, trangThai };
     }
@@ -346,14 +383,28 @@ async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyD
       nguoiDung.nguoiDungId,
       'XU_LY_THIEU_CHECK_OUT',
       diaChiIP ?? null,
-      `BanGhi #${id} (${khoa.ngayChamCong}): ${khongHopLe ? '0h không hợp lệ' : `gioRa=${gioRaChuan}`}${lyDo ? `. ${lyDo.trim()}` : ''}`.slice(
-        0,
-        1000,
-      ),
+      `BanGhi #${id} (${khoa.ngayChamCong}): ${khongHopLe ? '0h không hợp lệ' : `gioRa=${gioRaChuan}`}. ${lyDo}`.slice(0, 1000),
       ketNoi,
     );
   });
   return chamCongRepository.layBanGhiTheoId(id);
+}
+
+// Các trần làm thêm (THAM_SO_LAM_THEM) bị vượt nếu tính cả ngày đang duyệt; gọi sau khi bản ghi đã chuyển sang đã duyệt
+async function timTranLamThemBiVuot({ nhanVienId, ngayChamCong, soGioLamThemOT }, ketNoi) {
+  const ts = THAM_SO_LAM_THEM;
+  const { tuNgay, denNgay } = khoangNgayCuaThang(thangCua(ngayChamCong));
+  const nam = ngayChamCong.slice(0, 4);
+  const gioThang = await chamCongRepository.tongGioOtDaDuyet(nhanVienId, tuNgay, denNgay, ketNoi);
+  const gioNam = await chamCongRepository.tongGioOtDaDuyet(nhanVienId, `${nam}-01-01`, `${nam}-12-31`, ketNoi);
+  const tranNgay = laNgayNghiChung(ngayChamCong) ? ts.toiDaNgayNghi : ts.toiDaNgayThuong;
+  return [
+    [`trong ngày ${soGioLamThemOT}/${tranNgay} giờ`, soGioLamThemOT > tranNgay],
+    [`trong tháng ${gioThang}/${ts.toiDaThang} giờ`, gioThang > ts.toiDaThang],
+    [`trong năm ${gioNam}/${ts.toiDaNam} giờ`, gioNam > ts.toiDaNam],
+  ]
+    .filter(([, vuot]) => vuot)
+    .map(([noiDung]) => noiDung);
 }
 
 // Duyệt / từ chối làm thêm giờ (OT): giamDoc toàn công ty, quanLy phòng mình, không tự duyệt
@@ -361,13 +412,14 @@ async function xuLyThieuCheckOut(nguoiDung, id, { gioRa, khongHopLe = false, lyD
 async function duyetOt(nguoiDung, id, { chapNhan, lyDo }, diaChiIP) {
   canHoSo(nguoiDung);
   if (typeof chapNhan !== 'boolean') throw new LoiUngDung(400, 'Thiếu quyết định duyệt OT (chapNhan: true/false)');
+  if (!chapNhan && !lyDo) throw new LoiUngDung(400, 'Cần nhập lý do khi từ chối làm thêm giờ');
   const banGhiBanDau = await chamCongRepository.layBanGhiTheoId(id);
   if (!banGhiBanDau) throw new LoiUngDung(404, 'Không tìm thấy bản ghi chấm công');
   const laCuaMinh = banGhiBanDau.nhanVienId === nguoiDung.nhanVienId;
   if (laCuaMinh && !nguoiDung.vaiTro.includes('giamDoc')) {
     throw new LoiUngDung(403, 'Không được tự duyệt làm thêm giờ của chính mình');
   }
-  await chayTransaction(async (ketNoi) => {
+  const canhBao = await chayTransaction(async (ketNoi) => {
     const hoSo = await khoaNhanVienTonTai(banGhiBanDau.nhanVienId, ketNoi);
     const banGhi = await chamCongRepository.layBanGhiTheoId(id, ketNoi);
     if (!banGhi) throw new LoiUngDung(404, 'Không tìm thấy bản ghi chấm công');
@@ -394,19 +446,31 @@ async function duyetOt(nguoiDung, id, { chapNhan, lyDo }, diaChiIP) {
     }
     const capNhat = chapNhan ? { trangThai: 'HOP_LE' } : { soGioLamThemOT: 0, trangThai: 'HOP_LE' };
     await chamCongRepository.capNhatBanGhi(id, capNhat, ketNoi);
+    const vuotTran = chapNhan ? await timTranLamThemBiVuot(khoa, ketNoi) : [];
+    const ghiChuVuotTran = vuotTran.length ? ` [vượt trần: ${vuotTran.join('; ')}]` : '';
     const ghiChuTuDuyet = tuDuyetGiamDocDuyNhat ? ' (tự duyệt: không còn giám đốc khác)' : '';
     await nhatKyRepository.themNhatKy(
       nguoiDung.nguoiDungId,
-      chapNhan ? 'DUYET_OT' : 'TU_CHOI_OT',
+      chapNhan ? 'DUYET_OT' : HANH_DONG_TU_CHOI_OT,
       diaChiIP ?? null,
-      `BanGhi #${id} (${hoSo.maNhanVien}, ${khoa.ngayChamCong}, ${khoa.soGioLamThemOT}h)${ghiChuTuDuyet}${lyDo ? `. ${lyDo.trim()}` : ''}`.slice(
-        0,
-        1000,
-      ),
+      chiTietDuyetOt(id, hoSo.maNhanVien, khoa.ngayChamCong, khoa.soGioLamThemOT, `${ghiChuTuDuyet}${ghiChuVuotTran}`, lyDo).slice(0, 1000),
       ketNoi,
     );
+    return vuotTran.length ? `Đã duyệt nhưng vượt trần làm thêm giờ (Điều 107 Bộ luật Lao động 2019): ${vuotTran.join('; ')}` : null;
   });
-  return chamCongRepository.layBanGhiTheoId(id);
+  const kq = await chamCongRepository.layBanGhiTheoId(id);
+  return canhBao ? { ...kq, canhBao } : kq;
+}
+
+// OT của người dùng duyệt được: giamDoc toàn công ty, quanLy phòng mình; của mình thì chỉ giamDoc duy nhất còn hoạt động
+// (cùng quy tắc duyetOt). Trả số ngày OT chờ duyệt và tháng cũ nhất để chuông mở đúng tháng.
+async function demOtChoDuyet(nguoiDung) {
+  const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
+  const duocTuDuyet = laGiamDoc && (await nghiPhepRepository.demGiamDocHoatDongKhac(nguoiDung.nhanVienId)) === 0;
+  return chamCongRepository.demOtChoDuyet({
+    phamViPhongBanIds: laGiamDoc ? null : await phongBanRepository.layPhongBanQuanLy(nguoiDung.nhanVienId),
+    boQuaNhanVienId: duocTuDuyet ? null : nguoiDung.nhanVienId,
+  });
 }
 
 // ===================== Yêu cầu điều chỉnh công =====================
@@ -448,9 +512,9 @@ async function taoYeuCau(nguoiDung, duLieu) {
   const gioVao = chuanHoaGio(gioVaoDeXuat);
   const gioRa = chuanHoaGio(gioRaDeXuat);
   if (!gioVao && !gioRa) throw new LoiUngDung(400, 'Cần đề xuất ít nhất giờ vào hoặc giờ ra');
-  const homNay = ngayHomNay();
+  const { ngay: homNay, gio: gioMayChu } = bayGio();
   if (ngayCanDieuChinh > homNay) throw new LoiUngDung(400, 'Không thể điều chỉnh công cho ngày trong tương lai');
-  if (ngayCanDieuChinh === homNay && [gioVao, gioRa].some((gio) => gio && gio > gioHienTai())) {
+  if (ngayCanDieuChinh === homNay && [gioVao, gioRa].some((gio) => gio && gio > gioMayChu)) {
     throw new LoiUngDung(400, 'Giờ đề xuất không được sau thời điểm hiện tại');
   }
 
@@ -588,11 +652,7 @@ async function duyetYeuCau(nguoiDung, id, diaChiIP) {
       throw new LoiUngDung(409, 'Điều chỉnh công cho ngày trước hôm nay cần có đủ giờ vào và giờ ra');
     }
     if (gioRa && gioRa <= gioVao) throw new LoiUngDung(409, 'Sau khi điều chỉnh giờ ra không sau giờ vào, không thể duyệt');
-    const chiSo = tinhChiSoCong(yeuCau.ngayCanDieuChinh, gioVao, gioRa);
-    if (donNghiNgay.some((d) => Number(d.soNgayNghi) === 0.5) && chiSo.soGioLamThucTe >= 3.5) {
-      chiSo.diMuon = false;
-      chiSo.veSom = false;
-    }
+    const chiSo = tinhChiSoCongCoDonNghi(yeuCau.ngayCanDieuChinh, gioVao, gioRa, donNghiNgay);
     const trangThai = chiSo.soGioLamThemOT > 0 ? 'CHO_DUYET_OT' : 'DA_DIEU_CHINH';
     const truong = { gioVao, gioRa, ...chiSo, trangThai };
     let banGhiId = banGhi?.id;
@@ -686,6 +746,7 @@ module.exports = {
   layYeuCauCuaToi,
   layDanhSachYeuCau,
   demYeuCauChoDuyet,
+  demOtChoDuyet,
   duyetYeuCau,
   tuChoiYeuCau,
   huyYeuCau,

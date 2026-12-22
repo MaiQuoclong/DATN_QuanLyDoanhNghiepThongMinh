@@ -45,6 +45,17 @@ function chiTietChotCong(thang, lyDo) {
   return lyDo ? `${thang} - ${lyDo}` : thang;
 }
 
+// Duyệt / từ chối OT: "BanGhi #<id> (<maNhanVien>, <ngay>, <gio>h)<ghiChu>[. <lyDo>]"; từ chối không có ghiChu
+// nên lý do đọc lại được để báo cho nhân viên (schema không có cột lý do từ chối OT).
+const HANH_DONG_TU_CHOI_OT = 'TU_CHOI_OT';
+function chiTietDuyetOt(id, maNhanVien, ngay, soGio, ghiChu, lyDo) {
+  return `BanGhi #${id} (${maNhanVien}, ${ngay}, ${soGio}h)${ghiChu}${lyDo ? `. ${lyDo}` : ''}`;
+}
+function docLyDoTuChoiOt(chiTiet) {
+  const khop = /^BanGhi #(\d+) \([^)]*\)\. ([\s\S]+)$/.exec(chiTiet ?? '');
+  return khop ? { id: Number(khop[1]), lyDo: khop[2] } : null;
+}
+
 // C3.4: Đổi trạng thái làm việc: "<maNhanVien>: <tu> -> <sang>[<ghiChu>]"
 const mauTimDoiTrangThai = (maNhanVien) => `${maNhanVien}: `;
 function tienToDoiTrangThai(maNhanVien, tu, sang) {
@@ -61,6 +72,9 @@ module.exports = {
   HANH_DONG_LAP_BANG_LUONG,
   HANH_DONG_CHOT_CONG,
   HANH_DONG_DOI_TRANG_THAI_LAM_VIEC,
+  HANH_DONG_TU_CHOI_OT,
+  chiTietDuyetOt,
+  docLyDoTuChoiOt,
   DUOI_TIM_HOP_DONG,
   DO_DAI_MA_THANG,
   chiTietHopDong,

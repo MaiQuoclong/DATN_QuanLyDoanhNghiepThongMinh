@@ -44,4 +44,14 @@ function tinhChiSoCong(ngay, gioVao, gioRa) {
   return ketQua;
 }
 
-module.exports = { tinhChiSoCong, laCuoiTuan, doiPhut };
+// Nghỉ nửa ngày đã duyệt: chưa check-out thì không tính đi muộn; đã check-out và làm đủ nửa ca thì bỏ cả đi muộn lẫn về sớm.
+// donNghiTrongNgay: các đơn DA_DUYET của ngày đó [{ soNgayNghi }]
+const SO_GIO_NUA_CA = 3.5;
+function tinhChiSoCongCoDonNghi(ngay, gioVao, gioRa, donNghiTrongNgay) {
+  const chiSo = tinhChiSoCong(ngay, gioVao, gioRa);
+  if (!donNghiTrongNgay.some((d) => Number(d.soNgayNghi) === 0.5)) return chiSo;
+  if (!gioRa) return { ...chiSo, diMuon: false };
+  return chiSo.soGioLamThucTe >= SO_GIO_NUA_CA ? { ...chiSo, diMuon: false, veSom: false } : chiSo;
+}
+
+module.exports = { tinhChiSoCong, tinhChiSoCongCoDonNghi, laCuoiTuan, doiPhut };

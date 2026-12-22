@@ -292,6 +292,8 @@ async function lapBang(nguoiDung, thang, diaChiIP) {
   const [nam, soThang] = thang.split('-').map(Number);
   const maBangLuong = `BL${nam}-${String(soThang).padStart(2, '0')}`;
   const id = await chayTransaction(async (ketNoi) => {
+    // Khóa nhân viên như chốt / mở chốt công: không để tháng bị mở chốt giữa lúc đang lập bảng (CCG-C-31)
+    await chamCongRepository.khoaTatCaNhanVien(ketNoi);
     await khoaHopDongTheoThang(thang, ketNoi); // trước mọi câu đọc thường (xem sinhPhieu)
     // Lỗi 1 (rà soát đợt 2): kiểm tra chốt công ngay sau khóa hợp đồng để bảo toàn snapshot REPEATABLE READ và chặn tháng chưa chốt
     await chanThangChuaChot(thang, ketNoi);

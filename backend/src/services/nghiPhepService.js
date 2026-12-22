@@ -7,7 +7,7 @@ const nhanVienRepository = require('../repositories/nhanVienRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
 const nhatKyRepository = require('../repositories/nhatKyRepository');
 const { congNgay, layNgayLamViec, tinhSoNgayNghi, layCacThang, tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
-const { tinhChiSoCong } = require('../utils/tinhCong');
+const { tinhChiSoCongCoDonNghi } = require('../utils/tinhCong');
 const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
@@ -625,6 +625,15 @@ async function traVeSauXuLy(nguoiDung, id) {
   return themThongTinDuyet(nguoiDung, await nghiPhepRepository.layDonTheoId(id), await phongBanRepository.layCayPhongBan());
 }
 
+// Tính lại cờ đi muộn/về sớm của ngày đã chấm công theo các đơn nghỉ đang DA_DUYET (gọi sau khi đổi trạng thái đơn)
+async function tinhLaiDiMuonVeSom(nhanVienId, ngay, ketNoi) {
+  const banGhi = await chamCongRepository.layBanGhiTheoNgay(nhanVienId, ngay, ketNoi, true);
+  if (!banGhi?.gioVao) return;
+  const donNghi = await chamCongRepository.layDonNghiDaDuyetTheoNgay(nhanVienId, ngay, ketNoi);
+  const { diMuon, veSom } = tinhChiSoCongCoDonNghi(ngay, banGhi.gioVao, banGhi.gioRa, donNghi);
+  await chamCongRepository.capNhatBanGhi(banGhi.id, { diMuon, veSom }, ketNoi);
+}
+
 // Duyệt (transaction): đơn DA_DUYET + cộng quyngayphep.soNgayDaNghi nếu loại trừ quỹ phép năm
 async function duyetDon(nguoiDungGoc, id, diaChiIP) {
   const nguoiDung = await kemQuyenTuDuyet(nguoiDungGoc);
@@ -669,6 +678,8 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
         await nghiPhepRepository.congNgayDaNghi(quy.id, donKhoa.soNgayNghi, ketNoi);
       }
       await nghiPhepRepository.capNhatTrangThaiDon(id, { trangThai: 'DA_DUYET', nguoiDuyetId: nguoiDung.nhanVienId }, ketNoi);
+      // Đơn nửa ngày duyệt sau khi đã chấm công: gỡ cờ đi muộn/về sớm của buổi nghỉ
+      if (laNuaNgay) await tinhLaiDiMuonVeSom(hoSo.id, donKhoa.ngayBatDau, ketNoi);
       await nhatKyRepository.themNhatKy(
         nguoiDung.nguoiDungId,
         'DUYET_DON_NGHI_PHEP',
@@ -766,16 +777,7 @@ async function huyDonDaDuyet(nguoiDung, id, body, diaChiIP) {
         ketNoi,
       );
       // Lỗi 4 (rà soát đợt 2): hủy đơn nghỉ nửa ngày đã duyệt -> tính lại cờ diMuon/veSom trên bản ghi chấm công cùng ngày
-      if (Number(donKhoa.soNgayNghi) === 0.5) {
-        const banGhi = await chamCongRepository.layBanGhiTheoNgay(hoSo.id, donKhoa.ngayBatDau, ketNoi, true);
-        if (banGhi && banGhi.gioVao) {
-          const donConLai = await chamCongRepository.layDonNghiDaDuyetTheoNgay(hoSo.id, donKhoa.ngayBatDau, ketNoi);
-          if (!donConLai.some((d) => Number(d.soNgayNghi) === 0.5)) {
-            const chiSo = tinhChiSoCong(banGhi.ngayChamCong, banGhi.gioVao, banGhi.gioRa);
-            await chamCongRepository.capNhatBanGhi(banGhi.id, { diMuon: chiSo.diMuon, veSom: chiSo.veSom }, ketNoi);
-          }
-        }
-      }
+      if (Number(donKhoa.soNgayNghi) === 0.5) await tinhLaiDiMuonVeSom(hoSo.id, donKhoa.ngayBatDau, ketNoi);
       await nhatKyRepository.themNhatKy(
         nguoiDung.nguoiDungId,
         'HUY_DON_NGHI_PHEP_DA_DUYET',

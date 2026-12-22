@@ -37,11 +37,20 @@ function themDieuKienPhamVi(dieuKien, thamSo, { phamViPhongBanIds, phongBanId, t
 
 // ===================== Bản ghi chấm công =====================
 
+// khoa = true: khóa bản ghi nếu đã có. Tìm id trước rồi khóa theo khóa chính: FOR UPDATE trên ngày CHƯA có bản ghi tạo
+// khóa khoảng trống, nhiều người check-in cùng lúc sẽ deadlock lẫn nhau (CCG-C-30). Nơi gọi phải khóa dòng nhân viên trước
+// nên không ai chen thêm bản ghi cho người này; UNIQUE (nhanVienId, ngayChamCong) là lớp chặn cuối.
 async function layBanGhiTheoNgay(nhanVienId, ngay, ketNoi = pool, khoa = false) {
-  const [dong] = await ketNoi.execute(
-    `SELECT ${COT_BAN_GHI} FROM banghichamcong WHERE nhanVienId = ? AND ngayChamCong = ?${khoa ? ' FOR UPDATE' : ''}`,
-    [nhanVienId, ngay],
-  );
+  if (khoa) {
+    const [coSan] = await ketNoi.execute('SELECT id FROM banghichamcong WHERE nhanVienId = ? AND ngayChamCong = ?', [nhanVienId, ngay]);
+    if (!coSan[0]) return null;
+    const [dongKhoa] = await ketNoi.execute(`SELECT ${COT_BAN_GHI} FROM banghichamcong WHERE id = ? FOR UPDATE`, [coSan[0].id]);
+    return chuanHoaBanGhi(dongKhoa[0]);
+  }
+  const [dong] = await ketNoi.execute(`SELECT ${COT_BAN_GHI} FROM banghichamcong WHERE nhanVienId = ? AND ngayChamCong = ?`, [
+    nhanVienId,
+    ngay,
+  ]);
   return chuanHoaBanGhi(dong[0]);
 }
 
@@ -199,6 +208,37 @@ async function demNgayChoDuyetOtTrongKhoang(tuNgay, denNgay, ketNoi) {
     [tuNgay, denNgay],
   );
   return Number(dong.soLuong);
+}
+
+// Tổng giờ làm thêm đã duyệt trong khoảng (đối chiếu trần Điều 107)
+async function tongGioOtDaDuyet(nhanVienId, tuNgay, denNgay, ketNoi) {
+  const [[dong]] = await ketNoi.execute(
+    `SELECT COALESCE(SUM(soGioLamThemOT), 0) AS tong FROM banghichamcong
+      WHERE nhanVienId = ? AND trangThai <> 'CHO_DUYET_OT' AND ngayChamCong BETWEEN ? AND ?`,
+    [nhanVienId, tuNgay, denNgay],
+  );
+  return Number(dong.tong);
+}
+
+// Số ngày OT chờ duyệt trong phạm vi + tháng cũ nhất 'YYYY-MM' (null khi không có)
+async function demOtChoDuyet({ phamViPhongBanIds, boQuaNhanVienId }) {
+  if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { soLuong: 0, thangCuNhat: null };
+  const dieuKien = ["cc.trangThai = 'CHO_DUYET_OT'"];
+  const thamSo = [];
+  if (boQuaNhanVienId) {
+    dieuKien.push('cc.nhanVienId <> ?');
+    thamSo.push(boQuaNhanVienId);
+  }
+  themDieuKienPhamVi(dieuKien, thamSo, { phamViPhongBanIds });
+  const [[dong]] = await pool.query(
+    `SELECT COUNT(*) AS soLuong, DATE_FORMAT(MIN(cc.ngayChamCong), '%Y-%m') AS thangCuNhat
+       FROM banghichamcong cc
+       JOIN nhanvien nv ON nv.id = cc.nhanVienId
+       JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId
+      WHERE ${dieuKien.join(' AND ')}`,
+    thamSo,
+  );
+  return { soLuong: Number(dong.soLuong), thangCuNhat: dong.thangCuNhat };
 }
 
 async function layDonNghiDaDuyetTheoNgay(nhanVienId, ngay, ketNoi = pool) {
@@ -384,6 +424,8 @@ module.exports = {
   khoaYeuCau,
   demNgayThieuCheckOutTrongKhoang,
   demNgayChoDuyetOtTrongKhoang,
+  tongGioOtDaDuyet,
+  demOtChoDuyet,
   layDonNghiDaDuyetTheoNgay,
   coBanGhiChamCongTrongKhoang,
   coBangLuongThang,

@@ -178,6 +178,16 @@ async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool,
   return dong[0] ?? null;
 }
 
+// Chi tiết các nhật ký của một hành động liên quan một nhân viên ("(<maNhanVien>, "), cũ trước mới sau
+async function layChiTietTheoNhanVien(hanhDong, maNhanVien, ketNoi = pool) {
+  const ma = String(maNhanVien).replace(/[\\%_]/g, '\\$&');
+  const [dong] = await ketNoi.execute('SELECT chiTiet FROM nhatkyhethong WHERE hanhDong = ? AND chiTiet LIKE ? ORDER BY id', [
+    hanhDong,
+    `%(${ma}, %`,
+  ]);
+  return dong.map((d) => d.chiTiet);
+}
+
 // Thời điểm nghỉ việc gần nhất của nhân viên ('YYYY-MM-DD HH:mm:ss', null nếu chưa từng nghỉ việc): tách các đợt làm việc khi tái tuyển.
 // Schema không có cột ngày nghỉ việc nên suy ra từ nhật ký đổi trạng thái.
 async function layThoiDiemNghiViecGanNhat(maNhanVien, ketNoi = pool) {
@@ -200,6 +210,7 @@ module.exports = {
   demDangNhapThatBaiGanDay,
   layHanhDongGanNhat,
   layChiTietHanhDongGanNhat,
+  layChiTietTheoNhanVien,
   layDanhSachNhatKy,
   ghiDangXuatPhien,
   daDangXuatPhien,

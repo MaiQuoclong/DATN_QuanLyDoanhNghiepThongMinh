@@ -21,10 +21,10 @@ function layNgay(giaTri, nhan) {
   return giaTri;
 }
 
-// Tháng dạng YYYY-MM (01-12)
+// Tháng dạng YYYY-MM (01-12), năm 2000-2100 như API ngày lễ: năm ngoài khoảng làm phép tính lịch âm lỗi 500
 function layThang(giaTri, macDinh, nhan = 'Tháng') {
   if (giaTri === undefined || giaTri === '') return macDinh;
-  if (typeof giaTri !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(giaTri)) {
+  if (typeof giaTri !== 'string' || !/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(giaTri)) {
     throw new LoiUngDung(400, `${nhan} phải có dạng YYYY-MM`);
   }
   return giaTri;
