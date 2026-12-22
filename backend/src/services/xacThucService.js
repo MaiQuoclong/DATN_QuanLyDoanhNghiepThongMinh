@@ -52,7 +52,7 @@ async function kyToken(thongTin) {
 
 function thongBaoHetHanMatKhauTam(laTaoMoiTaiKhoan) {
   return laTaoMoiTaiKhoan
-    ? 'Mật khẩu tạm đã hết hạn (quá 72 giờ kể từ ngày vào làm), vui lòng liên hệ HR hoặc Admin để cấp lại'
+    ? 'Mật khẩu tạm đã hết hạn (quá 72 giờ kể từ ngày vào làm hoặc quá 7 ngày kể từ lúc cấp), vui lòng liên hệ HR hoặc Admin để cấp lại'
     : 'Mật khẩu tạm đã hết hạn (quá 24 giờ), vui lòng liên hệ HR hoặc Admin để cấp lại';
 }
 

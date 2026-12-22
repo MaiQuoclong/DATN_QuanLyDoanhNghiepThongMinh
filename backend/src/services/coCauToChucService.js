@@ -84,13 +84,17 @@ async function khoaPhongBanHoacLoi(id, ketNoi) {
 
 // Luồng có thể gỡ trưởng bộ phận (bổ nhiệm thay, miễn nhiệm, ngừng phòng) sẽ khóa thêm các phòng trưởng cũ đang làm trưởng
 // (thuHoiQuanLyNeuHetPhong). Khóa trước tất cả theo id tăng dần rồi mới khóa nhanvien/nguoidung; trưởng đổi giữa chừng -> 409.
-async function khoaPhongBanVaPhongCuaTruong(phongBanId, ketNoi) {
-  const truoc = await phongBanRepository.layPhongBanTheoId(phongBanId);
-  if (!truoc) throw new LoiUngDung(404, 'Không tìm thấy phòng ban');
-  const phongCuaTruong = truoc.truongBoPhanId ? await phongBanRepository.layIdPhongBanLamTruong(truoc.truongBoPhanId) : [];
+const docTruocPhongBan = (phongBanId) => async (ketNoi) => {
+  const phongBan = await phongBanRepository.layPhongBanTheoId(phongBanId, ketNoi);
+  if (!phongBan) throw new LoiUngDung(404, 'Không tìm thấy phòng ban');
+  const { truongBoPhanId } = phongBan;
+  return { truongBoPhanId, phongCuaTruong: truongBoPhanId ? await phongBanRepository.layIdPhongBanLamTruong(truongBoPhanId, ketNoi) : [] };
+};
+
+async function khoaPhongBanVaPhongCuaTruong(phongBanId, { truongBoPhanId, phongCuaTruong }, ketNoi) {
   await phongBanRepository.khoaCacPhongBan([phongBanId, ...phongCuaTruong], ketNoi);
   const phongBan = await khoaPhongBanHoacLoi(phongBanId, ketNoi);
-  if (phongBan.truongBoPhanId !== truoc.truongBoPhanId) {
+  if (phongBan.truongBoPhanId !== truongBoPhanId) {
     throw new LoiUngDung(409, 'Trưởng bộ phận vừa được người khác thay đổi, vui lòng tải lại và thử lại');
   }
   return phongBan;
@@ -162,8 +166,8 @@ async function suaPhongBan(nguoiDung, id, body, diaChiIP) {
 // Ngừng: không còn nhân viên đang làm và không còn phòng con hoạt động; tự miễn nhiệm trưởng bộ phận.
 // Kích hoạt lại: phòng ban cha (nếu có) phải đang hoạt động.
 async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
-  await chayTransaction(async (ketNoi) => {
-    const phongBan = await khoaPhongBanVaPhongCuaTruong(id, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const phongBan = await khoaPhongBanVaPhongCuaTruong(id, truoc, ketNoi);
     if (phongBan.trangThai === trangThai) throw new LoiUngDung(400, 'Phòng ban đã ở trạng thái này');
     const truong = { trangThai };
     if (trangThai === 'NGUNG_HOAT_DONG') {
@@ -193,7 +197,7 @@ async function doiTrangThaiPhongBan(nguoiDung, id, trangThai, diaChiIP) {
     }
     const hanhDong = trangThai === 'NGUNG_HOAT_DONG' ? 'NGUNG_PHONG_BAN' : 'KICH_HOAT_PHONG_BAN';
     await themNhatKy(nguoiDung.nguoiDungId, hanhDong, diaChiIP, phongBan.maPhongBan, ketNoi);
-  });
+  }, docTruocPhongBan(id));
   return layChiTietPhongBan(nguoiDung.vaiTro, id);
 }
 
@@ -248,8 +252,8 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, 
   const nvId = Number(nhanVienId);
   if (nguoiDung.nhanVienId === nvId) throw new LoiUngDung(403, 'Không được tự bổ nhiệm chính mình');
   let canhBao = null;
-  await chayTransaction(async (ketNoi) => {
-    const phongBan = await khoaPhongBanVaPhongCuaTruong(phongBanId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const phongBan = await khoaPhongBanVaPhongCuaTruong(phongBanId, truoc, ketNoi);
     if (phongBan.trangThai !== 'DANG_HOAT_DONG') throw new LoiUngDung(409, 'Phòng ban đã ngừng hoạt động');
     if (phongBan.truongBoPhanId === nvId) throw new LoiUngDung(400, 'Nhân viên đã là trưởng bộ phận này');
     if (!(await nhanVienRepository.khoaNhanVien(nvId, ketNoi))) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
@@ -286,13 +290,13 @@ async function boNhiemTruongBoPhan(nguoiDung, phongBanId, nhanVienId, diaChiIP, 
     const ghiChuThay = phongBan.truongBoPhanId ? ` (thay ${await moTaNhanVien(phongBan.truongBoPhanId, ketNoi)})` : '';
     const chiTiet = `${phongBan.maPhongBan}: ${nhanVien.maNhanVien} - ${nhanVien.hoVaTen}${ghiChuThuViec}${ghiChuKiemNhiem}${ghiChuThay}`;
     await themNhatKy(nguoiDung.nguoiDungId, 'BO_NHIEM_TRUONG_BO_PHAN', diaChiIP, chiTiet, ketNoi);
-  });
+  }, docTruocPhongBan(phongBanId));
   return { ...(await layChiTietPhongBan(nguoiDung.vaiTro, phongBanId)), canhBao };
 }
 
 async function mienNhiemTruongBoPhan(nguoiDung, phongBanId, diaChiIP) {
-  await chayTransaction(async (ketNoi) => {
-    const phongBan = await khoaPhongBanVaPhongCuaTruong(phongBanId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const phongBan = await khoaPhongBanVaPhongCuaTruong(phongBanId, truoc, ketNoi);
     if (!phongBan.truongBoPhanId) throw new LoiUngDung(400, 'Phòng ban chưa có trưởng bộ phận');
     if (nguoiDung.nhanVienId === phongBan.truongBoPhanId) throw new LoiUngDung(403, 'Không được tự miễn nhiệm chính mình');
     await thuHoiQuanLyNeuHetPhong(nguoiDung, phongBan.truongBoPhanId, phongBanId, diaChiIP, ketNoi);
@@ -304,7 +308,7 @@ async function mienNhiemTruongBoPhan(nguoiDung, phongBanId, diaChiIP) {
       `${phongBan.maPhongBan}: ${await moTaNhanVien(phongBan.truongBoPhanId, ketNoi)}`,
       ketNoi,
     );
-  });
+  }, docTruocPhongBan(phongBanId));
   return layChiTietPhongBan(nguoiDung.vaiTro, phongBanId);
 }
 
@@ -398,11 +402,12 @@ function kiemTraDinhBien(dinhBien) {
   return so;
 }
 
-// khoaViTri JOIN phongban nên khóa cả dòng phongban: khóa phongban trước để giữ thứ tự
+// khoaViTri chỉ khóa dòng chucdanhphongban: khóa phongban trước để giữ thứ tự
 // phongban -> chucdanhphongban như luồng điều chuyển (phongBanRepository.khoaCacPhongBan)
-async function khoaViTriHoacLoi(id, ketNoi) {
-  // Đọc ngoài transaction: an toàn vì phongBanId của vị trí không sửa được; nếu sau này cho đổi thì phải đọc lại có khóa
-  const phongBanId = await phongBanRepository.layPhongBanCuaViTri(id);
+// phongBanId đọc trước transaction: an toàn vì phòng của vị trí không sửa được; nếu sau này cho đổi thì phải đọc lại có khóa
+const docTruocViTri = (id) => (ketNoi) => phongBanRepository.layPhongBanCuaViTri(id, ketNoi);
+
+async function khoaViTriHoacLoi(id, phongBanId, ketNoi) {
   if (phongBanId) await phongBanRepository.khoaCacPhongBan([phongBanId], ketNoi);
   const viTri = await phongBanRepository.khoaViTri(id, ketNoi);
   if (!viTri) throw new LoiUngDung(404, 'Không tìm thấy vị trí');
@@ -478,8 +483,8 @@ async function suaViTri(nguoiDung, id, body, diaChiIP) {
   if (Object.keys(truong).length === 0 && trangThaiMoi === undefined) {
     throw new LoiUngDung(400, 'Không có thông tin nào để cập nhật');
   }
-  await chayTransaction(async (ketNoi) => {
-    const viTri = await khoaViTriHoacLoi(id, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const viTri = await khoaViTriHoacLoi(id, truoc, ketNoi);
     const doiTrangThai = trangThaiMoi !== undefined && trangThaiMoi !== viTri.trangThai;
     if (Object.keys(truong).length === 0 && !doiTrangThai) throw new LoiUngDung(400, 'Vị trí đã ở trạng thái này');
     if (Object.keys(truong).length) {
@@ -496,16 +501,16 @@ async function suaViTri(nguoiDung, id, body, diaChiIP) {
       await themNhatKy(nguoiDung.nguoiDungId, 'SUA_VI_TRI', diaChiIP, `${viTri.tenChucDanh} - ${viTri.tenPhongBan}: ${thayDoi}`, ketNoi);
     }
     if (doiTrangThai) await apDungTrangThaiViTri(nguoiDung, viTri, trangThaiMoi, diaChiIP, ketNoi);
-  });
+  }, docTruocViTri(id));
   return layViTri(id);
 }
 
 async function doiTrangThaiViTri(nguoiDung, id, trangThai, diaChiIP) {
-  await chayTransaction(async (ketNoi) => {
-    const viTri = await khoaViTriHoacLoi(id, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const viTri = await khoaViTriHoacLoi(id, truoc, ketNoi);
     if (viTri.trangThai === trangThai) throw new LoiUngDung(400, 'Vị trí đã ở trạng thái này');
     await apDungTrangThaiViTri(nguoiDung, viTri, trangThai, diaChiIP, ketNoi);
-  });
+  }, docTruocViTri(id));
   return layViTri(id);
 }
 

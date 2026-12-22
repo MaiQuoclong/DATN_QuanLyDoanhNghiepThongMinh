@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const doiLoiTrungTaiKhoan = require('../utils/loiTrungTaiKhoan');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const nhanVienRepository = require('../repositories/nhanVienRepository');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
@@ -12,7 +13,7 @@ const luongService = require('./luongService');
 const { themNhatKy, layHanhDongGanNhat, layChiTietHanhDongGanNhat } = require('../repositories/nhatKyRepository');
 const { taoMatKhauTam, bamMatKhau, TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
 const { TRANG_THAI_LAM_VIEC } = require('../utils/trangThai');
-const { taoNoiDungCsv } = require('../utils/xuatCsv');
+const { taoNoiDungCsv, chuoiSo } = require('../utils/xuatCsv');
 const { ngayHomNay, ngayHomNayCong } = require('../utils/ngayThang');
 const { tinhSoNgayPhepNam } = require('../utils/tinhNgayNghi');
 const {
@@ -83,7 +84,9 @@ function kiemTraNgayHoSo(ngaySinh, ngayVaoLam) {
   if (congNam(ngaySinh, TUOI_LAO_DONG_TOI_THIEU) > ngayVaoLam) {
     throw new LoiUngDung(400, `Nhân viên phải đủ ${TUOI_LAO_DONG_TOI_THIEU} tuổi tại ngày vào làm`);
   }
-  if (congNam(ngaySinh, TUOI_TOI_DA) < ngayVaoLam) {
+  // So cả với hôm nay: ngày sinh và ngày vào làm cùng lùi quá xa (1900/1950) cũng là nhập nhầm
+  const homNay = ngayHomNay();
+  if (congNam(ngaySinh, TUOI_TOI_DA) < (ngayVaoLam > homNay ? ngayVaoLam : homNay)) {
     throw new LoiUngDung(400, 'Ngày sinh không hợp lệ');
   }
   if (ngayVaoLam > ngayHomNayCong(SO_NGAY_VAO_LAM_TRUOC_TOI_DA)) {
@@ -91,9 +94,10 @@ function kiemTraNgayHoSo(ngaySinh, ngayVaoLam) {
   }
 }
 
-// Nhật ký thay đổi: dữ liệu cá nhân nhạy cảm che bớt (số tài khoản, SĐT giữ 4 số cuối; địa chỉ, ngân hàng chỉ ghi tên cột)
+// Nhật ký thay đổi: dữ liệu cá nhân nhạy cảm che bớt (số tài khoản, SĐT giữ 4 số cuối; ngày sinh, địa chỉ, ngân hàng chỉ ghi tên cột
+// vì Admin đọc được nhật ký nhưng không được xem hồ sơ người khác)
 const COT_CHE_SO = ['soTaiKhoanNganHang', 'soDienThoai'];
-const COT_CHI_GHI_TEN = ['diaChi', 'tenNganHang'];
+const COT_CHI_GHI_TEN = ['ngaySinh', 'diaChi', 'tenNganHang'];
 const KHONG_DOI = 'không có trường nào thay đổi';
 function moTaThayDoi(hoSoCu, truong) {
   const che = (giaTri) => (giaTri ? `****${String(giaTri).slice(-4)}` : 'trống');
@@ -110,9 +114,10 @@ function moTaThayDoi(hoSoCu, truong) {
 }
 
 // Vị trí phải đang áp dụng, phòng ban/chức danh đang hoạt động và còn định biên
-// Khóa phòng ban của vị trí trước (thứ tự phongban -> chucdanhphongban); luồng đã khóa sẵn thì khóa lại không tốn thêm
-async function kiemTraViTriTrong(chucDanhPhongBanId, boQuaNhanVienId, ketNoi) {
-  await phongBanRepository.khoaCacPhongBan([await phongBanRepository.layPhongBanCuaViTri(chucDanhPhongBanId)], ketNoi);
+// Khóa phòng ban của vị trí trước (thứ tự phongban -> chucdanhphongban); luồng đã khóa sẵn thì khóa lại không tốn thêm.
+// phongBanId đọc trước transaction: an toàn vì phòng của vị trí không sửa được (suaViTri chỉ đổi định biên/ghi chú/trạng thái).
+async function kiemTraViTriTrong(chucDanhPhongBanId, phongBanId, boQuaNhanVienId, ketNoi) {
+  await phongBanRepository.khoaCacPhongBan([phongBanId], ketNoi);
   const viTri = await phongBanRepository.khoaViTri(chucDanhPhongBanId, ketNoi);
   if (!viTri) throw new LoiUngDung(404, 'Không tìm thấy vị trí (chức danh trong phòng ban)');
   if (viTri.trangThai !== 'DANG_AP_DUNG' || viTri.trangThaiPhongBan !== 'DANG_HOAT_DONG' || viTri.trangThaiChucDanh !== 'DANG_HOAT_DONG') {
@@ -139,17 +144,22 @@ async function khoaVaLayHoSo(id, ketNoi) {
 
 // Luồng có thể chạm phongban (kiểm tra trưởng bộ phận, khóa vị trí): khóa phongban trước rồi mới nhanvien,
 // cùng thứ tự với ngừng phòng ban / bổ nhiệm (phongBanRepository.khoaCacPhongBan) để tránh deadlock.
-// Trưởng bộ phận luôn thuộc chính phòng đó nên chỉ cần khóa phòng hiện tại (+ phòng đích khi điều chuyển).
-// Đọc trước bằng pool (ngoài transaction) để khoaNhanVien vẫn là câu đọc đầu tiên, không chốt ảnh chụp cũ.
-// Vị trí (cũ + đích) cũng khóa trước nhanvien, theo id tăng dần.
-async function khoaPhongBanRoiHoSo(id, viTriDich, ketNoi) {
-  const truoc = await nhanVienRepository.layTheoId(id);
-  if (!truoc) throw new LoiUngDung(404, 'Không tìm thấy nhân viên');
-  // Kèm các phòng đang làm trưởng (phòng ngừa dữ liệu cũ có trưởng không thuộc phòng)
-  const phongLamTruong = await phongBanRepository.layIdPhongBanLamTruong(id);
-  await phongBanRepository.khoaCacPhongBan([truoc.phongBanId, viTriDich?.phongBanId, ...phongLamTruong], ketNoi);
-  const viTriIds = [...new Set([truoc.chucDanhPhongBanId, viTriDich?.id].filter(Boolean))].sort((a, b) => a - b);
-  for (const viTriId of viTriIds) await phongBanRepository.khoaViTri(viTriId, ketNoi);
+// Khóa phòng hiện tại, phòng đích khi điều chuyển và các phòng đang làm trưởng (kể cả kiêm nhiệm).
+// docTruocHoSo chạy trước khi mở transaction; trong transaction chỉ dùng câu đọc có khóa cho tới khi khóa xong nhanvien,
+// nhờ đó hồ sơ đọc sau cùng là bản mới nhất. Vị trí (cũ + đích) cũng khóa trước nhanvien.
+const docTruocHoSo = (id, viTriDichId) => async (ketNoi) => {
+  const hoSo = await layHoSoHoacLoi(id, ketNoi);
+  return {
+    phongBanId: hoSo.phongBanId,
+    chucDanhPhongBanId: hoSo.chucDanhPhongBanId,
+    phongLamTruong: await phongBanRepository.layIdPhongBanLamTruong(id, ketNoi),
+    phongBanDichId: viTriDichId ? await phongBanRepository.layPhongBanCuaViTri(viTriDichId, ketNoi) : null,
+  };
+};
+
+async function khoaPhongBanRoiHoSo(id, viTriDichId, truoc, ketNoi) {
+  await phongBanRepository.khoaCacPhongBan([truoc.phongBanId, truoc.phongBanDichId, ...truoc.phongLamTruong], ketNoi);
+  await phongBanRepository.khoaCacViTri([truoc.chucDanhPhongBanId, viTriDichId], ketNoi);
   const hoSo = await khoaVaLayHoSo(id, ketNoi);
   if (hoSo.phongBanId !== truoc.phongBanId || hoSo.chucDanhPhongBanId !== truoc.chucDanhPhongBanId) {
     throw new LoiUngDung(409, 'Hồ sơ nhân viên vừa được người khác thay đổi, vui lòng tải lại và thử lại');
@@ -164,9 +174,10 @@ function chanTuSua(nguoiDung, nhanVienId) {
   }
 }
 
-async function chanNeuLaTruongBoPhan(nhanVienId, phongBanGiuLaiId, ketNoi) {
+// phongBanRoiId: chỉ xét phòng sắp rời (điều chuyển, vẫn giữ các phòng kiêm nhiệm); null = mọi phòng (tạm nghỉ, nghỉ việc)
+async function chanNeuLaTruongBoPhan(nhanVienId, phongBanRoiId, ketNoi) {
   const phongLamTruong = await phongBanRepository.layPhongBanLamTruong(nhanVienId, ketNoi);
-  const phongBiBoTrong = phongLamTruong.filter((p) => p.id !== phongBanGiuLaiId);
+  const phongBiBoTrong = phongLamTruong.filter((p) => phongBanRoiId === null || p.id === phongBanRoiId);
   if (phongBiBoTrong.length) {
     throw new LoiUngDung(
       409,
@@ -210,6 +221,12 @@ async function timQuanLyTrucTiep(hoSo) {
   return null;
 }
 
+// Hồ sơ trả về sau thao tác ghi: kèm quản lý trực tiếp mới nhất để giao diện không giữ giá trị cũ (đọc sau khi commit)
+async function layHoSoKemQuanLy(id) {
+  const hoSo = await layHoSoHoacLoi(id);
+  return { ...hoSo, quanLyTrucTiep: await timQuanLyTrucTiep(hoSo) };
+}
+
 async function layChiTiet(nguoiDung, id) {
   const hoSo = await layHoSoHoacLoi(id);
   const laMinh = nguoiDung.nhanVienId === hoSo.id;
@@ -233,8 +250,7 @@ async function layChiTiet(nguoiDung, id) {
 
 async function layHoSoCuaToi(nguoiDung) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(404, 'Tài khoản chưa có hồ sơ nhân viên');
-  const hoSo = await layHoSoHoacLoi(nguoiDung.nhanVienId);
-  return { ...hoSo, quanLyTrucTiep: await timQuanLyTrucTiep(hoSo) };
+  return layHoSoKemQuanLy(nguoiDung.nhanVienId);
 }
 
 // HR thêm nhân viên: tạo tài khoản (mật khẩu tạm, vai trò nhanVien) + hồ sơ trong một transaction.
@@ -258,44 +274,49 @@ async function themNhanVien(nguoiDung, body, diaChiIP) {
   const matKhauTam = taoMatKhauTam();
   const matKhauMaHoa = await bamMatKhau(matKhauTam);
 
-  const nhanVienId = await chayTransaction(async (ketNoi) => {
-    await kiemTraViTriTrong(hoSo.chucDanhPhongBanId, null, ketNoi);
-    const trung = await nguoiDungRepository.timTheoTenHoacEmail(tenDangNhap, email, ketNoi);
-    if (trung) {
-      throw new LoiUngDung(409, trung.tenDangNhap === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
-    }
+  const nhanVienId = await chayTransaction(
+    async (ketNoi, phongBanId) => {
+      await kiemTraViTriTrong(hoSo.chucDanhPhongBanId, phongBanId, null, ketNoi);
+      const trung = await nguoiDungRepository.timTheoTenHoacEmail(tenDangNhap, email, ketNoi);
+      if (trung) {
+        throw new LoiUngDung(409, trung.tenDangNhap === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
+      }
 
-    const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi);
-    if ((await nguoiDungRepository.ganVaiTro(nguoiDungMoiId, 'nhanVien', ketNoi)) !== 1) {
-      throw new Error('Không tìm thấy vai trò nhanVien trong bảng vaitro');
-    }
-    const soMa = (await nhanVienRepository.laySoMaLonNhat(ketNoi)) + 1;
-    hoSo.maNhanVien = `NV${String(soMa).padStart(4, '0')}`;
-    const idMoi = await nhanVienRepository.them(
-      {
-        soDienThoai: null,
-        diaChi: null,
-        soTaiKhoanNganHang: null,
-        tenNganHang: null,
-        ...hoSo,
-        nguoiDungId: nguoiDungMoiId,
-      },
-      ketNoi,
-    );
+      const nguoiDungMoiId = await nguoiDungRepository
+        .themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi)
+        .catch(doiLoiTrungTaiKhoan);
+      if ((await nguoiDungRepository.ganVaiTro(nguoiDungMoiId, 'nhanVien', ketNoi)) !== 1) {
+        throw new Error('Không tìm thấy vai trò nhanVien trong bảng vaitro');
+      }
+      const soMa = (await nhanVienRepository.laySoMaLonNhat(ketNoi)) + 1;
+      hoSo.maNhanVien = `NV${String(soMa).padStart(4, '0')}`;
+      const idMoi = await nhanVienRepository.them(
+        {
+          soDienThoai: null,
+          diaChi: null,
+          soTaiKhoanNganHang: null,
+          tenNganHang: null,
+          ...hoSo,
+          nguoiDungId: nguoiDungMoiId,
+        },
+        ketNoi,
+      );
 
-    // D4: Tự động khởi tạo quỹ phép năm cho nhân viên mới theo công thức prorate BLLĐ 2019
-    const namHienTai = Number(ngayHomNay().slice(0, 4));
-    const namVaoLam = Number(hoSo.ngayVaoLam.slice(0, 4));
-    const namCapQuy = Math.max(namVaoLam, namHienTai);
-    if (namCapQuy <= namHienTai + 1) {
-      const tongNgay = tinhSoNgayPhepNam(hoSo.ngayVaoLam, namCapQuy);
-      await nghiPhepRepository.capQuyHangLoat(namCapQuy, [{ nhanVienId: idMoi, tongSoNgayPhep: tongNgay }], ketNoi);
-    }
+      // D4: Tự động khởi tạo quỹ phép năm cho nhân viên mới theo công thức prorate BLLĐ 2019
+      const namHienTai = Number(ngayHomNay().slice(0, 4));
+      const namVaoLam = Number(hoSo.ngayVaoLam.slice(0, 4));
+      const namCapQuy = Math.max(namVaoLam, namHienTai);
+      if (namCapQuy <= namHienTai + 1) {
+        const tongNgay = tinhSoNgayPhepNam(hoSo.ngayVaoLam, namCapQuy);
+        await nghiPhepRepository.capQuyHangLoat(namCapQuy, [{ nhanVienId: idMoi, tongSoNgayPhep: tongNgay }], ketNoi);
+      }
 
-    await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${hoSo.maNhanVien}`, ketNoi);
-    await themNhatKy(nguoiDung.nguoiDungId, 'THEM_NHAN_VIEN', diaChiIP, `${hoSo.maNhanVien} - ${hoSo.hoVaTen} (${tenDangNhap})`, ketNoi);
-    return idMoi;
-  });
+      await themNhatKy(nguoiDungMoiId, 'RESET_MAT_KHAU_TAM', diaChiIP, `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${hoSo.maNhanVien}`, ketNoi);
+      await themNhatKy(nguoiDung.nguoiDungId, 'THEM_NHAN_VIEN', diaChiIP, `${hoSo.maNhanVien} - ${hoSo.hoVaTen} (${tenDangNhap})`, ketNoi);
+      return idMoi;
+    },
+    (ketNoi) => phongBanRepository.layPhongBanCuaViTri(hoSo.chucDanhPhongBanId, ketNoi),
+  );
 
   return {
     nhanVien: await layHoSoHoacLoi(nhanVienId),
@@ -326,7 +347,7 @@ async function capNhatCoNhatKy(nguoiDung, id, truong, hanhDong, diaChiIP, kiemTr
     await themNhatKy(nguoiDung.nguoiDungId, hanhDong, diaChiIP, `${hoSo.maNhanVien}: ${moTa}`, ketNoi);
     return true;
   });
-  return { hoSo: await layHoSoHoacLoi(id), daThayDoi };
+  return { hoSo: await layHoSoKemQuanLy(id), daThayDoi };
 }
 
 // Mọi người tự sửa SĐT, địa chỉ, ngân hàng của mình
@@ -378,14 +399,20 @@ async function capNhatHoSo(nguoiDung, id, body, diaChiIP) {
 // Đổi trạng thái lao động theo máy trạng thái.
 // Nghỉ việc -> khóa tài khoản. Quay lại làm việc -> chỉ mở khóa nếu lần khóa gần nhất là do nghỉ việc
 // (tài khoản Admin chủ động khóa vì lý do khác thì giữ nguyên).
-async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP) {
+async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo: lyDoGoc }, diaChiIP) {
   chanTuSua(nguoiDung, id);
-  return chayTransaction(async (ketNoi) => {
-    const hoSo = await khoaPhongBanRoiHoSo(id, null, ketNoi);
+  const lyDo = lyDoGoc?.trim();
+  // Nghỉ việc tự chấm dứt hợp đồng nên bắt buộc lý do như chấm dứt hợp đồng riêng (Q1, người dùng duyệt 2026-12-22)
+  if (trangThaiLamViec === 'DA_NGHI_VIEC' && !lyDo) throw new LoiUngDung(400, 'Lý do nghỉ việc không được để trống');
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hoSo = await khoaPhongBanRoiHoSo(id, null, truoc, ketNoi);
     const trangThaiCu = hoSo.trangThaiLamViec;
     if (trangThaiCu === trangThaiLamViec) throw new LoiUngDung(400, 'Nhân viên đã ở trạng thái này');
     if (!(CHUYEN_TRANG_THAI_HOP_LE[trangThaiCu] ?? []).includes(trangThaiLamViec)) {
-      throw new LoiUngDung(400, `Không thể chuyển trạng thái từ ${trangThaiCu} sang ${trangThaiLamViec}`);
+      throw new LoiUngDung(
+        400,
+        `Không thể chuyển trạng thái từ ${NHAN_TRANG_THAI[trangThaiCu] ?? trangThaiCu} sang ${NHAN_TRANG_THAI[trangThaiLamViec]}`,
+      );
     }
     // M4 & C3.4: TAM_NGHI -> THU_VIEC chỉ hợp lệ khi trước khi tạm nghỉ nhân viên đang ở trạng thái THU_VIEC
     if (trangThaiCu === 'TAM_NGHI' && trangThaiLamViec === 'THU_VIEC') {
@@ -394,13 +421,14 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       if (!truocDoLaThuViec) {
         throw new LoiUngDung(
           400,
-          'Không thể chuyển trạng thái từ TAM_NGHI sang THU_VIEC vì trước đó nhân viên không ở trạng thái thử việc',
+          'Không thể chuyển trạng thái từ Tạm nghỉ sang Thử việc vì trước đó nhân viên không ở trạng thái thử việc',
         );
       }
     }
 
     const nghiViec = trangThaiLamViec === 'DA_NGHI_VIEC';
     const quayLaiLamViec = trangThaiCu === 'DA_NGHI_VIEC';
+    const cacCanhBao = [];
     // Trưởng bộ phận tạm nghỉ/nghỉ việc thì phòng ban mất người duyệt -> giamDoc phải bổ nhiệm người khác trước
     if (nghiViec || trangThaiLamViec === 'TAM_NGHI') await chanNeuLaTruongBoPhan(id, null, ketNoi);
     if (nghiViec) {
@@ -411,7 +439,7 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
         }
       }
     }
-    if (quayLaiLamViec) await kiemTraViTriTrong(hoSo.chucDanhPhongBanId, id, ketNoi);
+    if (quayLaiLamViec) await kiemTraViTriTrong(hoSo.chucDanhPhongBanId, hoSo.phongBanId, id, ketNoi);
 
     await nhanVienRepository.capNhat(id, { trangThaiLamViec }, ketNoi);
     // Khóa dòng nguoidung rồi đọc lại trạng thái, tránh ghi đè thao tác khóa/mở tài khoản chạy song song
@@ -432,10 +460,11 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       if (lanGanNhat === 'KHOA_TAI_KHOAN_NGHI_VIEC') {
         await nguoiDungRepository.capNhatTrangThai(hoSo.nguoiDungId, 'DANG_HOAT_DONG', ketNoi);
         await themNhatKy(hoSo.nguoiDungId, 'MO_KHOA_TAI_KHOAN_NGHI_VIEC', diaChiIP, hoSo.maNhanVien, ketNoi);
+      } else {
+        cacCanhBao.push('Tài khoản đăng nhập vẫn đang bị khóa, cần Admin mở khóa');
       }
     }
     // H1, F1 & D1: khi cho nhân viên nghỉ việc -> chấm dứt HĐ hiệu lực, tự hủy đơn nghỉ/trả phiếu KPI chờ duyệt, cảnh báo việc tồn
-    const cacCanhBao = [];
     if (nghiViec) {
       const homNay = ngayHomNay();
       // Lỗi 1 (rà soát đợt 2): chỉ tự chấm dứt hợp đồng thực sự còn hạn, giữ nguyên hợp đồng đã HET_HAN trong quá khứ
@@ -486,40 +515,59 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo }, diaChiIP)
       const soDeXuat = await khenThuongKyLuatRepository.demDeXuatDangXuLyCuaNhanVien(id, ketNoi);
       if (soDieuChinh > 0) cacCanhBao.push(`Còn ${soDieuChinh} yêu cầu điều chỉnh công chờ duyệt cần xử lý`);
       if (soDeXuat > 0) cacCanhBao.push(`Còn ${soDeXuat} đề xuất KTKL đang chờ xử lý/ký`);
+      // Q4: đơn đã duyệt không tự hủy/hoàn quỹ; lương không sai vì đã cắt theo ngày kết thúc hợp đồng
+      const soDonDaDuyet = await nghiPhepRepository.demDonDaDuyetSauNgay(id, homNay, ketNoi);
+      if (soDonDaDuyet > 0) cacCanhBao.push(`Còn ${soDonDaDuyet} đơn nghỉ phép đã duyệt có ngày nghỉ sau hôm nay`);
+    }
+    // Q3: đơn chờ duyệt của người tạm nghỉ vẫn được duyệt/từ chối bình thường, chỉ nhắc HR
+    if (trangThaiLamViec === 'TAM_NGHI') {
+      const soDonCho = await nghiPhepRepository.demDonChoDuyetCuaNhanVien(id, ketNoi);
+      if (soDonCho > 0) cacCanhBao.push(`Còn ${soDonCho} đơn nghỉ phép chờ duyệt cần xử lý`);
+    }
+    // Q2: thử việc đạt thì phải giao kết hợp đồng lao động (BLLĐ 2019 Điều 27)
+    if (trangThaiLamViec === 'CHINH_THUC') {
+      const homNay = ngayHomNay();
+      const coHopDongChinhThuc = (await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi)).some(
+        (hd) => hd.loaiHopDong !== 'THU_VIEC' && (!hd.ngayKetThuc || hd.ngayKetThuc >= homNay),
+      );
+      if (!coHopDongChinhThuc) cacCanhBao.push('Nhân viên chưa có hợp đồng lao động chính thức, cần lập hợp đồng');
     }
     const chiTiet = chiTietDoiTrangThaiLamViec(hoSo.maNhanVien, trangThaiCu, trangThaiLamViec, lyDo ? `. Lý do: ${lyDo}` : '');
     await themNhatKy(nguoiDung.nguoiDungId, HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, diaChiIP, chiTiet, ketNoi);
-    const hoSoMoi = await nhanVienRepository.layTheoId(id, ketNoi);
-    return cacCanhBao.length ? { ...hoSoMoi, canhBao: cacCanhBao.join('. ') } : hoSoMoi;
-  });
+    return cacCanhBao.join('. ');
+  }, docTruocHoSo(id));
+  const hoSoMoi = await layHoSoKemQuanLy(id);
+  return canhBao ? { ...hoSoMoi, canhBao } : hoSoMoi;
 }
 
 // Điều chuyển sang vị trí khác (đổi chucDanhPhongBanId)
-async function dieuChuyen(nguoiDung, id, { chucDanhPhongBanId, lyDo }, diaChiIP) {
+async function dieuChuyen(nguoiDung, id, { chucDanhPhongBanId, lyDo: lyDoGoc }, diaChiIP) {
   chanTuSua(nguoiDung, id);
+  const lyDo = lyDoGoc?.trim();
   const viTriMoiId = Number(chucDanhPhongBanId);
-  return chayTransaction(async (ketNoi) => {
-    // Đọc ngoài transaction: an toàn vì phongBanId của vị trí không sửa được (suaViTri chỉ đổi định biên/ghi chú/trạng thái).
-    // Nếu sau này cho đổi phòng của vị trí thì phải đọc lại có khóa.
-    const phongBanDichId = await phongBanRepository.layPhongBanCuaViTri(viTriMoiId);
-    const hoSo = await khoaPhongBanRoiHoSo(id, phongBanDichId && { id: viTriMoiId, phongBanId: phongBanDichId }, ketNoi);
-    // Người đã nghỉ việc vẫn được điều chuyển: để tái tuyển khi vị trí cũ đã đủ định biên hoặc đã ngừng
-    // (kiemTraViTriTrong vẫn kiểm tra vị trí đích đang áp dụng và còn chỗ)
-    if (hoSo.chucDanhPhongBanId === viTriMoiId) {
-      throw new LoiUngDung(400, 'Nhân viên đang ở vị trí này');
-    }
-    const viTriMoi = await kiemTraViTriTrong(viTriMoiId, id, ketNoi);
-    // Trưởng bộ phận rời phòng ban mình phụ trách sẽ làm sai phạm vi quanLy -> phải bổ nhiệm người khác trước
-    // Lỗi 4 (rà soát đợt 2): chỉ kiểm tra khi thực sự chuyển sang phòng ban khác, không chặn đổi chức danh trong cùng phòng
-    if (viTriMoi.phongBanId !== hoSo.phongBanId) {
-      await chanNeuLaTruongBoPhan(id, viTriMoi.phongBanId, ketNoi);
-    }
+  await chayTransaction(
+    async (ketNoi, truoc) => {
+      const hoSo = await khoaPhongBanRoiHoSo(id, viTriMoiId, truoc, ketNoi);
+      // Người đã nghỉ việc vẫn được điều chuyển: để tái tuyển khi vị trí cũ đã đủ định biên hoặc đã ngừng
+      // (kiemTraViTriTrong vẫn kiểm tra vị trí đích đang áp dụng và còn chỗ)
+      if (hoSo.chucDanhPhongBanId === viTriMoiId) {
+        throw new LoiUngDung(400, 'Nhân viên đang ở vị trí này');
+      }
+      const viTriMoi = await kiemTraViTriTrong(viTriMoiId, truoc.phongBanDichId, id, ketNoi);
+      // Trưởng bộ phận rời phòng ban mình phụ trách sẽ làm sai phạm vi quanLy -> phải bổ nhiệm người khác trước
+      // Lỗi 4 (rà soát đợt 2): chỉ kiểm tra khi thực sự chuyển sang phòng ban khác, không chặn đổi chức danh trong cùng phòng
+      // Q6: trưởng kiêm nhiệm phòng khác vẫn giữ kiêm nhiệm sau khi điều chuyển nên không bị chặn
+      if (viTriMoi.phongBanId !== hoSo.phongBanId) {
+        await chanNeuLaTruongBoPhan(id, hoSo.phongBanId, ketNoi);
+      }
 
-    await nhanVienRepository.capNhat(id, { chucDanhPhongBanId: viTriMoiId }, ketNoi);
-    const chiTiet = `${hoSo.maNhanVien}: ${hoSo.tenChucDanh} - ${hoSo.tenPhongBan} -> ${viTriMoi.tenChucDanh} - ${viTriMoi.tenPhongBan}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
-    await themNhatKy(nguoiDung.nguoiDungId, 'DIEU_CHUYEN_NHAN_VIEN', diaChiIP, chiTiet, ketNoi);
-    return nhanVienRepository.layTheoId(id, ketNoi);
-  });
+      await nhanVienRepository.capNhat(id, { chucDanhPhongBanId: viTriMoiId }, ketNoi);
+      const chiTiet = `${hoSo.maNhanVien}: ${hoSo.tenChucDanh} - ${hoSo.tenPhongBan} -> ${viTriMoi.tenChucDanh} - ${viTriMoi.tenPhongBan}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
+      await themNhatKy(nguoiDung.nguoiDungId, 'DIEU_CHUYEN_NHAN_VIEN', diaChiIP, chiTiet, ketNoi);
+    },
+    docTruocHoSo(id, viTriMoiId),
+  );
+  return layHoSoKemQuanLy(id);
 }
 
 // ===================== Xuất Excel danh sách nhân viên =====================
@@ -562,7 +610,7 @@ async function xuatExcel(nguoiDung, boLoc, diaChiIP) {
       nv.hoVaTen,
       NHAN_GIOI_TINH[nv.gioiTinh] ?? nv.gioiTinh,
       dinhDangNgay(nv.ngaySinh),
-      nv.soDienThoai,
+      chuoiSo(nv.soDienThoai),
       nv.diaChi,
       nv.maPhongBan,
       nv.tenPhongBan,
@@ -570,7 +618,7 @@ async function xuatExcel(nguoiDung, boLoc, diaChiIP) {
       dinhDangNgay(nv.ngayVaoLam),
       NHAN_TRANG_THAI[nv.trangThaiLamViec] ?? nv.trangThaiLamViec,
     ];
-    return kemNganHang ? [...coBan, nv.soTaiKhoanNganHang, nv.tenNganHang] : coBan;
+    return kemNganHang ? [...coBan, chuoiSo(nv.soTaiKhoanNganHang), nv.tenNganHang] : coBan;
   });
 
   const moTaLoc = [

@@ -36,8 +36,11 @@ function layGiaTriTrongDanhSach(giaTri, danhSach, nhan) {
   return giaTri;
 }
 
+// Tham số lặp (?tuKhoa=a&tuKhoa=b) là mảng: báo lỗi thay vì âm thầm bỏ lọc rồi trả/xuất toàn bộ
 function layTuKhoa(giaTri) {
-  return typeof giaTri === 'string' && giaTri.trim() ? giaTri.trim().slice(0, 100) : undefined;
+  if (giaTri === undefined) return undefined;
+  if (typeof giaTri !== 'string') throw new LoiUngDung(400, 'Từ khóa tìm kiếm không hợp lệ');
+  return giaTri.trim().normalize('NFC').slice(0, 100) || undefined;
 }
 
 // Phân trang chuẩn: ?trang=1&kichThuoc=20 (tối đa 100)

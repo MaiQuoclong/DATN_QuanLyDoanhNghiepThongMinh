@@ -283,11 +283,11 @@ async function layDanhSachQuy(nguoiDung, { nam, phongBanId, tuKhoa, trang, kichT
 
 // HR cấp quỹ phép năm cho mọi nhân viên chưa có quỹ (năm trước, năm nay hoặc năm sau)
 async function capQuyNam(nguoiDung, body, diaChiIP) {
-  const nam = layNam(body.nam);
+  const nam = layNam(body?.nam);
   const hienTai = namHienTai();
   if (nam < hienTai - 1 || nam > hienTai + 1) throw new LoiUngDung(400, `Chỉ cấp quỹ phép cho năm ${hienTai - 1} đến ${hienTai + 1}`);
   // HR nhập số ngày -> áp chung cho mọi người; để trống -> tính theo Bộ luật Lao động từng người
-  const theoLuat = body.tongSoNgayPhep === undefined || body.tongSoNgayPhep === '' || body.tongSoNgayPhep === null;
+  const theoLuat = body?.tongSoNgayPhep === undefined || body.tongSoNgayPhep === '' || body.tongSoNgayPhep === null;
   const tongSoNgayPhep = theoLuat ? null : laySoNgay(body.tongSoNgayPhep, 'Số ngày phép');
   // INSERT ... SELECT khóa chia sẻ nhiều dòng nhanvien, có thể deadlock với tạo đơn -> thử lại
   const { soNhanVien, soNhanVienTamNghi } = await chayVoiThuLai(() =>
@@ -371,8 +371,7 @@ function kiemTraDuLieuDon(body) {
   if (!body || typeof body !== 'object') throw new LoiUngDung(400, 'Dữ liệu đơn nghỉ phép không hợp lệ');
   // Luồng AI không qua kiemTraDuLieu: chặn cả số vượt INT (2147483647) cho thống nhất với middleware
   const loaiId = String(body.loaiNghiPhepId ?? '');
-  if (!/^[1-9]\d{0,9}$/.test(loaiId) || Number(loaiId) > 2147483647)
-    throw new LoiUngDung(400, 'Loại nghỉ phép phải là số nguyên dương');
+  if (!/^[1-9]\d{0,9}$/.test(loaiId) || Number(loaiId) > 2147483647) throw new LoiUngDung(400, 'Loại nghỉ phép phải là số nguyên dương');
   for (const [truong, nhan] of [
     ['ngayBatDau', 'Ngày bắt đầu'],
     ['ngayKetThuc', 'Ngày kết thúc'],

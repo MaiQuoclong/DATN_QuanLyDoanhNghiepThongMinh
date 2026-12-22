@@ -75,9 +75,12 @@ async function layHopDongHoacLoi(id, ketNoi) {
 
 // Khóa nhân viên rồi mới khóa hợp đồng (cùng thứ tự với taoHopDong): mọi thay đổi hợp đồng của một người
 // chạy tuần tự, nên kiểm tra chồng thời gian không bị lọt khi gia hạn và tạo mới cùng lúc
-async function khoaVaLayHopDong(nguoiDung, id, ketNoi) {
+// nhanVienId đọc trước transaction (hợp đồng không đổi chủ): đọc thường bên trong trước khi khóa sẽ chốt ảnh chụp cũ,
+// khiến gia hạn ghi đè lên hợp đồng vừa bị chấm dứt
+const docTruocHopDong = (id) => (ketNoi) => hopDongRepository.layNhanVienCuaHopDong(id, ketNoi);
+
+async function khoaVaLayHopDong(nguoiDung, id, nhanVienId, ketNoi) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể thao tác hợp đồng');
-  const nhanVienId = await hopDongRepository.layNhanVienCuaHopDong(id, ketNoi);
   if (!nhanVienId) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
   await nhanVienRepository.khoaNhanVien(nhanVienId, ketNoi);
   if (!(await hopDongRepository.khoaHopDong(id, ketNoi))) throw new LoiUngDung(404, 'Không tìm thấy hợp đồng');
@@ -270,8 +273,8 @@ async function taoHopDong(nguoiDung, body, diaChiIP) {
 
 // Gia hạn: chỉ hợp đồng xác định thời hạn (thử việc không được kéo dài, hết thử việc phải ký hợp đồng mới)
 async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) {
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
     if (hopDong.trangThai === 'DA_CHAM_DUT') throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt, không thể gia hạn');
     // Hết hạn rồi mới gia hạn sẽ hợp thức hóa ngược khoảng thời gian không có hợp đồng -> phải ký hợp đồng mới
     if (hopDong.trangThai === 'HET_HAN') throw new LoiUngDung(409, 'Hợp đồng đã hết hạn, cần lập hợp đồng mới thay vì gia hạn');
@@ -298,7 +301,7 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
       ketNoi,
     );
     return timCanhBaoLuong('GIA_HAN', hopDong, { ...hopDong, ngayKetThuc: ngayKetThucMoi }, ketNoi);
-  });
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
@@ -306,8 +309,8 @@ async function giaHanHopDong(nguoiDung, id, { ngayKetThucMoi, lyDo }, diaChiIP) 
 async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
   const lyDoSach = typeof body?.lyDo === 'string' ? body.lyDo.trim() : '';
   if (!lyDoSach) throw new LoiUngDung(400, 'Lý do điều chỉnh hợp đồng không được để trống');
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
     if (hopDong.trangThai !== 'HIEU_LUC') throw new LoiUngDung(409, 'Chỉ điều chỉnh được hợp đồng đang hiệu lực');
     if (hopDong.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, không thể điều chỉnh hợp đồng');
 
@@ -346,7 +349,7 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
       ketNoi,
     );
     return timCanhBaoLuong('DIEU_CHINH', hopDong, { ...hopDong, ...truong }, ketNoi);
-  });
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 
@@ -354,8 +357,8 @@ async function dieuChinhHopDong(nguoiDung, id, body, diaChiIP) {
 async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
   const lyDoSach = typeof lyDo === 'string' ? lyDo.trim() : '';
   if (!lyDoSach) throw new LoiUngDung(400, 'Lý do chấm dứt hợp đồng không được để trống');
-  const canhBao = await chayTransaction(async (ketNoi) => {
-    const hopDong = await khoaVaLayHopDong(nguoiDung, id, ketNoi);
+  const canhBao = await chayTransaction(async (ketNoi, truoc) => {
+    const hopDong = await khoaVaLayHopDong(nguoiDung, id, truoc, ketNoi);
     if (hopDong.trangThai === 'DA_CHAM_DUT') throw new LoiUngDung(409, 'Hợp đồng đã chấm dứt trước đó');
     // C3.1: đồng nhất với giaHanHopDong & dieuChinhHopDong — không chấm dứt hợp đồng đã hết hạn
     if (hopDong.trangThai === 'HET_HAN') throw new LoiUngDung(409, 'Hợp đồng đã hết hạn, không thể chấm dứt');
@@ -391,7 +394,7 @@ async function chamDutHopDong(nguoiDung, id, { ngayChamDut, lyDo }, diaChiIP) {
         ? 'Nhân viên hiện không còn hợp đồng hiệu lực nào — hãy lập hợp đồng mới hoặc cập nhật trạng thái nghỉ việc'
         : null;
     return [canhBaoLuong, canhBaoMoCoi].filter(Boolean).join('. ') || null;
-  });
+  }, docTruocHopDong(id));
   return layChiTietKemCanhBao(nguoiDung, id, canhBao);
 }
 

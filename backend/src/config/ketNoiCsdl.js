@@ -23,11 +23,12 @@ pool.on('connection', (ketNoi) => {
 const LOI_THU_LAI = ['ER_LOCK_DEADLOCK'];
 const SO_LAN_THU_TOI_DA = 3;
 
-async function chayMotLan(congViec) {
+async function chayMotLan(congViec, docTruoc) {
   const ketNoi = await pool.getConnection();
   try {
+    const truoc = docTruoc ? await docTruoc(ketNoi) : undefined;
     await ketNoi.beginTransaction();
-    const ketQua = await congViec(ketNoi);
+    const ketQua = await congViec(ketNoi, truoc);
     await ketNoi.commit();
     return ketQua;
   } catch (loi) {
@@ -45,10 +46,13 @@ async function chayMotLan(congViec) {
 
 // Chạy nhiều câu lệnh trong một transaction: lỗi ở bất kỳ bước nào thì rollback toàn bộ.
 // InnoDB hủy một bên khi deadlock (vd. hai HR cùng thêm nhân viên) -> tự chạy lại cả transaction.
-async function chayTransaction(congViec) {
+// docTruoc(ketNoi): đọc không khóa ngay TRƯỚC khi mở transaction, trên cùng kết nối; kết quả là tham số thứ hai của congViec.
+// Dùng để biết cần khóa dòng nào mà không chốt ảnh chụp REPEATABLE READ. KHÔNG truy vấn qua pool bên trong congViec:
+// khi mọi kết nối đều đang giữ transaction và cùng chờ thêm một kết nối thì cả backend treo (NS-C-47).
+async function chayTransaction(congViec, docTruoc) {
   for (let lan = 1; ; lan += 1) {
     try {
-      return await chayMotLan(congViec);
+      return await chayMotLan(congViec, docTruoc);
     } catch (loi) {
       if (!LOI_THU_LAI.includes(loi.code) || lan >= SO_LAN_THU_TOI_DA) throw loi;
     }

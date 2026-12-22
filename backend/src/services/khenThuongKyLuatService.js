@@ -42,7 +42,7 @@ function layChuoi(giaTri, nhan, { batBuoc = false, toiThieu = 0, toiDa = 255 } =
     return null;
   }
   if (typeof giaTri !== 'string') throw new LoiUngDung(400, `${nhan} phải là chuỗi ký tự`);
-  const kq = giaTri.trim();
+  const kq = giaTri.trim().normalize('NFC');
   if (kq.length < toiThieu) throw new LoiUngDung(400, `${nhan} phải có ít nhất ${toiThieu} ký tự`);
   if (kq.length > toiDa) throw new LoiUngDung(400, `${nhan} không được vượt quá ${toiDa} ký tự`);
   return kq;

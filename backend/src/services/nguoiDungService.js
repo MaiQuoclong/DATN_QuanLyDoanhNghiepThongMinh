@@ -1,4 +1,5 @@
 const LoiUngDung = require('../utils/LoiUngDung');
+const doiLoiTrungTaiKhoan = require('../utils/loiTrungTaiKhoan');
 const { chayTransaction } = require('../config/ketNoiCsdl');
 const nguoiDungRepository = require('../repositories/nguoiDungRepository');
 const phongBanRepository = require('../repositories/phongBanRepository');
@@ -44,11 +45,14 @@ function chanTuThaoTac(nguoiDung, nguoiDungId, thongBao) {
 }
 
 // Giữ thứ tự khóa phongban -> nhanvien -> nguoidung (giống bổ nhiệm, đổi trạng thái lao động) để tránh deadlock:
-// đọc hồ sơ liên kết ngoài transaction, khóa phòng ban hiện tại + phòng đang làm trưởng, rồi nhân viên, rồi tài khoản.
-async function khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi) {
-  const hoSo = await nguoiDungRepository.layHoSoLienKet(nguoiDungId);
+// đọc hồ sơ liên kết trước transaction (docTruocTaiKhoan), khóa phòng ban hiện tại + phòng đang làm trưởng, rồi nhân viên, rồi tài khoản.
+const docTruocTaiKhoan = (nguoiDungId) => async (ketNoi) => {
+  const hoSo = await nguoiDungRepository.layHoSoLienKet(nguoiDungId, ketNoi);
+  return { hoSo, phongLamTruong: hoSo ? await phongBanRepository.layIdPhongBanLamTruong(hoSo.nhanVienId, ketNoi) : [] };
+};
+
+async function khoaTaiKhoanHoacLoi(nguoiDungId, { hoSo, phongLamTruong }, ketNoi) {
   if (hoSo) {
-    const phongLamTruong = await phongBanRepository.layIdPhongBanLamTruong(hoSo.nhanVienId);
     await phongBanRepository.khoaCacPhongBan([hoSo.phongBanId, ...phongLamTruong], ketNoi);
     await nhanVienRepository.khoaNhanVien(hoSo.nhanVienId, ketNoi);
     const sauKhiKhoa = await nhanVienRepository.layTheoId(hoSo.nhanVienId, ketNoi);
@@ -89,8 +93,8 @@ async function datLaiMatKhau(nguoiDung, nguoiDungId, diaChiIP) {
   const matKhauTam = taoMatKhauTam();
   const matKhauMaHoa = await bamMatKhau(matKhauTam);
 
-  const taiKhoan = await chayTransaction(async (ketNoi) => {
-    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+  const taiKhoan = await chayTransaction(async (ketNoi, truoc) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, truoc, ketNoi);
     // Kiểm tra quyền trên tài khoản đích TRƯỚC trạng thái: HR không dò được tài khoản cấp cao đang khóa (TK-B-03)
     if (!nguoiDung.vaiTro.includes('Admin')) {
       const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(nguoiDungId, ketNoi);
@@ -108,7 +112,7 @@ async function datLaiMatKhau(nguoiDung, nguoiDungId, diaChiIP) {
     await themNhatKy(nguoiDungId, 'RESET_MAT_KHAU_TAM', diaChiIP, `Cấp bởi nguoiDungId=${nguoiDung.nguoiDungId}`, ketNoi);
     await themNhatKy(nguoiDung.nguoiDungId, 'CAP_MAT_KHAU_TAM', diaChiIP, `Cho tài khoản ${tk.tenDangNhap}`, ketNoi);
     return tk;
-  });
+  }, docTruocTaiKhoan(nguoiDungId));
 
   return {
     tenDangNhap: taiKhoan.tenDangNhap,
@@ -121,22 +125,22 @@ async function datLaiMatKhau(nguoiDung, nguoiDungId, diaChiIP) {
 // và giúp luồng tái tuyển không tự mở khóa (xem nhanVienService.doiTrangThai).
 async function khoaTaiKhoan(nguoiDung, nguoiDungId, lyDo, diaChiIP) {
   chanTuThaoTac(nguoiDung, nguoiDungId, 'Không thể tự khóa tài khoản của mình');
-  await chayTransaction(async (ketNoi) => {
-    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, truoc, ketNoi);
     if (tk.trangThai === 'KHOA') throw new LoiUngDung(400, 'Tài khoản đã bị khóa');
     const vaiTroDich = await nguoiDungRepository.layDanhSachVaiTro(nguoiDungId, ketNoi);
     if (vaiTroDich.includes('Admin')) await chanMatAdminCuoiCung(ketNoi);
     await nguoiDungRepository.capNhatTrangThai(nguoiDungId, 'KHOA', ketNoi);
     const chiTiet = `Bởi nguoiDungId=${nguoiDung.nguoiDungId}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
     await themNhatKy(nguoiDungId, 'KHOA_TAI_KHOAN', diaChiIP, chiTiet, ketNoi);
-  });
+  }, docTruocTaiKhoan(nguoiDungId));
   return layTaiKhoan(nguoiDungId);
 }
 
 async function moKhoaTaiKhoan(nguoiDung, nguoiDungId, lyDo, diaChiIP) {
   chanTuThaoTac(nguoiDung, nguoiDungId, 'Không thể tự mở khóa tài khoản của mình');
-  await chayTransaction(async (ketNoi) => {
-    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, truoc, ketNoi);
     // Lỗi 3 (rà soát đợt 2): cho phép Admin mở khóa tạm 15 phút (khi đăng nhập sai >= 10 lần) mà không phải reset mật khẩu
     if (tk.trangThai !== 'KHOA') {
       const { soLanSai } = await demDangNhapThatBaiGanDay(nguoiDungId, 15, ketNoi);
@@ -152,7 +156,7 @@ async function moKhoaTaiKhoan(nguoiDung, nguoiDungId, lyDo, diaChiIP) {
     await nguoiDungRepository.capNhatTrangThai(nguoiDungId, 'DANG_HOAT_DONG', ketNoi);
     const chiTiet = `Bởi nguoiDungId=${nguoiDung.nguoiDungId}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
     await themNhatKy(nguoiDungId, 'MO_KHOA_TAI_KHOAN', diaChiIP, chiTiet, ketNoi);
-  });
+  }, docTruocTaiKhoan(nguoiDungId));
   return layTaiKhoan(nguoiDungId);
 }
 
@@ -163,8 +167,8 @@ async function capNhatVaiTro(nguoiDung, nguoiDungId, dsVaiTro, diaChiIP) {
   }
   const vaiTroMoi = new Set(dsVaiTro);
 
-  await chayTransaction(async (ketNoi) => {
-    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, truoc, ketNoi);
     if (tk.nhanVienId) vaiTroMoi.add('nhanVien');
     if (vaiTroMoi.size === 0) throw new LoiUngDung(400, 'Tài khoản phải có ít nhất một vai trò');
 
@@ -211,7 +215,7 @@ async function capNhatVaiTro(nguoiDung, nguoiDungId, dsVaiTro, diaChiIP) {
     // Chỉ ghi khi Admin thực sự thêm/gỡ quanLy, đổi vai trò khác không làm mất cơ chế tự gỡ khi miễn nhiệm.
     if (vaiTroCu.includes('quanLy') !== vaiTroMoi.has('quanLy'))
       await themNhatKy(nguoiDungId, 'DUOC_PHAN_QUYEN', diaChiIP, `${ds.join(',')} bởi nguoiDungId=${nguoiDung.nguoiDungId}`, ketNoi);
-  });
+  }, docTruocTaiKhoan(nguoiDungId));
   return layTaiKhoan(nguoiDungId);
 }
 
@@ -270,7 +274,7 @@ async function taoTaiKhoan(nguoiDung, body, diaChiIP) {
     if (trung) {
       throw new LoiUngDung(409, trung.tenDangNhap.toLowerCase() === tenDangNhap ? 'Tên đăng nhập đã tồn tại' : 'Email đã được sử dụng');
     }
-    const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi);
+    const nguoiDungMoiId = await nguoiDungRepository.themNguoiDung({ tenDangNhap, email, matKhauMaHoa }, ketNoi).catch(doiLoiTrungTaiKhoan);
     if ((await nguoiDungRepository.thayVaiTro(nguoiDungMoiId, dsVaiTro, ketNoi)) !== dsVaiTro.length) {
       throw new Error('Số vai trò gán được không khớp bảng vaitro');
     }
@@ -291,15 +295,15 @@ async function suaTaiKhoan(nguoiDung, nguoiDungId, body, diaChiIP) {
   if (!EMAIL_HOP_LE.test(email) || email.length > 100) {
     throw new LoiUngDung(400, 'Email không hợp lệ');
   }
-  await chayTransaction(async (ketNoi) => {
-    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, ketNoi);
+  await chayTransaction(async (ketNoi, truoc) => {
+    const tk = await khoaTaiKhoanHoacLoi(nguoiDungId, truoc, ketNoi);
     // Lỗi 5 (rà soát đợt 2): bỏ qua no-op update nếu email không thay đổi, tránh ghi nhật ký thừa
     if ((tk.email || '').toLowerCase() === email) return;
     const trung = await nguoiDungRepository.timEmailTrungKhacId(email, nguoiDungId, ketNoi);
     if (trung) throw new LoiUngDung(409, 'Email đã được sử dụng bởi tài khoản khác');
-    await nguoiDungRepository.capNhatEmail(nguoiDungId, email, ketNoi);
+    await nguoiDungRepository.capNhatEmail(nguoiDungId, email, ketNoi).catch(doiLoiTrungTaiKhoan);
     await themNhatKy(nguoiDung.nguoiDungId, 'SUA_TAI_KHOAN', diaChiIP, `${tk.tenDangNhap}: cập nhật email -> ${email}`, ketNoi);
-  });
+  }, docTruocTaiKhoan(nguoiDungId));
   return layTaiKhoan(nguoiDungId);
 }
 
