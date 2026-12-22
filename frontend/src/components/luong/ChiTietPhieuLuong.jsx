@@ -104,8 +104,8 @@ function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
           )}
           {Math.abs(chenhLech) >= 1 && (
             <p className="chuPhu" style={{ marginTop: 8 }}>
-              Chênh lệch {dinhDangTien(chenhLech)} so với tổng quyết định là điều chỉnh tay của HR trên phiếu hoặc phần khấu trừ vượt trần khấu
-              trừ 30% thực trả (Điều 102 &amp; 127 BLLĐ 2019).
+              Chênh lệch {dinhDangTien(chenhLech)} so với tổng quyết định là điều chỉnh tay của HR trên phiếu hoặc phần khấu trừ vượt trần
+              khấu trừ 30% thực trả (Điều 102 &amp; 127 BLLĐ 2019).
             </p>
           )}
         </div>

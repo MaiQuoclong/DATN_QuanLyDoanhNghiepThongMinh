@@ -7,7 +7,20 @@ const app = require('../../src/app');
 const { pool } = require('../../src/config/ketNoiCsdl');
 
 const MAT_KHAU = 'MatKhau@123';
-const ND = { admin: 1, giamdoc: 2, quanly: 3, hr: 4, nhanvien: 5, nhanvien2: 6, hr2: 7, giamdoc2: 8, quanly2: 9, nhanvien3: 10, nhanvien4: 11, nhanvien5: 12 };
+const ND = {
+  admin: 1,
+  giamdoc: 2,
+  quanly: 3,
+  hr: 4,
+  nhanvien: 5,
+  nhanvien2: 6,
+  hr2: 7,
+  giamdoc2: 8,
+  quanly2: 9,
+  nhanvien3: 10,
+  nhanvien4: 11,
+  nhanvien5: 12,
+};
 const BANG_DAT_LAI = ['nhatkyhethong', 'nhanvien', 'nguoidung'];
 
 let anhChup;
@@ -66,7 +79,9 @@ async function khoiPhuc() {
   }
   await pool.execute('DELETE FROM nguoidungvaitro WHERE nguoiDungId <= ?', [anhChup.maxNd]);
   if (anhChup.ndvt.length) {
-    await pool.query('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) VALUES ?', [anhChup.ndvt.map((x) => [x.nguoiDungId, x.vaiTroId])]);
+    await pool.query('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) VALUES ?', [
+      anhChup.ndvt.map((x) => [x.nguoiDungId, x.vaiTroId]),
+    ]);
   }
   for (const nv of anhChup.nv) {
     await pool.execute('UPDATE nhanvien SET trangThaiLamViec = ? WHERE id = ?', [nv.trangThaiLamViec, nv.id]);
@@ -80,13 +95,14 @@ async function taoTaiKhoanTam({ vaiTro = ['nhanVien'], ngayVaoLam = null, matKha
   demTam += 1;
   const ten = `qaxt${Date.now() % 100000}${demTam}`;
   const hash = await bcrypt.hash(matKhau, 10);
-  const [kq] = await pool.execute('INSERT INTO nguoidung (tenDangNhap, email, matKhauMaHoa) VALUES (?, ?, ?)', [ten, `${ten}@qa.local`, hash]);
+  const [kq] = await pool.execute('INSERT INTO nguoidung (tenDangNhap, email, matKhauMaHoa) VALUES (?, ?, ?)', [
+    ten,
+    `${ten}@qa.local`,
+    hash,
+  ]);
   const id = kq.insertId;
   if (vaiTro.length) {
-    await pool.query(
-      'INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro IN (?)',
-      [id, vaiTro],
-    );
+    await pool.query('INSERT INTO nguoidungvaitro (nguoiDungId, vaiTroId) SELECT ?, id FROM vaitro WHERE maVaiTro IN (?)', [id, vaiTro]);
   }
   let nhanVienId = null;
   if (ngayVaoLam) {

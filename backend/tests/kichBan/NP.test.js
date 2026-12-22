@@ -49,7 +49,15 @@ const goi = (phuongThuc, duongDan, tk) => {
 };
 
 // Chèn đơn trực tiếp (tiền điều kiện); số ngày tính đúng như service (bỏ T7/CN/lễ)
-async function chenDon({ nhanVienId = NV.nhanvien, loai = LOAI.PHEP_NAM, tu, den = tu, nuaNgay = false, trangThai = 'CHO_DUYET', nguoiDuyetId = null }) {
+async function chenDon({
+  nhanVienId = NV.nhanvien,
+  loai = LOAI.PHEP_NAM,
+  tu,
+  den = tu,
+  nuaNgay = false,
+  trangThai = 'CHO_DUYET',
+  nguoiDuyetId = null,
+}) {
   demMa += 1;
   const soNgay = tinhSoNgayNghi(tu, den, nuaNgay);
   const [kq] = await pool.execute(
@@ -146,18 +154,17 @@ afterEach(async () => {
   await pool.execute('DELETE FROM banghichamcong WHERE id > ?', [anhChup.maxCc]);
   await pool.execute('DELETE FROM loainghiphep WHERE id > ?', [anhChup.maxLoai]);
   for (const l of anhChup.loai) {
-    await pool.execute('UPDATE loainghiphep SET tenLoai = ?, soNgayToiDa = ?, coLuong = ?, truVaoQuyPhepNam = ?, moTa = ?, trangThai = ? WHERE id = ?', [
-      l.tenLoai,
-      l.soNgayToiDa,
-      l.coLuong,
-      l.truVaoQuyPhepNam,
-      l.moTa,
-      l.trangThai,
-      l.id,
-    ]);
+    await pool.execute(
+      'UPDATE loainghiphep SET tenLoai = ?, soNgayToiDa = ?, coLuong = ?, truVaoQuyPhepNam = ?, moTa = ?, trangThai = ? WHERE id = ?',
+      [l.tenLoai, l.soNgayToiDa, l.coLuong, l.truVaoQuyPhepNam, l.moTa, l.trangThai, l.id],
+    );
   }
   for (const q of anhChup.quy) {
-    await pool.execute('UPDATE quyngayphep SET tongSoNgayPhep = ?, soNgayDaNghi = ? WHERE id = ?', [q.tongSoNgayPhep, q.soNgayDaNghi, q.id]);
+    await pool.execute('UPDATE quyngayphep SET tongSoNgayPhep = ?, soNgayDaNghi = ? WHERE id = ?', [
+      q.tongSoNgayPhep,
+      q.soNgayDaNghi,
+      q.id,
+    ]);
   }
   for (const d of anhChup.don) {
     await pool.execute('UPDATE dondexuatnghiphep SET trangThai = ?, nguoiDuyetId = ? WHERE id = ?', [d.trangThai, d.nguoiDuyetId, d.id]);
@@ -292,7 +299,11 @@ describe('NP loại B: phạm vi dữ liệu', () => {
   test('[NP-B-11] NV0005 tạm làm trưởng PKT-PT tạo đơn → người duyệt là quanly (trưởng phòng cha)', async () => {
     try {
       await pool.execute('UPDATE phongban SET truongBoPhanId = ? WHERE id = ?', [NV.nhanvien, PB.PKT_PT]);
-      const res = await taoDonApi(token.nhanvien, { loaiNghiPhepId: LOAI.KHONG_LUONG, ngayBatDau: '2024-10-07', ngayKetThuc: '2024-10-07' });
+      const res = await taoDonApi(token.nhanvien, {
+        loaiNghiPhepId: LOAI.KHONG_LUONG,
+        ngayBatDau: '2024-10-07',
+        ngayKetThuc: '2024-10-07',
+      });
       expect(res.status).toBe(201);
       expect(res.body.data.nguoiDuyetDuKien).toMatchObject({ loai: 'TRUONG_BO_PHAN', nhanVienId: NV.quanly });
     } finally {
@@ -505,7 +516,10 @@ describe('NP loại C: trạng thái và ca biên', () => {
     expect(tam.body.maLoi).toBe('CAN_DOI_MAT_KHAU');
 
     // Đổi mật khẩu → đăng nhập → bị khóa giữa phiên
-    const doi = await goi('post', '/xacThuc/doiMatKhau', dnTam.body.data.token).send({ matKhauCu: taiKhoan.matKhauTam, matKhauMoi: 'KichBan123' });
+    const doi = await goi('post', '/xacThuc/doiMatKhau', dnTam.body.data.token).send({
+      matKhauCu: taiKhoan.matKhauTam,
+      matKhauMoi: 'KichBan123',
+    });
     expect(doi.status).toBe(200);
     const dn = await dangNhap(taiKhoan.tenDangNhap, 'KichBan123');
     expect(dn.status).toBe(200);
@@ -581,18 +595,26 @@ describe('NP loại C: trạng thái và ca biên', () => {
     ]);
     expect(kqCap.map((r) => r.status)).toEqual([200, 200]);
     expect(kqCap[0].body.data.soNhanVien + kqCap[1].body.data.soNhanVien).toBe(1);
-    const [[dem]] = await pool.execute('SELECT COUNT(*) AS n, MAX(tongSoNgayPhep) AS tong FROM quyngayphep WHERE nhanVienId = ? AND namHieuLuc = ?', [
-      nvMoi,
-      nam,
-    ]);
+    const [[dem]] = await pool.execute(
+      'SELECT COUNT(*) AS n, MAX(tongSoNgayPhep) AS tong FROM quyngayphep WHERE nhanVienId = ? AND namHieuLuc = ?',
+      [nvMoi, nam],
+    );
     expect(Number(dem.n)).toBe(1);
     expect(Number(dem.tong)).toBe(tinhSoNgayPhepNam('2020-01-06', nam));
-    const [trung] = await pool.execute('SELECT nhanVienId FROM quyngayphep WHERE namHieuLuc = ? GROUP BY nhanVienId HAVING COUNT(*) > 1', [nam]);
+    const [trung] = await pool.execute('SELECT nhanVienId FROM quyngayphep WHERE namHieuLuc = ? GROUP BY nhanVienId HAVING COUNT(*) > 1', [
+      nam,
+    ]);
     expect(trung).toHaveLength(0);
   });
 
   test('[NP-C-18] tạo đơn OM_DAU vượt mức năm (đã duyệt + chờ duyệt + mới > 30) → 409 kèm số ngày còn lại', async () => {
-    const daDuyet = await chenDon({ loai: LOAI.OM_DAU, tu: '2024-07-01', den: '2024-08-02', trangThai: 'DA_DUYET', nguoiDuyetId: NV.quanly });
+    const daDuyet = await chenDon({
+      loai: LOAI.OM_DAU,
+      tu: '2024-07-01',
+      den: '2024-08-02',
+      trangThai: 'DA_DUYET',
+      nguoiDuyetId: NV.quanly,
+    });
     const choDuyet = await chenDon({ loai: LOAI.OM_DAU, tu: '2024-08-05', den: '2024-08-07' });
     expect(daDuyet.soNgay + choDuyet.soNgay).toBe(28);
     const res = await taoDonApi(token.nhanvien, { loaiNghiPhepId: LOAI.OM_DAU, ngayBatDau: '2024-08-12', ngayKetThuc: '2024-08-14' });

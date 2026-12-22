@@ -37,25 +37,28 @@ describe('TK loại B: cấp mật khẩu tạm', () => {
   test.each([
     ['nhanvien', ND.nhanvien],
     ['quanly', ND.quanly],
-  ])('[TK-B-01] hr datLaiMatKhau %s: 200 trả matKhauTam một lần, no-store; ghi RESET/CAP_MAT_KHAU_TAM không chứa mật khẩu', async (ten, id) => {
-    const truoc = await h.layTaiKhoanCsdl(id);
-    const res = await datLai(token.hr, id);
-    expect(res.status).toBe(200);
-    expect(res.headers['cache-control']).toBe('no-store');
-    const mk = res.body.data.matKhauTam;
-    expect(mk).toMatch(/^[A-Za-z0-9]{10}$/);
-    expect(res.body.data.tenDangNhap).toBe(ten);
-    expect((await h.layTaiKhoanCsdl(id)).matKhauMaHoa).not.toBe(truoc.matKhauMaHoa);
-    const reset = await h.layNhatKy('RESET_MAT_KHAU_TAM', id);
-    const cap = await h.layNhatKy('CAP_MAT_KHAU_TAM', ND.hr);
-    expect(reset).toHaveLength(1);
-    expect(cap).toHaveLength(1);
-    for (const d of [...reset, ...cap]) expect(d.chiTiet).not.toContain(mk);
-    // Mật khẩu tạm đăng nhập được, ở trạng thái bắt buộc đổi
-    const dn = await h.dangNhap(ten, mk);
-    expect(dn.status).toBe(200);
-    expect(dn.body.data.nguoiDung.batBuocDoiMatKhau).toBe(true);
-  });
+  ])(
+    '[TK-B-01] hr datLaiMatKhau %s: 200 trả matKhauTam một lần, no-store; ghi RESET/CAP_MAT_KHAU_TAM không chứa mật khẩu',
+    async (ten, id) => {
+      const truoc = await h.layTaiKhoanCsdl(id);
+      const res = await datLai(token.hr, id);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const mk = res.body.data.matKhauTam;
+      expect(mk).toMatch(/^[A-Za-z0-9]{10}$/);
+      expect(res.body.data.tenDangNhap).toBe(ten);
+      expect((await h.layTaiKhoanCsdl(id)).matKhauMaHoa).not.toBe(truoc.matKhauMaHoa);
+      const reset = await h.layNhatKy('RESET_MAT_KHAU_TAM', id);
+      const cap = await h.layNhatKy('CAP_MAT_KHAU_TAM', ND.hr);
+      expect(reset).toHaveLength(1);
+      expect(cap).toHaveLength(1);
+      for (const d of [...reset, ...cap]) expect(d.chiTiet).not.toContain(mk);
+      // Mật khẩu tạm đăng nhập được, ở trạng thái bắt buộc đổi
+      const dn = await h.dangNhap(ten, mk);
+      expect(dn.status).toBe(200);
+      expect(dn.body.data.nguoiDung.batBuocDoiMatKhau).toBe(true);
+    },
+  );
 
   test.each([
     ['admin', ND.admin],
@@ -130,7 +133,11 @@ describe('TK loại B: nhật ký hệ thống', () => {
   });
 
   test('[TK-B-08] Admin thuần xem AI_TEXT_TO_SQL: câu hỏi và SQL bị ẩn', async () => {
-    await h.chenNhatKy(ND.hr, 'AI_TEXT_TO_SQL', `${DAU_VET} Câu hỏi: lương của Hoàng Văn Nam? SQL: SELECT luongThucNhan FROM phieuluongnhanvien`);
+    await h.chenNhatKy(
+      ND.hr,
+      'AI_TEXT_TO_SQL',
+      `${DAU_VET} Câu hỏi: lương của Hoàng Văn Nam? SQL: SELECT luongThucNhan FROM phieuluongnhanvien`,
+    );
     const res = await xemNhatKy(token.admin, { hanhDong: 'AI_TEXT_TO_SQL' });
     expect(res.status).toBe(200);
     const cuaTest = res.body.data.items.filter((x) => x.id > h.layMoc());
@@ -340,11 +347,23 @@ describe('TK loại C: cấp mật khẩu tạm và vai trò', () => {
 
 describe('TK loại C: tạo / sửa tài khoản', () => {
   test('[TK-C-17] POST /nguoiDung tên trùng khác hoa thường 409 / email trùng 409 / tên ký tự lạ 400', async () => {
-    const trungTen = await goi('post', '/nguoiDung', token.admin).send({ tenDangNhap: 'NhanVien', email: 'moi2031@qa.local', vaiTro: ['quanLy'] });
+    const trungTen = await goi('post', '/nguoiDung', token.admin).send({
+      tenDangNhap: 'NhanVien',
+      email: 'moi2031@qa.local',
+      vaiTro: ['quanLy'],
+    });
     expect(trungTen.status).toBe(409);
-    const trungEmail = await goi('post', '/nguoiDung', token.admin).send({ tenDangNhap: 'qatk2031a', email: 'HR@smarthrm.local', vaiTro: ['quanLy'] });
+    const trungEmail = await goi('post', '/nguoiDung', token.admin).send({
+      tenDangNhap: 'qatk2031a',
+      email: 'HR@smarthrm.local',
+      vaiTro: ['quanLy'],
+    });
     expect(trungEmail.status).toBe(409);
-    const kyTuLa = await goi('post', '/nguoiDung', token.admin).send({ tenDangNhap: 'qa tk<2031>', email: 'qatk2031b@qa.local', vaiTro: ['quanLy'] });
+    const kyTuLa = await goi('post', '/nguoiDung', token.admin).send({
+      tenDangNhap: 'qa tk<2031>',
+      email: 'qatk2031b@qa.local',
+      vaiTro: ['quanLy'],
+    });
     expect(kyTuLa.status).toBe(400);
     const [d] = await pool.execute("SELECT id FROM nguoidung WHERE tenDangNhap LIKE 'qatk2031%' OR email = 'moi2031@qa.local'");
     expect(d).toHaveLength(0);
@@ -352,7 +371,11 @@ describe('TK loại C: tạo / sửa tài khoản', () => {
   });
 
   test('[TK-C-18] tạo tài khoản hợp lệ: 201, matKhauTam + no-store; RESET_MAT_KHAU_TAM + TAO_TAI_KHOAN', async () => {
-    const res = await goi('post', '/nguoiDung', token.admin).send({ tenDangNhap: 'QaTk2031c', email: 'qatk2031c@qa.local', vaiTro: ['quanLy'] });
+    const res = await goi('post', '/nguoiDung', token.admin).send({
+      tenDangNhap: 'QaTk2031c',
+      email: 'qatk2031c@qa.local',
+      vaiTro: ['quanLy'],
+    });
     expect(res.status).toBe(201);
     expect(res.headers['cache-control']).toBe('no-store');
     const { taiKhoan, matKhauTam } = res.body.data;

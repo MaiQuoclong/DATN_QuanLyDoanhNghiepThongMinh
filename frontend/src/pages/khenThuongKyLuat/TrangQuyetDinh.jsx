@@ -37,7 +37,13 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
       : []),
     ...(coLoai ? [{ ten: 'loaiQuyetDinh', nhan: 'Loại', kieu: 'select', batBuoc: true, luaChon: thanhLuaChon(NHAN_LOAI_KTKL) }] : []),
     { ten: 'tieuDe', nhan: 'Tiêu đề', batBuoc: true, rongHet: true },
-    { ten: 'soTien', nhan: 'Số tiền (VNĐ)', kieu: 'number', ghiChu: 'Khen thưởng: cộng vào lương. Kỷ luật: chỉ nhập khoản bồi thường thiệt hại vật chất (Điều 129 BLLĐ 2019), trừ vào lương tối đa 30% thực trả; không phạt tiền thay kỷ luật (Điều 127)' },
+    {
+      ten: 'soTien',
+      nhan: 'Số tiền (VNĐ)',
+      kieu: 'number',
+      ghiChu:
+        'Khen thưởng: cộng vào lương. Kỷ luật: chỉ nhập khoản bồi thường thiệt hại vật chất (Điều 129 BLLĐ 2019), trừ vào lương tối đa 30% thực trả; không phạt tiền thay kỷ luật (Điều 127)',
+    },
     { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true, ghiChu: 'Không chọn được tháng đã gửi/duyệt bảng lương' },
     { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN' },
     { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', batBuoc: true },

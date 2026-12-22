@@ -15,8 +15,7 @@ const MAT_KHAU_MOI = 'MatKhauMoi2031';
 
 jest.setTimeout(60000);
 
-const kyTokenGia = (payload, biMat = process.env.JWT_BI_MAT, tuyChon = {}) =>
-  jwt.sign(payload, biMat, { algorithm: 'HS256', ...tuyChon });
+const kyTokenGia = (payload, biMat = process.env.JWT_BI_MAT, tuyChon = {}) => jwt.sign(payload, biMat, { algorithm: 'HS256', ...tuyChon });
 const payloadHopLe = (nguoiDungId = ND.nhanvien) => ({ nguoiDungId, mocNhatKy: 0 });
 
 beforeAll(async () => {
@@ -198,7 +197,9 @@ describe('XT loại C: đăng nhập', () => {
       expect(await h.layNhatKy('DANG_NHAP', tam.id)).toHaveLength(0);
     } finally {
       delete process.env.BAT_KHOA_TAM_DANG_NHAP;
-      await pool.execute("DELETE FROM nhatkyhethong WHERE id > ? AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA')", [h.layMoc()]);
+      await pool.execute("DELETE FROM nhatkyhethong WHERE id > ? AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA')", [
+        h.layMoc(),
+      ]);
     }
   });
 
@@ -216,7 +217,9 @@ describe('XT loại C: đăng nhập', () => {
       expect(khongTonTai.status).toBe(401);
     } finally {
       delete process.env.BAT_KHOA_TAM_DANG_NHAP;
-      await pool.execute("DELETE FROM nhatkyhethong WHERE id > ? AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA')", [h.layMoc()]);
+      await pool.execute("DELETE FROM nhatkyhethong WHERE id > ? AND hanhDong IN ('DANG_NHAP_THAT_BAI', 'DANG_NHAP_TAM_KHOA')", [
+        h.layMoc(),
+      ]);
     }
   });
 });
@@ -266,7 +269,10 @@ describe('XT loại C: mật khẩu tạm', () => {
 
   test('[XT-C-11] NV mới do hr tạo, quá 72h kể từ ngày vào làm: 401 "quá 72 giờ"', async () => {
     // Vào làm 4 ngày trước, mật khẩu tạm cấp lúc tạo hồ sơ cùng ngày -> đã quá 72h
-    const tam = await h.taoTaiKhoanTam({ vaiTro: ['nhanVien'], ngayVaoLam: new Date(Date.now() - 4 * 86400000).toLocaleDateString('sv-SE') });
+    const tam = await h.taoTaiKhoanTam({
+      vaiTro: ['nhanVien'],
+      ngayVaoLam: new Date(Date.now() - 4 * 86400000).toLocaleDateString('sv-SE'),
+    });
     await h.chenNhatKy(tam.id, 'RESET_MAT_KHAU_TAM', `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${tam.ten}`, 4 * 24);
     const dn = await dangNhap(tam.ten);
     expect(dn.status).toBe(401);
@@ -283,7 +289,10 @@ describe('XT loại C: mật khẩu tạm', () => {
   });
 
   test('[XT-C-12] NV mới ngayVaoLam = hôm nay + 120 ngày, mật khẩu tạm cấp 8 ngày trước: 401 hết hạn (tối đa 7 ngày từ lúc cấp)', async () => {
-    const tam = await h.taoTaiKhoanTam({ vaiTro: ['nhanVien'], ngayVaoLam: new Date(Date.now() + 120 * 86400000).toLocaleDateString('sv-SE') });
+    const tam = await h.taoTaiKhoanTam({
+      vaiTro: ['nhanVien'],
+      ngayVaoLam: new Date(Date.now() + 120 * 86400000).toLocaleDateString('sv-SE'),
+    });
     await h.chenNhatKy(tam.id, 'RESET_MAT_KHAU_TAM', `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${tam.ten}`, 8 * 24);
     const dn = await dangNhap(tam.ten);
     expect(dn.status).toBe(401);
@@ -293,7 +302,10 @@ describe('XT loại C: mật khẩu tạm', () => {
   });
 
   test('[XT-C-12] đối chứng: ngayVaoLam xa tương lai, cấp 6 ngày trước (dưới 7 ngày) vẫn đăng nhập được', async () => {
-    const tam = await h.taoTaiKhoanTam({ vaiTro: ['nhanVien'], ngayVaoLam: new Date(Date.now() + 120 * 86400000).toLocaleDateString('sv-SE') });
+    const tam = await h.taoTaiKhoanTam({
+      vaiTro: ['nhanVien'],
+      ngayVaoLam: new Date(Date.now() + 120 * 86400000).toLocaleDateString('sv-SE'),
+    });
     await h.chenNhatKy(tam.id, 'RESET_MAT_KHAU_TAM', `${TIEN_TO_MAT_KHAU_TAM_TAO_MOI} ${tam.ten}`, 6 * 24);
     const dn = await dangNhap(tam.ten);
     expect(dn.status).toBe(200);
@@ -340,7 +352,9 @@ describe('XT loại C: đổi mật khẩu', () => {
 
   test('[XT-C-17] đổi thành công: token cũ 401, token mới 200, ghi DOI_MAT_KHAU', async () => {
     const tkCu = await layToken('nhanvien');
-    const doi = await goi('post', '/xacThuc/doiMatKhau', tkCu).set('X-Tra-Token', '1').send({ matKhauCu: MAT_KHAU, matKhauMoi: MAT_KHAU_MOI });
+    const doi = await goi('post', '/xacThuc/doiMatKhau', tkCu)
+      .set('X-Tra-Token', '1')
+      .send({ matKhauCu: MAT_KHAU, matKhauMoi: MAT_KHAU_MOI });
     expect(doi.status).toBe(200);
     expect((await goi('get', '/xacThuc/toi', tkCu)).status).toBe(401);
     expect((await goi('get', '/xacThuc/toi', doi.body.data.token)).status).toBe(200);
@@ -409,7 +423,9 @@ describe('XT loại C: phiên, token, cookie', () => {
   });
 
   test('[XT-C-23] token hết hạn: 401 "Phiên đăng nhập đã hết hạn"', async () => {
-    const tk = kyTokenGia({ ...payloadHopLe(), exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_BI_MAT, { jwtid: crypto.randomUUID() });
+    const tk = kyTokenGia({ ...payloadHopLe(), exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_BI_MAT, {
+      jwtid: crypto.randomUUID(),
+    });
     const res = await goi('get', '/xacThuc/toi', tk);
     expect(res.status).toBe(401);
     expect(res.body.message).toMatch(/Phiên đăng nhập đã hết hạn/);
@@ -428,7 +444,10 @@ describe('XT loại C: phiên, token, cookie', () => {
   test.each([
     ['thiếu jti', () => kyTokenGia(payloadHopLe())],
     ['thiếu mocNhatKy', () => kyTokenGia({ nguoiDungId: ND.nhanvien }, process.env.JWT_BI_MAT, { jwtid: crypto.randomUUID() })],
-    ['nguoiDungId không phải số', () => kyTokenGia({ nguoiDungId: '5', mocNhatKy: 0 }, process.env.JWT_BI_MAT, { jwtid: crypto.randomUUID() })],
+    [
+      'nguoiDungId không phải số',
+      () => kyTokenGia({ nguoiDungId: '5', mocNhatKy: 0 }, process.env.JWT_BI_MAT, { jwtid: crypto.randomUUID() }),
+    ],
     ['jti sai định dạng', () => kyTokenGia(payloadHopLe(), process.env.JWT_BI_MAT, { jwtid: 'khong-phai-uuid' })],
   ])('[XT-C-25] chữ ký đúng nhưng %s: 401', async (_mo, taoToken) => {
     const res = await goi('get', '/xacThuc/toi', taoToken());
@@ -437,7 +456,10 @@ describe('XT loại C: phiên, token, cookie', () => {
   });
 
   test('[XT-C-25] đối chứng: token tự ký đủ trường hợp lệ được chấp nhận (nên các ca trên bị chặn đúng lý do)', async () => {
-    const tk = kyTokenGia({ nguoiDungId: ND.nhanvien, mocNhatKy: h.layMoc() }, process.env.JWT_BI_MAT, { jwtid: crypto.randomUUID(), expiresIn: '1h' });
+    const tk = kyTokenGia({ nguoiDungId: ND.nhanvien, mocNhatKy: h.layMoc() }, process.env.JWT_BI_MAT, {
+      jwtid: crypto.randomUUID(),
+      expiresIn: '1h',
+    });
     expect((await goi('get', '/xacThuc/toi', tk)).status).toBe(200);
   });
 
