@@ -7,6 +7,7 @@ import ChipTrangThai from '../ChipTrangThai';
 import { dinhDangNgay, dinhDangThoiGian } from '../../utils/dinhDang';
 import { xepLoaiTheoNguong } from '../../utils/nhanHanhDong';
 import useThamSo from '../../hooks/useThamSo';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 
 const oSo = { width: 80 };
 const oChu = { width: '100%' };
@@ -23,6 +24,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
   const [thongBao, setThongBao] = useState('');
   const [dangGui, setDangGui] = useState(false);
   const [xacNhanXoa, setXacNhanXoa] = useState(false);
+  const { taiLai: taiLaiViecCanChuY } = useViecCanChuYChung();
   const nguongXepLoai = useThamSo()?.kpi?.nguongXepLoai; // rà soát D2: ngưỡng xếp loại theo backend
 
   const napPhieu = useCallback((p) => {
@@ -62,6 +64,7 @@ function HopThoaiPhieuKpi({ phieuId, onDong, onThayDoi }) {
     try {
       const kq = await congViec();
       onThayDoi?.();
+      taiLaiViecCanChuY?.();
       if (dong) {
         onDong();
         return;

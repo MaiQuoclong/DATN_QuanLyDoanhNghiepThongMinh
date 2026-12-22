@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import goiApi from '../../services/goiApi';
 import useThongBao from '../../hooks/useThongBao';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
+import { useViecCanChuYChung } from '../../context/NguCanhViecCanChuY';
 import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
@@ -53,6 +54,8 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
 // Tab Quyết định: HR, giamDoc xem toàn công ty; chỉ giamDoc lập trực tiếp (tự ký), HR trình ký ở tab Đề xuất; quanLy xem PM + của mình; nhanVien, Admin xem của mình
 function TrangQuyetDinh() {
   const { nguoiDung } = useXacThuc();
+  const { taiLai: taiLaiViecCanChuY } = useViecCanChuYChung();
+  const lanTaiRef = useRef(0);
   const laGiamDoc = nguoiDung.vaiTro.includes('giamDoc');
   const duocLap = laGiamDoc && Boolean(nguoiDung?.nhanVienId);
   const [kq, setKq] = useState(null);
@@ -66,13 +69,17 @@ function TrangQuyetDinh() {
   const thongTinThang = useBangLuongTheoThang(dangLap);
 
   const tai = useCallback(() => {
+    const lan = ++lanTaiRef.current;
     goiApi
       .get('/quyetDinhKhenThuongKyLuat', { params: locThamSo({ tuKhoa: tuKhoa.trim(), ...loc, trang, kichThuoc: KICH_THUOC }) })
       .then((r) => {
+        if (lan !== lanTaiRef.current) return;
         setKq(r.data);
         baoLoi('');
       })
-      .catch((e) => baoLoi(e.message));
+      .catch((e) => {
+        if (lan === lanTaiRef.current) baoLoi(e.message);
+      });
   }, [tuKhoa, loc, trang, baoLoi]);
   useEffect(() => {
     const hen = setTimeout(tai, 250);
@@ -212,6 +219,7 @@ function TrangQuyetDinh() {
             const r = await goiApi.post('/quyetDinhKhenThuongKyLuat', locThamSo(g));
             setDangLap(false);
             baoThanhCong([r.message, r.data.canhBao].filter(Boolean).join('. '));
+            taiLaiViecCanChuY?.();
             // Đang lọc năm khác năm ban hành thì chuyển bộ lọc sang năm đó để thấy quyết định vừa lập
             const namBanHanh = String(g.ngayBanHanh ?? '').slice(0, 4);
             if (loc.nam && namBanHanh && loc.nam !== namBanHanh) {
@@ -235,6 +243,7 @@ function TrangQuyetDinh() {
             setChiTiet(null);
             baoThanhCong([r.message, r.data?.canhBao].filter(Boolean).join('. '));
             tai();
+            taiLaiViecCanChuY?.();
           }}
           onDong={() => setDangHuyQd(null)}
         />
