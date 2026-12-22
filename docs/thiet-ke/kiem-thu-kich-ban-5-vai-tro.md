@@ -22,6 +22,8 @@ reviewer và qa-tester kiểm được toàn bộ kịch bản, luồng, module,
 | 4 | Playwright | 5 spec luồng chính (mỗi vai trò một spec), chạy CI chỉ khi PR |
 | 5 | Hook qa-tester | Cho ghi thêm `docs/kich-ban-kiem-thu/*.md`, `frontend/e2e/*.spec.js`; cho chạy `npx playwright test` |
 | 6 | Khoản trừ lương của quyết định kỷ luật | Không đổi logic/schema; đổi nhãn thành "bồi thường thiệt hại vật chất" (BLLĐ 2019 Điều 129, trần 30% Điều 102), hình thức kỷ luật theo Điều 124; ghi Hạn chế đã biết |
+| 7 | Làm tròn phép năm theo tỷ lệ | Lấy tròn hàng đơn vị theo NĐ 145/2020 Điều 66 (đã làm) |
+| 8 | Bổ nhiệm người THU_VIEC làm trưởng bộ phận (CC-E-05) | Cho phép nhưng cảnh báo: backend trả `canhBao` + nhật ký "(đang thử việc)"; frontend ghi "(thử việc)" trong ô chọn và hiện cảnh báo; test CC-C-41 (đã làm) |
 
 ## Thiết kế
 1. **Ma trận quyền dữ liệu hóa:** `backend/tests/maTran/maTranQuyen.js` (154 dòng, mã `<MODULE>-A-xx`).

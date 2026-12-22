@@ -37,7 +37,7 @@ qa-tester cập nhật bảng này sau mỗi lượt (đếm theo trạng thái 
 |---|---|---|---|---|---|---|---|
 | Xác thực | [XT.md](XT.md) | 5/5 | 8/8 | 28/30 (2 BO) | 0/3 | 8/8 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/XT.test.js`) |
 | Tài khoản, nhật ký | [TK.md](TK.md) | 10/10 | 11/11 | 22/22 | 0/2 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/TK.test.js`) |
-| Cơ cấu tổ chức | [CC.md](CC.md) | 15/15 | | | | | |
+| Cơ cấu tổ chức | [CC.md](CC.md) | 15/15 | 13/13 | 39/39 | 0/3 | 5/5 KET_LUAN | 2026-12-22 (qa-tester, `tests/kichBan/CC.test.js`) |
 | Nhân sự | [NS.md](NS.md) | 9/9 | | | | | |
 | Hợp đồng | [HD.md](HD.md) | 9/9 | | | | | |
 | Chấm công | [CCG.md](CCG.md) | 17/17 | | | | | |
