@@ -156,10 +156,12 @@ function tinhLuongOtMienThue(luongCoBan, ngayCongChuan, banGhiChamCong, luongLam
 }
 
 // Thuế tính trên tổng thu nhập hiện tại của phiếu (TT 111/2013/TT-BTC: miễn phần chênh lệch tiền làm thêm giờ > 100%).
-// C5.1: Khấu trừ kỷ luật (thuongKPI < 0) trích từ lương sau thuế, không làm giảm thu nhập chịu thuế TNCN.
+// C5.1: Khấu trừ kỷ luật trích từ lương sau thuế, không làm giảm thu nhập chịu thuế TNCN.
+// Cột thuongKPI lưu số ròng (thưởng − phạt) nên truyền phatDaApDung (tiền phạt kỷ luật thực trừ, số dương) để
+// thu nhập chịu thuế gồm đủ phần thưởng: thưởng chịu thuế = max(0, thuongKPI + phatDaApDung) (kịch bản SL-G-05).
 // Khi không truyền luongOtMienThue (vd. HR nhập tay tiền OT), ước lượng theo hệ số OT ngày thường (150% -> miễn 1/3 tiền OT).
-function tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue = null) {
-  const thuongChiuThue = Math.max(0, Number(phieu.thuongKPI ?? 0));
+function tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue = null, phatDaApDung = 0) {
+  const thuongChiuThue = Math.max(0, Number(phieu.thuongKPI ?? 0) + Math.max(0, Number(phatDaApDung) || 0));
   const { tongThuNhap } = tinhChiTietPhieu({ ...phieu, thuongKPI: thuongChiuThue, khauTruThueTNCN: 0 }, ngayCongChuan);
   const mienThueOt =
     luongOtMienThue !== null
@@ -176,8 +178,10 @@ function tinhPhuCap(mucPhuCap, soNgayCong, ngayCongChuan) {
 // Đặt khoản thưởng/phạt (cột thuongKPI) cho phiếu rồi tính lại thuế. Dùng khi lập phiếu và khi cộng dồn vào phiếu nháp.
 // Điều 102 & 127 BLLĐ 2019: khấu trừ kỷ luật/bồi thường tối đa 30% tiền lương thực trả sau BHXH & thuế TNCN;
 // phần phạt vượt trần bị bỏ, ghi ở phatBiCat (số dương) để service ghi nhật ký/cảnh báo.
-function apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue = null) {
+// phatKyLuat: tổng tiền phạt kỷ luật (số dương) đã nằm trong thuongPhat, để thưởng vẫn chịu thuế đủ (SL-G-05).
+function apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue = null, phatKyLuat = 0) {
   const thuongPhatLamTron = lamTronDong(thuongPhat);
+  const phat = Math.max(0, lamTronDong(Number(phatKyLuat) || 0));
   let thuongKPI = thuongPhatLamTron;
   if (thuongPhatLamTron < 0) {
     const phieuKhongThuong = { ...phieu, thuongKPI: 0, khauTruThueTNCN: 0 };
@@ -190,7 +194,9 @@ function apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue = null) 
     thuongKPI = Math.max(thuongPhatLamTron, -tranKhauTru);
   }
   const ketQua = { ...phieu, thuongKPI, phatBiCat: thuongKPI - thuongPhatLamTron };
-  ketQua.khauTruThueTNCN = tinhThueChoPhieu(ketQua, ngayCongChuan, luongOtMienThue);
+  // Phạt thực trừ = phạt − phần bị cắt do vượt trần 30%
+  const phatDaApDung = Math.max(0, phat - ketQua.phatBiCat);
+  ketQua.khauTruThueTNCN = tinhThueChoPhieu(ketQua, ngayCongChuan, luongOtMienThue, phatDaApDung);
   return ketQua;
 }
 
@@ -209,6 +215,7 @@ function lapPhieu(
     luongLamThemOT: otTinhSan = null,
     luongOtMienThue: otMienThueTinhSan = null,
     thuongPhat,
+    phatKyLuat = 0,
   },
   ngayCongChuan,
 ) {
@@ -231,7 +238,7 @@ function lapPhieu(
     tongPhuCap: tinhPhuCap(mucPhuCap, soNgayCongThucTe, ngayCongChuan),
     khauTruBaoHiem: tinhBaoHiem(luongDongBaoHiem, soNgayCongTinhBaoHiem, ngayCongChuan, loaiHopDong),
   };
-  return apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue);
+  return apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue, phatKyLuat);
 }
 
 // Số tháng dương lịch kỳ KPI trải qua (quý 01/01-31/03 -> 3).

@@ -309,8 +309,10 @@ describe('Lập bảng lương', () => {
     expect(Number(p.tongPhuCap)).toBe(3818182); // 4tr * 21/22
     expect(Number(p.khauTruBaoHiem)).toBe(3990000);
     // tổng thu nhập = 36.272.727 + 647.727 + 700.000 + 3.818.182 = 41.438.636;
-    // miễn thuế phần chênh OT > 100% (TT 111/2013/TT-BTC): 647.727 - round(38tr/22/8*2) = 215.909 -> tính thuế 26.232.727
-    expect(Number(p.khauTruThueTNCN)).toBe(3596545);
+    // miễn thuế phần chênh OT > 100% (TT 111/2013/TT-BTC): 647.727 - round(38tr/22/8*2) = 215.909.
+    // Phạt kỷ luật 300.000 không làm giảm thu nhập chịu thuế (SL-G-05, người dùng duyệt 2026-12-23):
+    // thưởng chịu thuế 1.000.000 -> tính thuế 26.532.727 -> thuế 3.656.545 (trước đây 3.596.545)
+    expect(Number(p.khauTruThueTNCN)).toBe(3656545);
 
     const p0 = await layPhieuDb(bang.id, 4); // không chấm công -> 0
     expect([p0.soNgayCongThucTe, p0.tongPhuCap, p0.khauTruBaoHiem, p0.khauTruThueTNCN].map(Number)).toEqual([0, 0, 0, 0]);
@@ -323,7 +325,7 @@ describe('Lập bảng lương', () => {
     expect(Number((await layBangDb(bang.id)).tongChiPhiLuong)).toBe(tong);
     expect(ct.body.data.bangLuong.tongChiPhiLuong).toBe(tong);
     const nv8 = ct.body.data.items.find((x) => x.nhanVienId === 8);
-    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 3596545 });
+    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 3656545 });
 
     const nk = await layNhatKy('LAP_BANG_LUONG');
     expect(nk).toHaveLength(1);

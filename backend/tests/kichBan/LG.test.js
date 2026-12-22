@@ -464,13 +464,14 @@ describe('LG — C. Trạng thái & ca biên', () => {
     // Nghỉ phép năm (loai 1, có lương) 1 ngày + nửa ngày (0.5)
     await chenNghiPhep(nv.id, 1, '2021-09-10', '2021-09-10', 1);
     await chenNghiPhep(nv.id, 1, '2021-09-13', '2021-09-13', 0.5);
-    // Nghỉ không lương (loai 4) 1 ngày -> 0 công
+    // Nghỉ việc tang (loại 4, CÓ lương theo seed) 1 ngày -> 1 công
     await chenNghiPhep(nv.id, 4, '2021-09-14', '2021-09-14', 1);
 
     await chotCong(thangLe);
     const bang = await lapBang(thangLe);
     const p = await layPhieuCuaNv(bang.id, nv.id);
-    // Tổng công = 0 + 0.5 + 1 + 1 + 0 + 1 + 1 + 0.5 + 0 = 5.0
+    // Tổng công = 06/09: 0 + 07/09: 0.5 + 08/09: 1 + 09/09: 1 + 10/09: 1 + 13/09: 0.5 + 14/09 (tang có lương): 1 = 5.0
+    // (Thứ 7 04/09 và lễ 02/09 không thuộc công chuẩn nên không cộng công, chỉ tính OT)
     expect(Number(p.soNgayCongThucTe)).toBe(5);
     // Lương OT = 125.000 * (2*1.5 + 2*2.0 + 2*3.0) = 125.000 * (3 + 4 + 6) = 1.625.000
     expect(Number(p.luongLamThemOT)).toBe(1625000);
