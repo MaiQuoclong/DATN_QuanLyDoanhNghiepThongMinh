@@ -4,6 +4,19 @@ const { pool } = require('../config/ketNoiCsdl');
 const TRANG_THAI_THUC_TE = `CASE WHEN hd.trangThai = 'HIEU_LUC' AND hd.ngayKetThuc IS NOT NULL AND hd.ngayKetThuc < CURDATE()
             THEN 'HET_HAN' ELSE hd.trangThai END`;
 
+// Hợp đồng bị hủy trước khi bắt đầu: chấm dứt được ghi nhận TRƯỚC ngày bắt đầu nên ngày kết thúc = ngày bắt đầu
+// (schema không cho ngày kết thúc trước ngày bắt đầu). Hợp đồng này chưa từng có hiệu lực: không chặn chồng lấn,
+// không tính lương, không tính là một lần ký.
+const laHuyTruocHieuLuc = (hd) => `(${hd}.trangThai = 'DA_CHAM_DUT' AND ${hd}.ngayKetThuc = ${hd}.ngayBatDau
+          AND EXISTS (SELECT 1 FROM lichsuhopdong lsHuy
+                       WHERE lsHuy.hopDongLaoDongId = ${hd}.id AND lsHuy.hanhDong = 'CHAM_DUT'
+                         AND lsHuy.ngayKetThucMoi = ${hd}.ngayBatDau
+                         AND DATE(lsHuy.ngayGhiNhan) < ${hd}.ngayBatDau))`;
+
+// Hợp đồng có hiệu lực đúng hôm nay: xét theo ngày, kể cả DA_CHAM_DUT với ngày chấm dứt chưa tới
+const laDangCoHieuLuc = (hd) => `(${hd}.ngayBatDau <= CURDATE() AND (${hd}.ngayKetThuc IS NULL OR ${hd}.ngayKetThuc >= CURDATE())
+          AND NOT ${laHuyTruocHieuLuc(hd)})`;
+
 const COT_HOP_DONG = `hd.id, hd.maHopDong, hd.nhanVienId, nv.maNhanVien, nv.hoVaTen, nv.trangThaiLamViec,
        pb.tenPhongBan, cd.tenChucDanh, hd.loaiHopDong, hd.ngayBatDau, hd.ngayKetThuc,
        hd.luongCoBan, hd.mucPhuCap, ${TRANG_THAI_THUC_TE} AS trangThai, hd.trangThai AS trangThaiLuu, hd.duongDanFileHopDong, hd.ngayTao`;
@@ -81,16 +94,7 @@ async function timHopDongChongLan(nhanVienId, ngayBatDau, ngayKetThuc, boQuaId, 
       WHERE nhanVienId = ? AND id <> ?
         AND (ngayKetThuc IS NULL OR ngayKetThuc >= ?)
         AND (? IS NULL OR ngayBatDau <= ?)
-        AND NOT (
-          trangThai = 'DA_CHAM_DUT'
-          AND ngayKetThuc = ngayBatDau
-          AND EXISTS (
-            SELECT 1 FROM lichsuhopdong ls
-             WHERE ls.hopDongLaoDongId = hopdonglaodong.id
-               AND ls.hanhDong = 'CHAM_DUT'
-               AND DATE(ls.ngayGhiNhan) < hopdonglaodong.ngayBatDau
-          )
-        )
+        AND NOT ${laHuyTruocHieuLuc('hopdonglaodong')}
       FOR UPDATE`,
     [nhanVienId, boQuaId ?? 0, ngayBatDau, ngayKetThuc, ngayKetThuc],
   );
@@ -188,6 +192,7 @@ async function layLichSu(hopDongId) {
 }
 
 // Hợp đồng còn hiệu lực sẽ hết hạn trong soNgay tới (kể cả đã quá hạn mà chưa xử lý), bỏ qua người đã nghỉ việc
+// và hợp đồng đã có hợp đồng nối tiếp (kể cả nối tiếp đã chấm dứt: hợp đồng cũ không còn thao tác được nữa)
 async function laySapHetHan(soNgay) {
   const [dong] = await pool.execute(
     `SELECT ${COT_HOP_DONG}, DATEDIFF(hd.ngayKetThuc, CURDATE()) AS soNgayConLai
@@ -197,7 +202,8 @@ async function laySapHetHan(soNgay) {
         AND nv.trangThaiLamViec <> 'DA_NGHI_VIEC'
         AND NOT EXISTS (
           SELECT 1 FROM hopdonglaodong tiep
-           WHERE tiep.nhanVienId = hd.nhanVienId AND tiep.trangThai = 'HIEU_LUC' AND tiep.ngayBatDau > hd.ngayKetThuc
+           WHERE tiep.nhanVienId = hd.nhanVienId AND tiep.ngayBatDau > hd.ngayKetThuc
+             AND NOT ${laHuyTruocHieuLuc('tiep')}
         )
       ORDER BY hd.ngayKetThuc, hd.id`,
     [soNgay],
@@ -220,17 +226,69 @@ async function layHopDongHieuLucCuaNhanVien(nhanVienId, ketNoi) {
   return dong;
 }
 
-// Đếm số nhân viên đang làm việc (chưa nghỉ việc) nhưng không có hợp đồng HIEU_LUC nào còn hạn
+// Khi nghỉ việc: hợp đồng đã chấm dứt với ngày ở tương lai phải rút về ngày nghỉ, nếu không sẽ chặn lập hợp đồng khi tái tuyển
+async function layHopDongChamDutTuongLai(nhanVienId, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT id, maHopDong, nhanVienId, loaiHopDong,
+            DATE_FORMAT(ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            luongCoBan, mucPhuCap, trangThai
+       FROM hopdonglaodong
+      WHERE nhanVienId = ? AND trangThai = 'DA_CHAM_DUT' AND ngayKetThuc > GREATEST(CURDATE(), ngayBatDau)
+      ORDER BY id FOR UPDATE`,
+    [nhanVienId],
+  );
+  return dong;
+}
+
+// Các hợp đồng thực sự có hiệu lực (bỏ hợp đồng hủy trước ngày bắt đầu) của một nhân viên, cũ trước mới sau.
+// soLanGiaHan: mỗi lần gia hạn tính là một lần ký thêm (BLLĐ 2019 Điều 20 khoản 2, Điều 22)
+async function layChuoiHopDong(nhanVienId, ketNoi = pool) {
+  const [dong] = await ketNoi.execute(
+    `SELECT hd.id, hd.maHopDong, hd.loaiHopDong, hd.luongCoBan, hd.trangThai,
+            DATE_FORMAT(hd.ngayBatDau, '%Y-%m-%d') AS ngayBatDau,
+            DATE_FORMAT(hd.ngayKetThuc, '%Y-%m-%d') AS ngayKetThuc,
+            DATE_FORMAT(hd.ngayTao, '%Y-%m-%d %H:%i:%s') AS ngayTao,
+            (SELECT COUNT(*) FROM lichsuhopdong ls WHERE ls.hopDongLaoDongId = hd.id AND ls.hanhDong = 'GIA_HAN') AS soLanGiaHan
+       FROM hopdonglaodong hd
+      WHERE hd.nhanVienId = ? AND NOT ${laHuyTruocHieuLuc('hd')}
+      ORDER BY hd.ngayBatDau, hd.id`,
+    [nhanVienId],
+  );
+  return dong.map((d) => ({ ...d, soLanGiaHan: Number(d.soLanGiaHan) }));
+}
+
+// Ngày kết thúc theo thỏa thuận ban đầu của hợp đồng đã chấm dứt (null = không thời hạn, undefined = không có lịch sử chấm dứt)
+async function layNgayKetThucTruocChamDut(id, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT DATE_FORMAT(ngayKetThucCu, '%Y-%m-%d') AS ngay FROM lichsuhopdong
+      WHERE hopDongLaoDongId = ? AND hanhDong = 'CHAM_DUT' AND trangThaiCu = 'HIEU_LUC'
+      ORDER BY id DESC LIMIT 1`,
+    [id],
+  );
+  return dong[0]?.ngay;
+}
+
+// Nhân viên còn ở Thử việc trong khi hợp đồng chính thức đã bắt đầu: HR cần chuyển trạng thái (thưởng KPI phụ thuộc trạng thái)
+async function demChoChuyenChinhThuc(boQuaNhanVienId) {
+  const [[dong]] = await pool.execute(
+    `SELECT COUNT(*) AS soLuong
+       FROM nhanvien nv
+      WHERE nv.trangThaiLamViec = 'THU_VIEC' AND nv.id <> ?
+        AND EXISTS (SELECT 1 FROM hopdonglaodong hd
+                     WHERE hd.nhanVienId = nv.id AND hd.loaiHopDong <> 'THU_VIEC' AND ${laDangCoHieuLuc('hd')})`,
+    [boQuaNhanVienId ?? 0],
+  );
+  return Number(dong.soLuong);
+}
+
+// Đếm số nhân viên đang làm việc (đã vào làm, chưa nghỉ việc) nhưng không có hợp đồng nào có hiệu lực hôm nay
 async function demNhanVienChuaCoHopDong() {
   const [[dong]] = await pool.execute(
     `SELECT COUNT(*) AS soLuong
        FROM nhanvien nv
-      WHERE nv.trangThaiLamViec <> 'DA_NGHI_VIEC'
-        AND NOT EXISTS (
-          SELECT 1 FROM hopdonglaodong hd
-           WHERE hd.nhanVienId = nv.id AND hd.trangThai = 'HIEU_LUC'
-             AND (hd.ngayKetThuc IS NULL OR hd.ngayKetThuc >= CURDATE())
-        )`,
+      WHERE nv.trangThaiLamViec <> 'DA_NGHI_VIEC' AND nv.ngayVaoLam <= CURDATE()
+        AND NOT EXISTS (SELECT 1 FROM hopdonglaodong hd WHERE hd.nhanVienId = nv.id AND ${laDangCoHieuLuc('hd')})`,
   );
   return Number(dong.soLuong);
 }
@@ -255,6 +313,11 @@ async function layLichSuLuong(nhanVienId) {
 }
 
 module.exports = {
+  laHuyTruocHieuLuc,
+  layHopDongChamDutTuongLai,
+  layChuoiHopDong,
+  layNgayKetThucTruocChamDut,
+  demChoChuyenChinhThuc,
   layDanhSach,
   layTheoNhanVien,
   layTheoId,

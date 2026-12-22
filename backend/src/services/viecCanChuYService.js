@@ -89,6 +89,13 @@ const NGUON = [
     },
   },
   {
+    loai: 'CHO_CHUYEN_CHINH_THUC',
+    tieuDe: 'Nhân viên thử việc đã có hợp đồng chính thức, cần chuyển trạng thái',
+    duongDan: '/nhanSu/danhSach?trangThaiLamViec=THU_VIEC',
+    apDung: (nd) => coHoSo(nd) && coVaiTro(nd, 'HR'),
+    dem: (nd) => hopDongService.demChoChuyenChinhThuc(nd.nhanVienId),
+  },
+  {
     loai: 'BANG_LUONG_CHO_DUYET',
     tieuDe: 'Bảng lương chờ duyệt',
     duongDan: '/luong/bangLuong',

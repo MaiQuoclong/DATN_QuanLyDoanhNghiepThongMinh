@@ -22,6 +22,8 @@ function kiemTraDoiTuong(luat, body) {
     const rong = giaTri === undefined || giaTri === null || (typeof giaTri === 'string' && giaTri.trim() === '');
     if (rong) {
       if (quyTac.batBuoc) throw new LoiUngDung(400, `${nhan} không được để trống`);
+      // Chuỗi toàn khoảng trắng đưa về '' như ô bỏ trống: Number(' ') = 0 từng làm lương bị ghi thành 0 (HD-C-06)
+      if (typeof giaTri === 'string' && !quyTac.khongTrim) body[truong] = '';
       continue;
     }
     if (quyTac.kieu === 'soNguyenDuong') {

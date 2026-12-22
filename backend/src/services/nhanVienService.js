@@ -471,6 +471,8 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo: lyDoGoc }, 
       const cacHopDongHieuLuc = (await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi)).filter(
         (hd) => !hd.ngayKetThuc || hd.ngayKetThuc >= homNay,
       );
+      // HD-C-14: hợp đồng đã chấm dứt với ngày ở tương lai cũng dừng từ hôm nay, nếu không tái tuyển sẽ bị báo chồng thời gian
+      cacHopDongHieuLuc.push(...(await hopDongRepository.layHopDongChamDutTuongLai(id, ketNoi)));
       if (cacHopDongHieuLuc.length > 0 && !nguoiDung.nhanVienId) {
         throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể tự động chấm dứt hợp đồng hiện có');
       }
@@ -496,6 +498,9 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo: lyDoGoc }, 
           chiTietHopDong(hd.maHopDong, hoSo.maNhanVien, `Tự động chấm dứt khi nghỉ việc (${ngayChamDut})`),
           ketNoi,
         );
+        if (hd.trangThai === 'DA_CHAM_DUT') {
+          cacCanhBao.push(`Ngày chấm dứt hợp đồng ${hd.maHopDong} đã đổi từ ${hd.ngayKetThuc} về ${ngayChamDut} theo ngày nghỉ việc`);
+        }
         // C3.3 & Lỗi 2 (rà soát đợt 2): cảnh báo bảng lương từ tháng chứa ngày chấm dứt đến hết hạn cũ
         const canhBaoLuong = await luongService.canhBaoBangLuongAnhHuong(id, ngayChamDut, hd.ngayKetThuc, ketNoi);
         if (canhBaoLuong && !cacCanhBao.includes(canhBaoLuong)) cacCanhBao.push(canhBaoLuong);
@@ -527,7 +532,8 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo: lyDoGoc }, 
     // Q2: thử việc đạt thì phải giao kết hợp đồng lao động (BLLĐ 2019 Điều 27)
     if (trangThaiLamViec === 'CHINH_THUC') {
       const homNay = ngayHomNay();
-      const coHopDongChinhThuc = (await hopDongRepository.layHopDongHieuLucCuaNhanVien(id, ketNoi)).some(
+      // Kể cả hợp đồng đã chấm dứt mà ngày chấm dứt chưa tới (khớp mục chuông CHO_CHUYEN_CHINH_THUC)
+      const coHopDongChinhThuc = (await hopDongRepository.layChuoiHopDong(id, ketNoi)).some(
         (hd) => hd.loaiHopDong !== 'THU_VIEC' && (!hd.ngayKetThuc || hd.ngayKetThuc >= homNay),
       );
       if (!coHopDongChinhThuc) cacCanhBao.push('Nhân viên chưa có hợp đồng lao động chính thức, cần lập hợp đồng');

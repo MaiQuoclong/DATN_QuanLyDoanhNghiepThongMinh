@@ -1,5 +1,6 @@
 const { pool } = require('../config/ketNoiCsdl');
 const { TIEN_TO_MAT_KHAU_TAM_TAO_MOI } = require('../utils/matKhauTam');
+const { HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, tienToDoiTrangThai } = require('../utils/mauNhatKy');
 
 // ketNoi: truyền connection khi cần ghi chung transaction với nghiệp vụ
 async function themNhatKy(nguoiDungId, hanhDong, diaChiIP, chiTiet = null, ketNoi = pool) {
@@ -177,7 +178,23 @@ async function layChiTietHanhDongGanNhat(hanhDong, tienToChiTiet, ketNoi = pool,
   return dong[0] ?? null;
 }
 
+// Thời điểm nghỉ việc gần nhất của nhân viên ('YYYY-MM-DD HH:mm:ss', null nếu chưa từng nghỉ việc): tách các đợt làm việc khi tái tuyển.
+// Schema không có cột ngày nghỉ việc nên suy ra từ nhật ký đổi trạng thái.
+async function layThoiDiemNghiViecGanNhat(maNhanVien, ketNoi = pool) {
+  const tienTo = ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'].map(
+    (tu) => `${tienToDoiTrangThai(maNhanVien, tu, 'DA_NGHI_VIEC').replace(/[\\%_]/g, '\\$&')}%`,
+  );
+  const [dong] = await ketNoi.execute(
+    `SELECT DATE_FORMAT(thoiGianTao, '%Y-%m-%d %H:%i:%s') AS thoiDiem FROM nhatkyhethong
+      WHERE hanhDong = ? AND (chiTiet LIKE ? OR chiTiet LIKE ? OR chiTiet LIKE ?)
+      ORDER BY id DESC LIMIT 1`,
+    [HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, ...tienTo],
+  );
+  return dong[0]?.thoiDiem ?? null;
+}
+
 module.exports = {
+  layThoiDiemNghiViecGanNhat,
   themNhatKy,
   layMocMatKhau,
   demDangNhapThatBaiGanDay,

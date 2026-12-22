@@ -182,10 +182,9 @@ SELECT nv.id, n.nam,
 -- HD2024-0001 kết thúc CURDATE()+20 (demo sắp hết hạn); hợp đồng xác định thời hạn tối đa 36 tháng nên ngày bắt đầu
 -- giữ 2024-06-03 tới khi chạm giới hạn, sau đó tự dời theo CURDATE() (seed luôn hợp lệ dù dựng lại vào năm nào)
 SET @ketThucHd6 = DATE_ADD(CURDATE(), INTERVAL 20 DAY);
-SET @batDauHd6 = GREATEST('2024-06-03', DATE_ADD(DATE_SUB(@ketThucHd6, INTERVAL 36 MONTH), INTERVAL 1 DAY));
--- Lịch sử: ký 12 tháng, gia hạn trước khi hết hạn 2 tuần, điều chỉnh lương sau đó (mốc tự dời theo @batDauHd6)
-SET @ketThucDauHd6 = DATE_SUB(DATE_ADD(@batDauHd6, INTERVAL 12 MONTH), INTERVAL 1 DAY);
-SET @ngayGiaHanHd6 = TIMESTAMP(DATE_SUB(@ketThucDauHd6, INTERVAL 13 DAY), '10:00:00');
+SET @batDauHd6 = GREATEST('2024-06-03', DATE_ADD(DATE_SUB(@ketThucHd6, INTERVAL 33 MONTH), INTERVAL 1 DAY));
+-- Lịch sử: ký xác định thời hạn, điều chỉnh lương sau đó (mốc tự dời theo @batDauHd6).
+-- Thời hạn tối đa 33 tháng và chưa gia hạn lần nào để luôn demo được thao tác Gia hạn (mỗi hợp đồng chỉ gia hạn 1 lần)
 SET @ngayDieuChinhHd6 = TIMESTAMP(GREATEST('2026-01-05', DATE_ADD(@batDauHd6, INTERVAL 13 MONTH)), '09:00:00');
 INSERT INTO hopdonglaodong (id, maHopDong, nhanVienId, loaiHopDong, ngayBatDau, ngayKetThuc,
                             luongCoBan, mucPhuCap, trangThai, duongDanFileHopDong) VALUES
@@ -213,8 +212,7 @@ INSERT INTO lichsuhopdong (hopDongLaoDongId, hanhDong, loaiHopDongCu, loaiHopDon
   (4, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 15000000.00, NULL, 1500000.00, NULL, '2020-03-01', NULL, NULL, NULL, 'HIEU_LUC', NULL, 2, '2020-03-01 08:00:00'),
   (4, 'DIEU_CHINH', 'KHONG_XAC_DINH_THOI_HAN', 'KHONG_XAC_DINH_THOI_HAN', 15000000.00, 16000000.00, 1500000.00, 1500000.00, '2020-03-01', '2020-03-01', NULL, NULL, 'HIEU_LUC', 'HIEU_LUC', 'Tăng lương định kỳ 2025', 2, '2025-01-02 09:00:00'),
   (5, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 18000000.00, NULL, 1000000.00, NULL, '2022-01-10', NULL, NULL, NULL, 'HIEU_LUC', NULL, 4, '2022-01-10 08:00:00'),
-  (6, 'TAO_MOI', NULL, 'XAC_DINH_THOI_HAN', NULL, 12000000.00, NULL, 800000.00, NULL, @batDauHd6, NULL, @ketThucDauHd6, NULL, 'HIEU_LUC', NULL, 4, TIMESTAMP(@batDauHd6, '08:00:00')),
-  (6, 'GIA_HAN', 'XAC_DINH_THOI_HAN', 'XAC_DINH_THOI_HAN', 12000000.00, 12000000.00, 800000.00, 800000.00, @batDauHd6, @batDauHd6, @ketThucDauHd6, @ketThucHd6, 'HIEU_LUC', 'HIEU_LUC', 'Gia hạn theo đánh giá năm', 4, @ngayGiaHanHd6),
+  (6, 'TAO_MOI', NULL, 'XAC_DINH_THOI_HAN', NULL, 12000000.00, NULL, 800000.00, NULL, @batDauHd6, NULL, @ketThucHd6, NULL, 'HIEU_LUC', NULL, 4, TIMESTAMP(@batDauHd6, '08:00:00')),
   (6, 'DIEU_CHINH', 'XAC_DINH_THOI_HAN', 'XAC_DINH_THOI_HAN', 12000000.00, 13000000.00, 800000.00, 800000.00, @batDauHd6, @batDauHd6, @ketThucHd6, @ketThucHd6, 'HIEU_LUC', 'HIEU_LUC', 'Điều chỉnh lương sau đánh giá KPI', 4, @ngayDieuChinhHd6),
   (7, 'TAO_MOI', NULL, 'THU_VIEC', NULL, 8500000.00, NULL, 0.00, NULL, DATE_SUB(CURDATE(), INTERVAL 60 DAY), NULL, DATE_ADD(CURDATE(), INTERVAL 100 DAY), NULL, 'HIEU_LUC', 'Thử việc lập trình viên', 4, TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 60 DAY), '08:00:00')),
   (8, 'TAO_MOI', NULL, 'KHONG_XAC_DINH_THOI_HAN', NULL, 15000000.00, NULL, 1500000.00, NULL, '2023-04-03', NULL, NULL, NULL, 'HIEU_LUC', NULL, 2, '2023-04-03 08:00:00'),
