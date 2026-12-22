@@ -81,7 +81,7 @@ describe('Rà soát đợt 2 — Module Lương (7 lỗi)', () => {
     expect(kqGui.body.data.trangThai).toBe('CHO_DUYET');
 
     // Lỗi 2: HR thu hồi bảng CHO_DUYET -> về BAN_NHAP (không kẹt vĩnh viễn)
-    const kqThuHoi = await goi('post', `/bangLuong/${bangId1}/thuHoi`, token.hr);
+    const kqThuHoi = await goi('post', `/bangLuong/${bangId1}/thuHoi`, token.hr).send({ lyDo: 'Thu hồi để rà soát lại số liệu lương' });
     expect(kqThuHoi.status).toBe(200);
     expect(kqThuHoi.body.data.trangThai).toBe('BAN_NHAP');
 
