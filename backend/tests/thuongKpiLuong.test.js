@@ -315,8 +315,8 @@ describe('Đọc phiếu lương có tách thưởng KPI', () => {
       .split('\r\n')
       .map((d) => d.split(','));
     const tieuDe = dong[0];
-    const iThuong = tieuDe.indexOf('Thưởng/Phạt');
-    expect(tieuDe.slice(iThuong, iThuong + 3)).toEqual(['Thưởng/Phạt', 'Trong đó thưởng KPI', 'Trong đó khen thưởng - kỷ luật']);
+    const iThuong = tieuDe.indexOf('Thưởng/Khấu trừ');
+    expect(tieuDe.slice(iThuong, iThuong + 3)).toEqual(['Thưởng/Khấu trừ', 'Trong đó thưởng KPI', 'Trong đó khen thưởng - kỷ luật']);
     expect(tieuDe).toHaveLength(18); // + cột "Quyết định KT/KL trong tháng"
     const cua = dong.find((d) => d[0] === nv.maNhanVien);
     expect(cua).toBeDefined();

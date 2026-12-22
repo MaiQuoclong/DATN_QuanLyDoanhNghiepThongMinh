@@ -37,7 +37,7 @@ export function truongQuyetDinh({ coNhanVien = true, coLoai = true, boQuaNhanVie
       : []),
     ...(coLoai ? [{ ten: 'loaiQuyetDinh', nhan: 'Loại', kieu: 'select', batBuoc: true, luaChon: thanhLuaChon(NHAN_LOAI_KTKL) }] : []),
     { ten: 'tieuDe', nhan: 'Tiêu đề', batBuoc: true, rongHet: true },
-    { ten: 'soTien', nhan: 'Số tiền (VNĐ)', kieu: 'number', ghiChu: 'Khen thưởng cộng, kỷ luật trừ vào lương tháng ban hành' },
+    { ten: 'soTien', nhan: 'Số tiền (VNĐ)', kieu: 'number', ghiChu: 'Khen thưởng: cộng vào lương. Kỷ luật: chỉ nhập khoản bồi thường thiệt hại vật chất (Điều 129 BLLĐ 2019), trừ vào lương tối đa 30% thực trả; không phạt tiền thay kỷ luật (Điều 127)' },
     { ten: 'ngayBanHanh', nhan: 'Ngày ban hành', kieu: 'date', batBuoc: true, ghiChu: 'Không chọn được tháng đã gửi/duyệt bảng lương' },
     { ten: 'soQuyetDinh', nhan: 'Số quyết định', goiY: 'Để trống để tự sinh QD<năm>-NNNN' },
     { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', batBuoc: true },
@@ -219,7 +219,7 @@ function TrangQuyetDinh() {
       {dangHuyQd && (
         <HopThoaiBieuMau
           tieuDe={`Hủy quyết định ${dangHuyQd.soQuyetDinh}`}
-          moTa="Chỉ hủy được khi bảng lương tháng ban hành chưa gửi duyệt/đã duyệt. Nếu bảng lương đang nháp, số tiền thưởng/phạt sẽ tự động hoàn lại."
+          moTa="Chỉ hủy được khi bảng lương tháng ban hành chưa gửi duyệt/đã duyệt. Nếu bảng lương đang nháp, số tiền thưởng/khấu trừ sẽ tự động hoàn lại."
           truong={[{ ten: 'lyDo', nhan: 'Lý do hủy quyết định', kieu: 'textarea', batBuoc: true }]}
           nhanNutGui="Xác nhận hủy"
           bienTheNut="vang"

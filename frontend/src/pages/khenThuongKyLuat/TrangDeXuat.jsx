@@ -19,7 +19,7 @@ const KICH_THUOC = 20;
 const NHAN_TRANG_THAI = { CHO_DUYET: 'Chờ HR xử lý', CHO_KY: 'Chờ Giám đốc ký', DA_DUYET: 'Đã ký quyết định', TU_CHOI: 'Từ chối' };
 
 const truongNoiDung = [
-  { ten: 'soTienDeXuat', nhan: 'Số tiền (VNĐ)', kieu: 'number', ghiChu: 'Để trống = 0. Khen thưởng cộng, kỷ luật trừ vào lương tháng ký' },
+  { ten: 'soTienDeXuat', nhan: 'Số tiền (VNĐ)', kieu: 'number', ghiChu: 'Để trống = 0. Khen thưởng: cộng vào lương. Kỷ luật: chỉ nhập khoản bồi thường thiệt hại vật chất (Điều 129 BLLĐ 2019), trừ vào lương tối đa 30% thực trả; không phạt tiền thay kỷ luật (Điều 127)' },
   { ten: 'tieuDe', nhan: 'Tiêu đề', batBuoc: true, rongHet: true },
   { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', batBuoc: true },
 ];

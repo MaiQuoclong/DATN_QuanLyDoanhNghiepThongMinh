@@ -39,5 +39,6 @@ Mã tài liệu: QC-LUONG. Quy định cách tính lương, làm thêm giờ, b�
 4. Thưởng KPI được trả một lần vào lương tháng phiếu đánh giá được nghiệm thu.
 
 ### Điều 8. Khen thưởng, kỷ luật bằng tiền
-1. Tiền khen thưởng hoặc khoản trừ kỷ luật theo quyết định do Giám đốc ký được cộng hoặc trừ vào phiếu lương của tháng ban hành quyết định.
-2. Mức khấu trừ phạt kỷ luật tối đa không vượt quá 30% lương thực trả hằng tháng sau khi trích nộp bảo hiểm bắt buộc và thuế thu nhập cá nhân (Điều 102 và Điều 127 Bộ luật Lao động 2019).
+1. Tiền khen thưởng theo quyết định do Giám đốc ký được cộng vào phiếu lương của tháng ban hành quyết định.
+2. Công ty không phạt tiền, cắt lương thay cho việc xử lý kỷ luật lao động (khoản 2 Điều 127 Bộ luật Lao động 2019). Số tiền ghi trên quyết định kỷ luật chỉ là khoản bồi thường thiệt hại vật chất người lao động gây ra (Điều 129 Bộ luật Lao động 2019), được khấu trừ vào phiếu lương của tháng ban hành quyết định.
+3. Mức khấu trừ bồi thường tối đa không vượt quá 30% tiền lương thực trả hằng tháng sau khi trích nộp bảo hiểm bắt buộc và thuế thu nhập cá nhân (khoản 3 Điều 102 Bộ luật Lao động 2019).

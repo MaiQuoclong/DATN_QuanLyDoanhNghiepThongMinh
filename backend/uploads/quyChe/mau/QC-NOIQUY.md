@@ -48,7 +48,7 @@ Mã tài liệu: QC-NOIQUY. Áp dụng cho toàn bộ người lao động của
 
 ### Điều 9. Hình thức kỷ luật
 1. Hình thức xử lý kỷ luật lao động gồm: khiển trách; kéo dài thời hạn nâng lương không quá 06 tháng; cách chức; sa thải (Điều 124 Bộ luật Lao động 2019).
-2. Đi muộn từ 05 lần trở lên trong một tháng không có lý do chính đáng bị xem xét kỷ luật khiển trách và có thể bị trừ tiền theo quyết định kỷ luật.
+2. Đi muộn từ 05 lần trở lên trong một tháng không có lý do chính đáng bị xem xét kỷ luật khiển trách. Công ty không phạt tiền thay cho xử lý kỷ luật (khoản 2 Điều 127 Bộ luật Lao động 2019).
 
 ### Điều 10. Trình tự xử lý
 1. Quản lý trực tiếp hoặc bộ phận Nhân sự lập đề xuất kỷ luật kèm chứng cứ (bảng chấm công, biên bản nhắc nhở).

@@ -733,7 +733,7 @@ async function xuatExcel(id, nguoiDung, diaChiIP) {
     'Lương cơ bản',
     'Lương theo công',
     'Lương làm thêm',
-    'Thưởng/Phạt',
+    'Thưởng/Khấu trừ',
     'Trong đó thưởng KPI',
     'Trong đó khen thưởng - kỷ luật',
     'Quyết định KT/KL trong tháng',

@@ -107,7 +107,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
     { khoa: 'luongLamThemOT', tieuDe: 'OT', canPhai: true, hienThi: (d) => dinhDangTien(d.luongLamThemOT) },
     {
       khoa: 'thuongKPI',
-      tieuDe: 'Thưởng/Phạt',
+      tieuDe: 'Thưởng/Khấu trừ',
       canPhai: true,
       hienThi: (d) => (
         <span
@@ -259,11 +259,11 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
             { ten: 'luongLamThemOT', nhan: 'Lương làm thêm', kieu: 'number', batBuoc: true },
             {
               ten: 'thuongKPI',
-              nhan: 'Thưởng / phạt',
-              // Rà soát B11: ô số nhưng cho phép âm (khoản phạt)
+              nhan: 'Thưởng / khấu trừ',
+              // Rà soát B11: ô số nhưng cho phép âm (khoản khấu trừ bồi thường)
               kieu: 'number',
               giaTriNhoNhat: null,
-              ghiChu: 'Tổng thưởng KPI + khen thưởng − kỷ luật; số âm nếu là khoản phạt',
+              ghiChu: 'Tổng thưởng KPI + khen thưởng − kỷ luật; số âm nếu là khoản khấu trừ bồi thường thiệt hại',
               batBuoc: true,
             },
             { ten: 'tongPhuCap', nhan: 'Phụ cấp', kieu: 'number', batBuoc: true },
