@@ -7,19 +7,19 @@ const phanTram = (tyLe) => `${(tyLe * 100).toLocaleString('vi-VN')}%`;
 const trieu = (so) => `${(so / 1e6).toLocaleString('vi-VN')}tr`;
 
 // Rà soát D1: mô tả tỷ lệ BH, trần đóng, giảm trừ, hệ số OT theo tham số backend; chưa tải được thì bỏ phần mô tả
-function moTaThamSo(luong) {
+function moTaThamSo(luong, giamTruCuaPhieu) {
   if (!luong) return { ot: '', baoHiem: '', thue: '' };
   const { tyLeBaoHiem: bh } = luong;
   return {
     ot: ` — ${[luong.heSoLamThem, luong.heSoLamThemCuoiTuan, luong.heSoLamThemNgayLe].map(phanTram).join('/')}`,
     baoHiem: ` (BHXH ${phanTram(bh.bhxh)} · BHYT ${phanTram(bh.bhyt)} · BHTN ${phanTram(bh.bhtn)}, trần ${trieu(luong.mucTranDongBaoHiem)})`,
-    thue: ` (giảm trừ bản thân ${trieu(luong.giamTruBanThan)}, miễn phần chênh OT)`,
+    thue: ` (giảm trừ bản thân ${trieu(giamTruCuaPhieu ?? luong.giamTruBanThan)}, miễn phần chênh OT)`,
   };
 }
 
 // Bảng chi tiết một phiếu lương: minh bạch công/OT/BHXH/Thuế TNCN + nút In/Lưu PDF (E4, C1)
 function ChiTietPhieuLuong({ phieu, choPhepIn = true }) {
-  const moTa = moTaThamSo(useThamSo()?.luong);
+  const moTa = moTaThamSo(useThamSo()?.luong, phieu.giamTruBanThan);
   const cc = phieu.chiTietCong;
   const moTaCong = cc
     ? `${phieu.soNgayCongThucTe} / ${phieu.ngayCongChuan} (đi làm ${cc.soNgayDiLam} ngày · nghỉ có lương ${cc.soNgayNghiCoLuong} ngày${cc.tongGioOt > 0 ? ` · OT ${cc.tongGioOt}h` : ''})`

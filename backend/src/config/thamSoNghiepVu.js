@@ -72,16 +72,58 @@ const THAM_SO_LUONG = {
   mucTranDongBaoHiem: 46800000, // 20 lần lương cơ sở 2.340.000
   // Luật BHXH: không làm việc, không hưởng lương từ 14 ngày làm việc trở lên trong tháng thì không đóng tháng đó
   soNgayNghiKhongDongBaoHiem: 14,
-  giamTruBanThan: 11000000, // giảm trừ gia cảnh bản thân/tháng (schema không lưu người phụ thuộc)
-  // Biểu thuế TNCN lũy tiến từng phần theo tháng: [mức trần thu nhập tính thuế của bậc, thuế suất]
-  bieuThueTNCN: [
-    [5000000, 0.05],
-    [10000000, 0.1],
-    [18000000, 0.15],
-    [32000000, 0.2],
-    [52000000, 0.25],
-    [80000000, 0.3],
-    [Infinity, 0.35],
+  // Thuế TNCN theo kỳ tính thuế: [tháng bắt đầu áp dụng 'YYYY-MM', tham số], mới nhất trước.
+  // Tháng lương chọn dòng đầu tiên có tháng bắt đầu <= tháng lương. Schema không lưu người phụ thuộc
+  // nên chỉ trừ giảm trừ bản thân (HR sửa tay thuế trên phiếu nháp nếu có người phụ thuộc).
+  // bieuThue: [mức trần thu nhập tính thuế của bậc trong tháng, thuế suất], lũy tiến từng phần.
+  thueTNCNTheoKy: [
+    [
+      // Nghị quyết 110/2025/UBTVQH15 (giảm trừ 15,5 triệu) và Luật Thuế TNCN 109/2025/QH15 (biểu 5 bậc),
+      // áp dụng cho thu nhập tiền lương, tiền công từ kỳ tính thuế năm 2026.
+      '2026-01',
+      {
+        giamTruBanThan: 15500000,
+        bieuThue: [
+          [10000000, 0.05],
+          [30000000, 0.1],
+          [60000000, 0.2],
+          [100000000, 0.3],
+          [Infinity, 0.35],
+        ],
+      },
+    ],
+    [
+      // Nghị quyết 954/2020/UBTVQH14 (giảm trừ 11 triệu) và biểu 7 bậc Luật Thuế TNCN 2007 (sửa đổi 2012)
+      '2020-07',
+      {
+        giamTruBanThan: 11000000,
+        bieuThue: [
+          [5000000, 0.05],
+          [10000000, 0.1],
+          [18000000, 0.15],
+          [32000000, 0.2],
+          [52000000, 0.25],
+          [80000000, 0.3],
+          [Infinity, 0.35],
+        ],
+      },
+    ],
+    [
+      // Nghị quyết 1146/2013/UBTVQH13 (giảm trừ 9 triệu), cùng biểu 7 bậc
+      '2013-07',
+      {
+        giamTruBanThan: 9000000,
+        bieuThue: [
+          [5000000, 0.05],
+          [10000000, 0.1],
+          [18000000, 0.15],
+          [32000000, 0.2],
+          [52000000, 0.25],
+          [80000000, 0.3],
+          [Infinity, 0.35],
+        ],
+      },
+    ],
   ],
 };
 

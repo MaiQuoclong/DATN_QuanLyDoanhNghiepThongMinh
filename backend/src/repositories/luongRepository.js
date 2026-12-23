@@ -139,6 +139,26 @@ async function khoaPhieuCuaNhanVienTrongBang(bangId, nhanVienId, ketNoi) {
 }
 
 // Phiếu của một nhân viên, chỉ thuộc bảng đã duyệt (bảng nháp chưa công bố cho nhân viên)
+// Phiếu lương của nhân viên thuộc bảng vừa được duyệt trong soNgay ngày gần đây.
+// Schema không có cột ngày duyệt -> suy từ nhật ký DUYET_BANG_LUONG (chiTiet = maBangLuong).
+async function layPhieuMoiDuyetCuaNhanVien(nhanVienId, soNgay) {
+  // Lấy trước mã bảng duyệt gần đây (lọc thời gian trước) rồi mới tìm phiếu: không dò nhật ký theo từng phiếu
+  const [nhatKy] = await pool.execute(
+    `SELECT DISTINCT chiTiet FROM nhatkyhethong
+      WHERE thoiGianTao >= NOW() - INTERVAL ? DAY AND hanhDong = 'DUYET_BANG_LUONG'`,
+    [soNgay],
+  );
+  if (!nhatKy.length) return [];
+  const [dong] = await pool.query(
+    `SELECT bl.thang, bl.nam, bl.maBangLuong
+       FROM phieuluongnhanvien p JOIN bangtonghopluong bl ON bl.id = p.bangTongHopLuongId
+      WHERE p.nhanVienId = ? AND bl.trangThai = 'DA_DUYET' AND bl.maBangLuong IN (?)
+      ORDER BY bl.nam DESC, bl.thang DESC`,
+    [nhanVienId, nhatKy.map((n) => n.chiTiet)],
+  );
+  return dong;
+}
+
 async function layPhieuDaDuyetCuaNhanVien(nhanVienId, nam) {
   const thamSo = [nhanVienId];
   let locNam = '';
@@ -514,6 +534,7 @@ module.exports = {
   layPhieuTheoId,
   khoaPhieuCuaNhanVienTrongBang,
   layPhieuDaDuyetCuaNhanVien,
+  layPhieuMoiDuyetCuaNhanVien,
   themPhieu,
   capNhatPhieu,
   xoaPhieuTheoBang,

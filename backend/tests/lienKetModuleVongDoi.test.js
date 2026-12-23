@@ -237,8 +237,8 @@ describe('Liên kết module vòng đời nhân viên & đảo thứ tự', () =
       thuongKPI: 2000000,
       tongThuNhap: 22681818,
       khauTruBaoHiem: 2100000,
-      khauTruThueTNCN: 653636,
-      thucLinh: 19928182,
+      khauTruThueTNCN: 905455, // tháng 2020-06 (trước NQ 954/2020): giảm trừ 9.000.000 -> tính thuế 11.036.364
+      thucLinh: 19676363,
     });
 
     // Mở chốt công khi đang BAN_NHAP -> báo xóa bảng lương nháp

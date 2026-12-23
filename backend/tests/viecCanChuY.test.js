@@ -208,9 +208,9 @@ describe('GET /api/v1/viecCanChuY', () => {
 
 describe('theoLoai / vuotTran (dùng chung cho trang Tổng quan)', () => {
   const KHOA_THEO_VAI_TRO = {
-    admin: ['KPI_CAN_TU_CHAM'], // Admin seed có hồ sơ nhân viên
-    nhanvien: ['KPI_CAN_TU_CHAM'],
-    quanly: ['DON_NGHI_CHO_DUYET', 'DIEU_CHINH_CONG_CHO_DUYET', 'OT_CHO_DUYET', 'KPI_CAN_TU_CHAM', 'KPI_CAN_NGHIEM_THU'],
+    admin: ['KPI_CAN_TU_CHAM', 'PHIEU_LUONG_MOI'], // Admin seed có hồ sơ nhân viên
+    nhanvien: ['KPI_CAN_TU_CHAM', 'PHIEU_LUONG_MOI'],
+    quanly: ['DON_NGHI_CHO_DUYET', 'DIEU_CHINH_CONG_CHO_DUYET', 'OT_CHO_DUYET', 'KPI_CAN_TU_CHAM', 'KPI_CAN_NGHIEM_THU', 'PHIEU_LUONG_MOI'],
     hr: [
       'DIEU_CHINH_CONG_CHO_DUYET',
       'DE_XUAT_CHO_XU_LY',
@@ -218,6 +218,7 @@ describe('theoLoai / vuotTran (dùng chung cho trang Tổng quan)', () => {
       'HOP_DONG_SAP_HET_HAN',
       'CHO_CHUYEN_CHINH_THUC',
       'PHONG_CHUA_CO_TRUONG',
+      'PHIEU_LUONG_MOI',
     ],
     giamdoc: [
       'BANG_LUONG_CHO_DUYET',
@@ -228,6 +229,7 @@ describe('theoLoai / vuotTran (dùng chung cho trang Tổng quan)', () => {
       'KPI_CAN_TU_CHAM',
       'KPI_CAN_NGHIEM_THU',
       'HOP_DONG_SAP_HET_HAN',
+      'PHIEU_LUONG_MOI',
     ],
   };
 
@@ -305,5 +307,59 @@ describe('KPI trong chuông', () => {
     expect(await soLuong(token.nhanvien, 'KPI_CAN_TU_CHAM')).toBe(truocTuCham + 1);
     expect(await soLuong(token.quanly2, 'KPI_CAN_NGHIEM_THU')).toBe(truocNt2 + 1);
     expect(await soLuong(token.quanly, 'KPI_CAN_NGHIEM_THU')).toBe(truocNt);
+  });
+});
+
+// Hạn chế H–K số 4: chuông "Phiếu lương mới" suy từ nhật ký DUYET_BANG_LUONG (schema không có ngày duyệt)
+describe('Phiếu lương mới trong chuông', () => {
+  const MA_BANG = 'BL2031-04-QA';
+  let bangId;
+  let mocNhatKy;
+  beforeEach(async () => {
+    mocNhatKy = (await pool.query('SELECT COALESCE(MAX(id), 0) AS m FROM nhatkyhethong'))[0][0].m;
+    const [kq] = await pool.execute(
+      `INSERT INTO bangtonghopluong (maBangLuong, thang, nam, tongChiPhiLuong, trangThai, nguoiLapId, nguoiDuyetId)
+       VALUES (?, 4, 2031, 10000000, 'DA_DUYET', ?, ?)`,
+      [MA_BANG, NV_HR, NV_GIAMDOC],
+    );
+    bangId = kq.insertId;
+    await pool.execute(
+      `INSERT INTO phieuluongnhanvien (bangTongHopLuongId, nhanVienId, soNgayCongThucTe, luongCoBan, luongLamThemOT,
+                                       thuongKPI, tongPhuCap, khauTruBaoHiem, khauTruThueTNCN)
+       VALUES (?, ?, 22, 10000000, 0, 0, 0, 1050000, 0)`,
+      [bangId, NV_NHANVIEN],
+    );
+  });
+  afterEach(async () => {
+    await pool.execute('DELETE FROM bangtonghopluong WHERE id = ?', [bangId]); // CASCADE xóa phiếu
+    await pool.execute('DELETE FROM nhatkyhethong WHERE id > ?', [mocNhatKy]);
+    await pool.query('ALTER TABLE bangtonghopluong AUTO_INCREMENT = 1');
+    await pool.query('ALTER TABLE phieuluongnhanvien AUTO_INCREMENT = 1');
+    await pool.query('ALTER TABLE nhatkyhethong AUTO_INCREMENT = 1');
+  });
+  const ghiDuyet = (soNgayTruoc) =>
+    pool.execute(
+      `INSERT INTO nhatkyhethong (nguoiDungId, hanhDong, diaChiIP, chiTiet, thoiGianTao)
+       VALUES (NULL, 'DUYET_BANG_LUONG', '127.0.0.1', ?, NOW() - INTERVAL ? DAY)`,
+      [MA_BANG, soNgayTruoc],
+    );
+  const mucPhieu = async (tk) => (await goi(token[tk])).body.data.items.find((m) => m.loai === 'PHIEU_LUONG_MOI');
+
+  test('bảng vừa duyệt: người có phiếu thấy mục, đúng tháng và đường dẫn; người không có phiếu không thấy', async () => {
+    const truoc = (await mucPhieu('nhanvien'))?.soLuong ?? 0;
+    await ghiDuyet(1);
+    const muc = await mucPhieu('nhanvien');
+    expect(muc.soLuong).toBe(truoc + 1);
+    expect(muc.duongDan).toBe('/luong');
+    expect(muc.tieuDe).toContain('tháng 4/2031');
+    expect((await mucPhieu('quanly2'))?.tieuDe ?? '').not.toContain('tháng 4/2031');
+  });
+
+  test('duyệt quá 7 ngày hoặc bảng chưa DA_DUYET: không còn là phiếu mới', async () => {
+    await ghiDuyet(8);
+    expect((await mucPhieu('nhanvien'))?.tieuDe ?? '').not.toContain('tháng 4/2031');
+    await ghiDuyet(0);
+    await pool.execute("UPDATE bangtonghopluong SET trangThai = 'CHO_DUYET' WHERE id = ?", [bangId]);
+    expect((await mucPhieu('nhanvien'))?.tieuDe ?? '').not.toContain('tháng 4/2031');
   });
 });

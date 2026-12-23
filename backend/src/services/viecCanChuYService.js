@@ -5,10 +5,13 @@ const kpiService = require('./kpiService');
 const hopDongService = require('./hopDongService');
 const luongService = require('./luongService');
 const phongBanRepository = require('../repositories/phongBanRepository');
+const luongRepository = require('../repositories/luongRepository');
 
 // Chuông "Việc cần chú ý": chỉ đếm việc người dùng hiện tại thực sự xử lý được.
 // Tái dùng service sẵn có để quy tắc chuỗi duyệt / phạm vi phòng ban chỉ nằm một chỗ.
 const SO_NGAY_CANH_BAO_HOP_DONG = 30;
+// Phiếu lương coi là "mới" trong 7 ngày kể từ khi Giám đốc duyệt bảng lương
+const SO_NGAY_PHIEU_LUONG_MOI = 7;
 // Đếm nội bộ (không qua phân trang API): đủ lớn với quy mô doanh nghiệp của đồ án
 const SO_BAN_GHI_TOI_DA = 1000;
 const TRANG_DAU = { trang: 1, kichThuoc: SO_BAN_GHI_TOI_DA };
@@ -132,6 +135,19 @@ const NGUON = [
       const ds = await luongService.layDanhSachBang({ trangThai: 'CHO_DUYET' });
       const duocDuyet = await Promise.all(ds.map((b) => luongService.duocDuyetBang(nd, b)));
       return duocDuyet.filter(Boolean).length;
+    },
+  },
+  {
+    // Mọi người có hồ sơ: phiếu lương của mình vừa có (bảng DA_DUYET trong SO_NGAY_PHIEU_LUONG_MOI ngày)
+    loai: 'PHIEU_LUONG_MOI',
+    tieuDe: 'Phiếu lương mới',
+    duongDan: '/luong',
+    apDung: coHoSo,
+    dem: async (nd) => {
+      const ds = await luongRepository.layPhieuMoiDuyetCuaNhanVien(nd.nhanVienId, SO_NGAY_PHIEU_LUONG_MOI);
+      if (!ds.length) return 0;
+      const tieuDe = `Phiếu lương ${ds.map((p) => `tháng ${p.thang}/${p.nam}`).join(', ')} đã có`;
+      return { soLuong: ds.length, tieuDe };
     },
   },
 ];

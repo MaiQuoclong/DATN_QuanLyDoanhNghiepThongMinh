@@ -70,8 +70,12 @@ describe('Rà soát đợt 2 — Module Chấm công & Nghỉ phép (6 lỗi)', 
   });
 
   test('Lỗi 2: Điều chỉnh công cho ngày quá khứ chưa có bản ghi nhưng thiếu gioRaDeXuat bị chặn 400', async () => {
+    // Chọn ngày cuối tuần gần nhất trước hôm nay: seed chỉ sinh công ngày thường nên chắc chắn chưa có bản ghi
+    // (ngày cố định hôm nay - 3 có thể rơi vào ngày thường đã có công đủ giờ ra -> test phụ thuộc lịch)
+    let lui = -1;
+    while (![0, 6].includes(new Date(`${ngayHomNayCong(lui)}T00:00:00Z`).getUTCDay())) lui -= 1;
     const kq = await goi('post', '/dieuChinhCong', token.nhanvien).send({
-      ngayCanDieuChinh: ngayHomNayCong(-3),
+      ngayCanDieuChinh: ngayHomNayCong(lui),
       gioVaoDeXuat: '08:00',
       lyDoGiaiTrinh: 'Quên chấm công sáng ngày quá khứ',
     });

@@ -1,7 +1,15 @@
 const request = require('supertest');
 const app = require('../src/app');
 const { pool } = require('../src/config/ketNoiCsdl');
-const { demNgayCongChuan, tinhNgayCong, tinhBaoHiem, tinhThueTNCN, lapPhieu, tinhChiTietPhieu } = require('../src/utils/tinhLuong');
+const {
+  demNgayCongChuan,
+  tinhNgayCong,
+  tinhBaoHiem,
+  tinhThueTNCN,
+  layThamSoThue,
+  lapPhieu,
+  tinhChiTietPhieu,
+} = require('../src/utils/tinhLuong');
 const { layNgayLamViec } = require('../src/utils/tinhNgayNghi');
 const { khoangNgayCuaThang } = require('../src/utils/ngayThang');
 
@@ -164,14 +172,26 @@ afterAll(async () => {
 
 // ---------------------------------------------------------------------------
 describe('Unit tinhLuong', () => {
-  test('thuế TNCN lũy tiến: 0 khi ≤ 0, 5tr -> 250k, 20tr -> 2.350.000, 100tr -> bậc 7', () => {
-    expect(tinhThueTNCN(0)).toBe(0);
-    expect(tinhThueTNCN(-5)).toBe(0);
-    expect(tinhThueTNCN(5000000)).toBe(250000);
-    expect(tinhThueTNCN(10000000)).toBe(750000);
-    expect(tinhThueTNCN(20000000)).toBe(2350000);
+  test('thuế TNCN biểu 7 bậc (kỳ trước 2026): 0 khi ≤ 0, 5tr -> 250k, 20tr -> 2.350.000, 100tr -> bậc 7', () => {
+    expect(tinhThueTNCN(0, '2025-12')).toBe(0);
+    expect(tinhThueTNCN(-5, '2025-12')).toBe(0);
+    expect(tinhThueTNCN(5000000, '2025-12')).toBe(250000);
+    expect(tinhThueTNCN(10000000, '2025-12')).toBe(750000);
+    expect(tinhThueTNCN(20000000, '2025-12')).toBe(2350000);
     // 250k + 500k + 1.2tr + 2.8tr + 5tr + 8.4tr + 20tr*35%
-    expect(tinhThueTNCN(100000000)).toBe(25150000);
+    expect(tinhThueTNCN(100000000, '2025-12')).toBe(25150000);
+    expect(layThamSoThue('2025-12').giamTruBanThan).toBe(11000000);
+    expect(layThamSoThue('2020-05').giamTruBanThan).toBe(9000000); // trước NQ 954/2020
+  });
+  test('thuế TNCN biểu 5 bậc từ kỳ 2026 (Luật 109/2025/QH15), giảm trừ 15,5tr (NQ 110/2025)', () => {
+    expect(layThamSoThue('2026-01').giamTruBanThan).toBe(15500000);
+    expect(layThamSoThue().giamTruBanThan).toBe(15500000); // không truyền tháng = quy định đang áp dụng
+    expect(tinhThueTNCN(0, '2026-01')).toBe(0);
+    expect(tinhThueTNCN(10000000, '2026-01')).toBe(500000);
+    // 500k + 20tr*10%
+    expect(tinhThueTNCN(30000000, '2026-06')).toBe(2500000);
+    // 500k + 2tr + 6tr + 12tr + 20tr*35%
+    expect(tinhThueTNCN(120000000, '2031-03')).toBe(27500000);
   });
   test('bảo hiểm 10.5% lương cơ bản, trần 46.8tr; nghỉ ≥ 14 ngày công chuẩn thì 0', () => {
     expect(tinhBaoHiem(10000000, 22, 22)).toBe(1050000);
@@ -311,8 +331,9 @@ describe('Lập bảng lương', () => {
     // tổng thu nhập = 36.272.727 + 647.727 + 700.000 + 3.818.182 = 41.438.636;
     // miễn thuế phần chênh OT > 100% (TT 111/2013/TT-BTC): 647.727 - round(38tr/22/8*2) = 215.909.
     // Phạt kỷ luật 300.000 không làm giảm thu nhập chịu thuế (SL-G-05, người dùng duyệt 2026-12-23):
-    // thưởng chịu thuế 1.000.000 -> tính thuế 26.532.727 -> thuế 3.656.545 (trước đây 3.596.545)
-    expect(Number(p.khauTruThueTNCN)).toBe(3656545);
+    // thưởng chịu thuế 1.000.000. Tháng 2020-06 (trước NQ 954/2020) giảm trừ 9.000.000:
+    // tính thuế 28.532.727 -> thuế 4.056.545 (theo giảm trừ 11tr trước đây là 3.656.545)
+    expect(Number(p.khauTruThueTNCN)).toBe(4056545);
 
     const p0 = await layPhieuDb(bang.id, 4); // không chấm công -> 0
     expect([p0.soNgayCongThucTe, p0.tongPhuCap, p0.khauTruBaoHiem, p0.khauTruThueTNCN].map(Number)).toEqual([0, 0, 0, 0]);
@@ -325,7 +346,7 @@ describe('Lập bảng lương', () => {
     expect(Number((await layBangDb(bang.id)).tongChiPhiLuong)).toBe(tong);
     expect(ct.body.data.bangLuong.tongChiPhiLuong).toBe(tong);
     const nv8 = ct.body.data.items.find((x) => x.nhanVienId === 8);
-    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 3656545 });
+    expect(nv8).toMatchObject({ luongTheoCong: 36272727, tongThuNhap: 41438636, thucLinh: 41438636 - 3990000 - 4056545 });
 
     const nk = await layNhatKy('LAP_BANG_LUONG');
     expect(nk).toHaveLength(1);
@@ -414,7 +435,8 @@ describe('Sửa phiếu lương', () => {
     const d = res.body.data;
     expect(d.soNgayCongThucTe).toBe(20.5);
     expect(d.tongPhuCap).toBe(Math.round((4000000 * 20.5) / chuan));
-    expect(d.khauTruThueTNCN).toBe(tinhThueTNCN(d.tongThuNhap - d.khauTruBaoHiem - 11000000));
+    // Bảng tháng 2020-08: thuế theo quy định kỳ đó (giảm trừ 11tr, biểu 7 bậc)
+    expect(d.khauTruThueTNCN).toBe(tinhThueTNCN(d.tongThuNhap - d.khauTruBaoHiem - layThamSoThue('2020-08').giamTruBanThan, '2020-08'));
     const db = await layPhieuDb(bang.id, 8);
     expect(Number(db.khauTruThueTNCN)).toBe(d.khauTruThueTNCN);
     // Gửi kèm tongPhuCap thì giữ giá trị nhập tay
@@ -734,7 +756,10 @@ describe('Rà soát Commit 5 (C5.1 - C5.4)', () => {
     expect(sua.status).toBe(200);
     const donGiaGio = 38000000 / ngay.length / 8;
     const otMienThueChuan = Math.max(0, Number(pLap.luongLamThemOT) - Math.round(4 * donGiaGio));
-    const thueKyVong = tinhThueTNCN(sua.body.data.tongThuNhap - otMienThueChuan - sua.body.data.khauTruBaoHiem - 11000000);
+    const thueKyVong = tinhThueTNCN(
+      sua.body.data.tongThuNhap - otMienThueChuan - sua.body.data.khauTruBaoHiem - layThamSoThue(thang).giamTruBanThan,
+      thang,
+    );
     expect(sua.body.data.khauTruThueTNCN).toBe(thueKyVong);
   });
 

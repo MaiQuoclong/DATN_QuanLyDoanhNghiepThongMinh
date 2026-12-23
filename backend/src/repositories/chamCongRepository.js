@@ -96,9 +96,9 @@ async function layBanGhiTrongKhoang(nhanVienId, tuNgay, denNgay, ketNoi = pool) 
 
 // Bảng công tháng: mỗi nhân viên một dòng tổng hợp. Lấy người đã vào làm trước cuối tháng và
 // còn làm việc, hoặc đã nghỉ nhưng vẫn có bản ghi trong tháng (để chốt lương tháng cuối).
-async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, phongBanId, tuKhoa, viTri, soLuong }) {
+async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, phongBanId, tuKhoa, viTri, soLuong, kemTong = true }) {
   const tongRong = { tongDiMuon: 0, tongVeSom: 0, tongThieuCheckOut: 0, tongChoDuyetOt: 0 };
-  if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0, tongToanBo: tongRong };
+  if (phamViPhongBanIds && phamViPhongBanIds.length === 0) return { items: [], tongSo: 0, tongToanBo: kemTong ? tongRong : null };
   const dieuKien = [
     'nv.ngayVaoLam <= ?',
     `(nv.trangThaiLamViec <> 'DA_NGHI_VIEC' OR EXISTS (
@@ -107,26 +107,33 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
   const thamSo = [denNgay, tuNgay, denNgay];
   themDieuKienPhamVi(dieuKien, thamSo, { phamViPhongBanIds, phongBanId, tuKhoa });
   const where = `WHERE ${dieuKien.join(' AND ')}`;
-  const bangNoi = `FROM nhanvien nv
-       JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId
+  // Đếm / tổng / lấy id trang chỉ lọc trên nv, cdpb -> không nối phongban (chỉ cần tên phòng ở câu chi tiết)
+  const bangLoc = `FROM nhanvien nv
+       JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId`;
+  const bangNoi = `${bangLoc}
        JOIN phongban pb ON pb.id = cdpb.phongBanId`;
 
   // PCN-K-01: lấy trước id nhân viên của trang (ORDER BY + LIMIT trên nhanvien), rồi chỉ gộp công của các id đó;
   // trước đây gộp công toàn bộ nhân viên rồi mới cắt trang nên chậm tuyến tính theo số nhân viên.
-  const [[[dem]], [[tongHop]], [trangNv]] = await Promise.all([
-    pool.query(`SELECT COUNT(*) AS tongSo ${bangNoi} ${where}`, thamSo),
-    pool.query(
-      `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
-              COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
-              COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut,
-              COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS tongChoDuyetOt
-         ${bangNoi}
-         JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
-         ${where}`,
-      [homNay, tuNgay, denNgay, ...thamSo],
-    ),
-    pool.query(`SELECT nv.id ${bangNoi} ${where} ORDER BY nv.maNhanVien LIMIT ? OFFSET ?`, [...thamSo, soLuong, viTri]),
+  // Hạn chế H–K số 6: phần tổng toàn phạm vi phải đọc công cả tháng; chỉ chạy khi giao diện cần (kemTong),
+  // chuyển trang thì bỏ qua.
+  const [[[dem]], tongHopKq, [trangNv]] = await Promise.all([
+    pool.query(`SELECT COUNT(*) AS tongSo ${bangLoc} ${where}`, thamSo),
+    kemTong
+      ? pool.query(
+          `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
+                  COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
+                  COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut,
+                  COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS tongChoDuyetOt
+             ${bangLoc}
+             JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
+             ${where}`,
+          [homNay, tuNgay, denNgay, ...thamSo],
+        )
+      : [[null]],
+    pool.query(`SELECT nv.id ${bangLoc} ${where} ORDER BY nv.maNhanVien LIMIT ? OFFSET ?`, [...thamSo, soLuong, viTri]),
   ]);
+  const [[tongHop]] = tongHopKq;
   let items = [];
   if (trangNv.length) {
     [items] = await pool.query(
@@ -158,12 +165,14 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
       soLanVeSom: Number(d.soLanVeSom),
     })),
     tongSo: Number(dem.tongSo),
-    tongToanBo: {
-      tongDiMuon: Number(tongHop?.tongDiMuon ?? 0),
-      tongVeSom: Number(tongHop?.tongVeSom ?? 0),
-      tongThieuCheckOut: Number(tongHop?.tongThieuCheckOut ?? 0),
-      tongChoDuyetOt: Number(tongHop?.tongChoDuyetOt ?? 0),
-    },
+    tongToanBo: kemTong
+      ? {
+          tongDiMuon: Number(tongHop?.tongDiMuon ?? 0),
+          tongVeSom: Number(tongHop?.tongVeSom ?? 0),
+          tongThieuCheckOut: Number(tongHop?.tongThieuCheckOut ?? 0),
+          tongChoDuyetOt: Number(tongHop?.tongChoDuyetOt ?? 0),
+        }
+      : null,
   };
 }
 

@@ -547,3 +547,21 @@ describe('Chốt công tháng', () => {
     }
   });
 });
+
+// Hạn chế H–K số 6: kemTong=0 (chỉ chuyển trang) bỏ qua câu tổng toàn phạm vi; số dòng và phân trang không đổi
+describe('GET /chamCong/bangCong?kemTong=0', () => {
+  test('tongToanBo = null, items và tongSo giống lần gọi đủ', async () => {
+    const tk = (
+      await request(app).post('/api/v1/xacThuc/dangNhap').set('X-Tra-Token', '1').send({ tenDangNhap: 'hr', matKhau: 'MatKhau@123' })
+    ).body.data.token;
+    const goiBc = (q) => request(app).get(`/api/v1/chamCong/bangCong?${q}`).set('Authorization', `Bearer ${tk}`);
+    const du = await goiBc('trang=1&kichThuoc=5');
+    const gon = await goiBc('trang=1&kichThuoc=5&kemTong=0');
+    expect(du.status).toBe(200);
+    expect(gon.status).toBe(200);
+    expect(du.body.data.tongToanBo).toEqual(expect.objectContaining({ tongDiMuon: expect.any(Number) }));
+    expect(gon.body.data.tongToanBo).toBeNull();
+    expect(gon.body.data.items).toEqual(du.body.data.items);
+    expect(gon.body.data.phanTrang).toEqual(du.body.data.phanTrang);
+  });
+});

@@ -62,11 +62,12 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
   test('[DM-B-01] GET /viecCanChuY trả đúng tập nguồn theoLoai cho từng vai trò trong 5 vai trò', async () => {
     const rNv = await goi('get', '/viecCanChuY', token.nhanvien);
     expect(rNv.status).toBe(200);
-    expect(Object.keys(rNv.body.data.theoLoai)).toEqual(['KPI_CAN_TU_CHAM']);
+    // Chuông PHIEU_LUONG_MOI áp cho mọi tài khoản có hồ sơ nhân viên (đếm 0 nếu không có phiếu mới)
+    expect(Object.keys(rNv.body.data.theoLoai).sort()).toEqual(['KPI_CAN_TU_CHAM', 'PHIEU_LUONG_MOI']);
 
     const rAdmin = await goi('get', '/viecCanChuY', token.admin);
     expect(rAdmin.status).toBe(200);
-    expect(Object.keys(rAdmin.body.data.theoLoai)).toEqual(['KPI_CAN_TU_CHAM']);
+    expect(Object.keys(rAdmin.body.data.theoLoai).sort()).toEqual(['KPI_CAN_TU_CHAM', 'PHIEU_LUONG_MOI']); // Admin seed có hồ sơ
 
     const rQl = await goi('get', '/viecCanChuY', token.quanly);
     expect(rQl.status).toBe(200);
@@ -76,6 +77,7 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
       'KPI_CAN_NGHIEM_THU',
       'KPI_CAN_TU_CHAM',
       'OT_CHO_DUYET',
+      'PHIEU_LUONG_MOI',
     ]);
 
     const rHr = await goi('get', '/viecCanChuY', token.hr);
@@ -86,6 +88,7 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
       'DIEU_CHINH_CONG_CHO_DUYET',
       'HOP_DONG_SAP_HET_HAN',
       'KPI_CAN_TU_CHAM',
+      'PHIEU_LUONG_MOI',
       'PHONG_CHUA_CO_TRUONG',
     ]);
 
@@ -100,6 +103,7 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
       'KPI_CAN_NGHIEM_THU',
       'KPI_CAN_TU_CHAM',
       'OT_CHO_DUYET',
+      'PHIEU_LUONG_MOI',
     ]);
   });
 
