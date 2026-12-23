@@ -1,3 +1,4 @@
+const LoiUngDung = require('../utils/LoiUngDung');
 const { pool } = require('../config/ketNoiCsdl');
 const { chuanHoaSo } = require('../utils/chuanHoaSo');
 
@@ -94,8 +95,17 @@ async function capNhatTongQuy(id, tongSoNgayPhep, ketNoi) {
   await ketNoi.execute('UPDATE quyngayphep SET tongSoNgayPhep = ? WHERE id = ?', [tongSoNgayPhep, id]);
 }
 
+// Không kẹp về 0 trong im lặng: nếu hoàn quỹ làm số ngày đã nghỉ âm thì dữ liệu quỹ đã lệch,
+// báo lỗi để transaction rollback thay vì che giấu sai lệch (bất biến BB-F-01, BB-F-02).
 async function congNgayDaNghi(id, soNgay, ketNoi) {
-  await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = GREATEST(0, soNgayDaNghi + ?) WHERE id = ?', [soNgay, id]);
+  const [kq] = await ketNoi.execute('UPDATE quyngayphep SET soNgayDaNghi = soNgayDaNghi + ? WHERE id = ? AND soNgayDaNghi + ? >= 0', [
+    soNgay,
+    id,
+    soNgay,
+  ]);
+  if (kq.affectedRows === 0) {
+    throw new LoiUngDung(409, 'Quỹ phép không khớp số ngày đã duyệt, vui lòng liên hệ quản trị hệ thống');
+  }
 }
 
 // Nhân viên chưa nghỉ việc, đã vào làm trước hết năm và chưa có quỹ năm đó (người đã có quỹ giữ nguyên).
@@ -336,13 +346,17 @@ async function layDanhSachDon({
   return { items: items.map(chuanHoaDon), tongSo: Number(dem.tongSo) };
 }
 
-// Nhân viên nghỉ việc: hủy mọi đơn CHO_DUYET, trả số đơn đã hủy
-async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi) {
-  const [kq] = await ketNoi.execute(
-    "UPDATE dondexuatnghiphep SET trangThai = 'DA_HUY', lyDoTuChoi = ? WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'",
-    [lyDo, nhanVienId],
+// TH-H-09 (chốt 2026-12-23): khi nghỉ việc chỉ hủy đơn CHO_DUYET có ngày bắt đầu SAU ngày nghỉ việc;
+// đơn trước hoặc đúng ngày nghỉ việc giữ CHO_DUYET để quản lý vẫn duyệt được. Trả danh sách mã đơn đã hủy.
+async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi, sauNgay) {
+  if (!sauNgay) throw new Error('huyDonChoDuyetCuaNhanVien: thiếu sauNgay');
+  const [dong] = await ketNoi.execute(
+    "SELECT id, maDon FROM dondexuatnghiphep WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET' AND ngayBatDau > ? FOR UPDATE",
+    [nhanVienId, sauNgay],
   );
-  return kq.affectedRows;
+  if (!dong.length) return [];
+  await ketNoi.query("UPDATE dondexuatnghiphep SET trangThai = 'DA_HUY', lyDoTuChoi = ? WHERE id IN (?)", [lyDo, dong.map((d) => d.id)]);
+  return dong.map((d) => d.maDon);
 }
 
 async function demDonChoDuyetCuaNhanVien(nhanVienId, ketNoi) {

@@ -45,7 +45,8 @@ def test_lyDoTuChoi_khongChuaTenBangHamLa(sql, cheDo):
 
 
 def test_luongBaoCao_llmSinhTenLa_lyDoKhongLoTen(giaLap):
-    giaLap["llm"] = [{"sql": f"SELECT * FROM {TEN_LA}", "giaiThich": "x", "bieuDo": "BANG"}]
+    # Bảng không tồn tại được cho LLM sửa một lần (AIQ-J-04): LLM giả vẫn trả tên lạ ở lần sửa
+    giaLap["llm"] = [{"sql": f"SELECT * FROM {TEN_LA}", "giaiThich": "x", "bieuDo": "BANG"}] * 2
     kq = sinhSql.xuLyBaoCao("Số nhân viên theo phòng", TOAN, [], "2026-12-08")
     assert kq["loaiPhanHoi"] == "TU_CHOI"
     assert TEN_LA not in json.dumps(kq, ensure_ascii=False) and giaLap["sqlChay"] == []

@@ -15,6 +15,7 @@ import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import { dinhDangNgay, locThamSo, NHAN_GIOI_TINH, NHAN_TRANG_THAI_LAM_VIEC, thanhLuaChon } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const COT = [
   { khoa: 'maNhanVien', tieuDe: 'Mã NV' },
@@ -189,7 +190,7 @@ function TrangDanhSachNhanVien() {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {loiXuat && <div className="thongBao loi">{loiXuat}</div>}
       <BangDuLieu
         cot={COT}

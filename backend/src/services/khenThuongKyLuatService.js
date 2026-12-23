@@ -304,6 +304,8 @@ async function kyDeXuat(nguoiDung, id, body, diaChiIP) {
       throw new LoiUngDung(409, 'Nội dung đề xuất vừa thay đổi so với bản đã xem, vui lòng tải lại trước khi ký');
     }
     const nv = await kiemTraNhanVienConLamViec(dx.nhanVienId, ketNoi, dx.loaiDeXuat);
+    // TH-H-07 (chốt 2026-12-23): Giám đốc là người được đề xuất -> xung đột lợi ích, 403; Giám đốc khác vẫn ký được
+    if (nguoiDung.nhanVienId === dx.nhanVienId) throw new LoiUngDung(403, 'Bạn là người được đề xuất nên không thể tự ký quyết định này');
     await kiemTraNguoiKy(nguoiDung.nhanVienId, dx.nhanVienId, ketNoi);
     // M8 & D7: cho phép Giám đốc chọn ngày ban hành tùy chọn khi ký (mặc định hôm nay), không trước ngày vào làm
     const ngayBanHanh = body?.ngayBanHanh ? String(body.ngayBanHanh).trim() : ngayHomNay();

@@ -17,6 +17,7 @@ import TheThongKe from '../../components/TheThongKe';
 import BangCongNgay from '../../components/chamCong/BangCongNgay';
 import { ChuThichThoiGian } from '../../components/chamCong/ThanhThoiGianCong';
 import { dinhDangThoiGian, locThamSo, thangHienTai } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const COT_BANG_CONG = [
   {
@@ -84,7 +85,7 @@ function HopThoaiCongNhanVien({ nhanVienId, thang, onDong, onDaCapNhat }) {
         onDong={onDong}
         rong={1000}
       >
-        {loi && <div className="thongBao loi">{loi}</div>}
+        <ThongBaoLoi loi={loi} onThuLai={cong === null ? taiChiTiet : undefined} />
         {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
         {canhBao && <div className="thongBao canhBao">{canhBao}</div>}
         {cong && (
@@ -397,7 +398,7 @@ function TrangBangCong() {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       <BangDuLieu
         cot={COT_BANG_CONG}
         khoaDong="nhanVienId"

@@ -99,6 +99,8 @@ const NHAN_HANH_DONG = Object.freeze({
   SUA_QUY_PHEP: 'Sửa quỹ phép',
   HUY_DON_NGHI_PHEP: 'Hủy đơn nghỉ phép',
   HUY_DON_NGHI_PHEP_DA_DUYET: 'Hủy đơn nghỉ phép đã duyệt',
+  TU_DONG_HUY_DON_NGHI_PHEP: 'Tự động hủy đơn nghỉ phép (nhân viên nghỉ việc)',
+  DOI_CHI_TIEU_PHIEU_KPI: 'Đổi chỉ tiêu phiếu KPI (điều chuyển)',
   CAP_MAT_KHAU_TAM: 'Cấp mật khẩu tạm',
 });
 

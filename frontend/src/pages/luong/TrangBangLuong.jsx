@@ -18,6 +18,7 @@ import TheThongKe from '../../components/TheThongKe';
 import ThanhLoc from '../../components/ThanhLoc';
 import ChiTietPhieuLuong from '../../components/luong/ChiTietPhieuLuong';
 import { dinhDangTien, dinhDangThoiGian, locThamSo, namHienTai as layNamHienTai } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const namHienTai = layNamHienTai();
 const kyLuong = (b) => `${String(b.thang).padStart(2, '0')}/${b.nam}`;
@@ -234,7 +235,7 @@ function ChiTietBang({ bangId, laHR, laGiamDoc, nhanVienIdCuaToi, onQuayLai }) {
           setTrang(1);
         }}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={cot}
@@ -518,7 +519,7 @@ function DanhSachBang({ laHR, onChon, thongBaoBanDau, moLapMacDinh = false, onDa
           )}
         </div>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={dsBang === null ? tai : undefined} />
       {thongBaoBanDau && !loi && <div className="thongBao thanhCong">{thongBaoBanDau}</div>}
       <BangDuLieu
         cot={cot}
@@ -565,6 +566,9 @@ function BaoCaoQuyLuong() {
   const [nam, setNam] = useState(namHienTai);
   const [baoCao, setBaoCao] = useState(null);
   const [loi, setLoi] = useState('');
+  // Tăng để chạy lại lần tải (nút "Thử lại" khi lỗi tải)
+  const [khoaTaiLai, setKhoaTaiLai] = useState(0);
+  const taiLai = () => setKhoaTaiLai((n) => n + 1);
 
   useEffect(() => {
     let daHuy = false;
@@ -576,12 +580,15 @@ function BaoCaoQuyLuong() {
         setLoi('');
       })
       .catch((e) => {
-        if (!daHuy) setLoi(e.message);
+        if (daHuy) return;
+        // Bỏ báo cáo của năm trước để không hiện số liệu sai nhãn năm
+        setBaoCao(null);
+        setLoi(e.message);
       });
     return () => {
       daHuy = true;
     };
-  }, [nam]);
+  }, [nam, khoaTaiLai]);
 
   const duLieuBieuDo = (baoCao?.theoThang ?? []).map((t) => ({ ten: `T${t.thang}`, tongThuNhap: t.tongThuNhap }));
   const tong = (khoa) => (baoCao?.theoThang ?? []).reduce((s, t) => s + t[khoa], 0);
@@ -612,7 +619,7 @@ function BaoCaoQuyLuong() {
           </select>
         </label>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={baoCao === null ? taiLai : undefined} />
       <div style={LUOI_THE}>
         <TheThongKe
           tieuDe="Tổng quỹ lương"

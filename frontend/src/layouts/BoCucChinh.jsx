@@ -106,7 +106,7 @@ function BoCucChinh() {
               type="button"
               className="anhDaiDien"
               title={tenHienThi}
-              aria-label={`Tài khoản ${tenHienThi}`}
+              aria-label={`${layChuCaiDau(tenHienThi)} - Tài khoản ${tenHienThi}`}
               aria-haspopup="menu"
               aria-expanded={popoverDangMo === 'taiKhoan'}
               onClick={() => doiPopover.taiKhoan(popoverDangMo !== 'taiKhoan')}

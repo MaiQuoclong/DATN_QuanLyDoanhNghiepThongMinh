@@ -5,6 +5,7 @@ import BangDuLieu from '../../components/BangDuLieu';
 import HopThoai from '../../components/HopThoai';
 import ChiTietPhieuLuong from '../../components/luong/ChiTietPhieuLuong';
 import { dinhDangTien, namHienTai as layNamHienTai } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const namHienTai = layNamHienTai();
 
@@ -15,6 +16,9 @@ function TrangPhieuLuong() {
   const [nam, setNam] = useState(namHienTai);
   const [dsPhieu, setDsPhieu] = useState([]);
   const [loi, setLoi] = useState('');
+  // Tăng để chạy lại lần tải (nút "Thử lại" khi lỗi tải)
+  const [khoaTaiLai, setKhoaTaiLai] = useState(0);
+  const taiLai = () => setKhoaTaiLai((n) => n + 1);
   const [dangXem, setDangXem] = useState(null);
 
   useEffect(() => {
@@ -28,12 +32,15 @@ function TrangPhieuLuong() {
         setLoi('');
       })
       .catch((e) => {
-        if (!daHuy) setLoi(e.message);
+        if (daHuy) return;
+        // Bỏ phiếu của năm trước để không hiện số liệu sai nhãn năm
+        setDsPhieu([]);
+        setLoi(e.message);
       });
     return () => {
       daHuy = true;
     };
-  }, [coHoSo, nam]);
+  }, [coHoSo, nam, khoaTaiLai]);
 
   const dangXemId = dangXem?.id;
   const daCoChiTietCong = Boolean(dangXem?.chiTietCong);
@@ -80,7 +87,7 @@ function TrangPhieuLuong() {
           </select>
         </label>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={dsPhieu.length === 0 ? taiLai : undefined} />
       <BangDuLieu cot={cot} duLieu={dsPhieu} onHanhDong={setDangXem} thongBaoRong={`Chưa có phiếu lương năm ${nam}`} />
 
       {dangXem && (

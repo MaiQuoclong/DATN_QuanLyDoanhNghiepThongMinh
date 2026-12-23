@@ -505,9 +505,21 @@ async function doiTrangThai(nguoiDung, id, { trangThaiLamViec, lyDo: lyDoGoc }, 
         const canhBaoLuong = await luongService.canhBaoBangLuongAnhHuong(id, ngayChamDut, hd.ngayKetThuc, ketNoi);
         if (canhBaoLuong && !cacCanhBao.includes(canhBaoLuong)) cacCanhBao.push(canhBaoLuong);
       }
-      // D1: Tự động hủy các đơn nghỉ phép CHO_DUYET
-      const soDonHuy = await nghiPhepRepository.huyDonChoDuyetCuaNhanVien(id, 'Tự động hủy do nhân viên nghỉ việc', ketNoi);
-      if (soDonHuy > 0) cacCanhBao.push(`Đã tự động hủy ${soDonHuy} đơn nghỉ phép chờ duyệt`);
+      // D1 & TH-H-09: tự hủy đơn nghỉ CHO_DUYET có ngày sau ngày nghỉ việc (hôm nay), mỗi đơn một dòng nhật ký;
+      // đơn trước hoặc đúng ngày nghỉ việc giữ CHO_DUYET (vẫn duyệt được) và được báo là còn treo
+      const donDaHuy = await nghiPhepRepository.huyDonChoDuyetCuaNhanVien(id, 'Nhân viên nghỉ việc', ketNoi, homNay);
+      for (const maDon of donDaHuy) {
+        await themNhatKy(
+          nguoiDung.nguoiDungId,
+          'TU_DONG_HUY_DON_NGHI_PHEP',
+          diaChiIP,
+          `${maDon} (${hoSo.maNhanVien}): Nhân viên nghỉ việc`,
+          ketNoi,
+        );
+      }
+      if (donDaHuy.length > 0) cacCanhBao.push(`Đã tự động hủy ${donDaHuy.length} đơn nghỉ phép có ngày sau ngày nghỉ việc`);
+      const soDonConTreo = await nghiPhepRepository.demDonChoDuyetCuaNhanVien(id, ketNoi);
+      if (soDonConTreo > 0) cacCanhBao.push(`Còn ${soDonConTreo} đơn nghỉ phép chờ duyệt (trước hoặc đúng ngày nghỉ việc) cần xử lý`);
       // D1: Tự động chuyển phiếu KPI CHO_DUYET thuộc kỳ đang mở về BAN_NHAP để không chặn đóng kỳ cả công ty
       const soPhieuKpi = await kpiRepository.chuyenPhieuChoDuyetVeNhapKhiNghiViec(
         id,
@@ -551,7 +563,7 @@ async function dieuChuyen(nguoiDung, id, { chucDanhPhongBanId, lyDo: lyDoGoc }, 
   chanTuSua(nguoiDung, id);
   const lyDo = lyDoGoc?.trim();
   const viTriMoiId = Number(chucDanhPhongBanId);
-  await chayTransaction(
+  const canhBao = await chayTransaction(
     async (ketNoi, truoc) => {
       const hoSo = await khoaPhongBanRoiHoSo(id, viTriMoiId, truoc, ketNoi);
       // Người đã nghỉ việc vẫn được điều chuyển: để tái tuyển khi vị trí cũ đã đủ định biên hoặc đã ngừng
@@ -570,10 +582,34 @@ async function dieuChuyen(nguoiDung, id, { chucDanhPhongBanId, lyDo: lyDoGoc }, 
       await nhanVienRepository.capNhat(id, { chucDanhPhongBanId: viTriMoiId }, ketNoi);
       const chiTiet = `${hoSo.maNhanVien}: ${hoSo.tenChucDanh} - ${hoSo.tenPhongBan} -> ${viTriMoi.tenChucDanh} - ${viTriMoi.tenPhongBan}${lyDo ? `. Lý do: ${lyDo}` : ''}`;
       await themNhatKy(nguoiDung.nguoiDungId, 'DIEU_CHUYEN_NHAN_VIEN', diaChiIP, chiTiet, ketNoi);
+      // TH-H-03 (chốt 2026-12-23): quyền đánh giá đi theo phòng hiện tại (kpiService đọc cdpb.phongBanId lúc truy vấn);
+      // phiếu nháp chưa gửi của kỳ đang mở được giữ lại nhưng đổi sang chỉ tiêu của vị trí mới.
+      // Phiếu đã gửi (CHO_DUYET/DA_DUYET) giữ nguyên chỉ tiêu cũ vì đã có điểm tự chấm.
+      const cacPhieuNhap = await kpiRepository.khoaPhieuNhapKyMoCuaNhanVien(id, ketNoi);
+      if (!cacPhieuNhap.length) return '';
+      const chiTieuMoi = await kpiRepository.layChiTieuChoViTri(viTriMoiId, ketNoi);
+      if (!chiTieuMoi.length) {
+        return `Vị trí mới chưa có chỉ tiêu KPI nên ${cacPhieuNhap.length} phiếu KPI nháp vẫn giữ chỉ tiêu cũ`;
+      }
+      let soDiemMat = 0;
+      for (const phieu of cacPhieuNhap) {
+        soDiemMat += await kpiRepository.xoaChiTietPhieu(phieu.id, ketNoi);
+        await kpiRepository.themChiTietPhieu(phieu.id, chiTieuMoi, ketNoi);
+        await themNhatKy(
+          nguoiDung.nguoiDungId,
+          'DOI_CHI_TIEU_PHIEU_KPI',
+          diaChiIP,
+          `${phieu.tenKyDanhGia}: ${hoSo.maNhanVien} đổi sang chỉ tiêu vị trí ${viTriMoi.tenChucDanh} - ${viTriMoi.tenPhongBan} (điều chuyển)`,
+          ketNoi,
+        );
+      }
+      const ghiChuDiem = soDiemMat ? `; ${soDiemMat} điểm tự chấm nháp theo chỉ tiêu cũ đã bị xóa, nhân viên cần tự chấm lại` : '';
+      return `Đã đổi ${cacPhieuNhap.length} phiếu KPI nháp sang chỉ tiêu của vị trí mới, trưởng phòng mới tiếp tục đánh giá${ghiChuDiem}`;
     },
     docTruocHoSo(id, viTriMoiId),
   );
-  return layHoSoKemQuanLy(id);
+  const hoSoMoi = await layHoSoKemQuanLy(id);
+  return canhBao ? { ...hoSoMoi, canhBao } : hoSoMoi;
 }
 
 // ===================== Xuất Excel danh sách nhân viên =====================

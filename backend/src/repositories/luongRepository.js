@@ -353,6 +353,20 @@ async function layThuongPhatTrongThang(tuNgay, denNgay, ketNoi) {
   return new Map(dong.map((d) => [d.nhanVienId, Number(d.thuongPhat)]));
 }
 
+// Tổng tiền phạt kỷ luật (số dương) theo nhân viên trong khoảng ngày, cùng điều kiện layThuongPhatTrongThang:
+// cột thuongKPI lưu số ròng nên cần riêng phần phạt để thưởng vẫn chịu thuế TNCN đủ (SL-G-05).
+async function layPhatKyLuatTrongThang(tuNgay, denNgay, ketNoi) {
+  const [dong] = await ketNoi.execute(
+    `SELECT nhanVienId, SUM(soTien) AS phat
+       FROM quyetdinhkhenthuongkyluat
+      WHERE loaiQuyetDinh = 'KY_LUAT' AND ngayBanHanh BETWEEN ? AND ?
+      GROUP BY nhanVienId
+      LOCK IN SHARE MODE`,
+    [tuNgay, denNgay],
+  );
+  return new Map(dong.map((d) => [d.nhanVienId, Number(d.phat)]));
+}
+
 // Danh sách quyết định KT/KL theo lô nhân viên trong khoảng ngày (cùng điều kiện layThuongPhatTrongThang, không khóa):
 // hiển thị trên chi tiết phiếu lương / file xuất để nhân viên đối chiếu khoản thưởng/phạt.
 async function layQuyetDinhTheoNhanVienTrongThang(nhanVienIds, tuNgay, denNgay, ketNoi = pool) {
@@ -510,6 +524,7 @@ module.exports = {
   layChamCongTrongThang,
   layDonNghiDaDuyetTrongThang,
   layThuongPhatTrongThang,
+  layPhatKyLuatTrongThang,
   layQuyetDinhTheoNhanVienTrongThang,
   layKpiNghiemThuTrongThang,
   layPhieuDaDuyetTheoNam,

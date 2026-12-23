@@ -9,6 +9,7 @@ import BangCongNgay from '../../components/chamCong/BangCongNgay';
 import { ChuThichThoiGian } from '../../components/chamCong/ThanhThoiGianCong';
 import HopThoaiDieuChinhCong from '../../components/chamCong/HopThoaiDieuChinhCong';
 import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, layThu, thangHienTai } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 // Thẻ chấm công hôm nay: giờ do máy chủ ghi nhận, trình duyệt chỉ gửi lệnh
 function TheChamCongHomNay({ homNay, onDaChamCong }) {
@@ -145,7 +146,7 @@ function TrangLichCong() {
         </div>
       </div>
 
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={cong === null ? () => tai() : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       {thang === thangHienTai() && <TheChamCongHomNay homNay={homNay} onDaChamCong={tai} />}
       {cong?.daChot && (

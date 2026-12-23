@@ -11,6 +11,7 @@ import NutBam from '../../components/NutBam';
 import TheThongKe from '../../components/TheThongKe';
 import { COT_HOP_DONG, HopThoaiChiTietHopDong, HopThoaiLapHopDong } from '../../components/hopDong/HopThoaiHopDong';
 import { dinhDangNgay, locThamSo, NHAN_LOAI_HOP_DONG, thanhLuaChon } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const BO_LOC = [
   { khoa: 'loaiHopDong', nhan: 'Loại hợp đồng', luaChon: thanhLuaChon(NHAN_LOAI_HOP_DONG) },
@@ -168,7 +169,7 @@ function HopDongToanCongTy({ laHR, dangLap, setDangLap }) {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       <BangDuLieu
         cot={COT_CO_NHAN_VIEN}
         duLieu={ketQua?.items ?? []}
@@ -211,12 +212,16 @@ function HopDongCuaToi() {
   const [loi, setLoi] = useState('');
   const [dangXem, setDangXem] = useState(null);
 
-  useEffect(() => {
+  const tai = useCallback(() => {
     goiApi
       .get('/hopDong/cuaToi')
-      .then((kq) => setDanhSach(kq.data))
+      .then((kq) => {
+        setDanhSach(kq.data);
+        setLoi('');
+      })
       .catch((e) => setLoi(e.message));
   }, []);
+  useEffect(tai, [tai]);
 
   return (
     <>
@@ -226,7 +231,7 @@ function HopDongCuaToi() {
           <div className="chuPhu">Bấm ··· để xem chi tiết và lịch sử thay đổi</div>
         </div>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={danhSach === null ? tai : undefined} />
       <BangDuLieu cot={COT_HOP_DONG} duLieu={danhSach ?? []} onHanhDong={(d) => setDangXem(d.id)} thongBaoRong="Bạn chưa có hợp đồng nào" />
       {dangXem && <HopThoaiChiTietHopDong hopDongId={dangXem} onDong={() => setDangXem(null)} />}
     </>

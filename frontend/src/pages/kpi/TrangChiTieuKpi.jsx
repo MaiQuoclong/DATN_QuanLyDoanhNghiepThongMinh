@@ -10,6 +10,7 @@ import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import ThanhLoc from '../../components/ThanhLoc';
 import { locThamSo } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const CHUNG = 'CHUNG';
 
@@ -155,7 +156,7 @@ function TrangChiTieuKpi() {
         onDoiLoc={(khoa, v) => setLoc((cu) => ({ ...cu, [khoa]: v }))}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={!dangTai && ds.length === 0 ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         dangTai={dangTai}

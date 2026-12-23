@@ -111,34 +111,41 @@ async function layBangCongThang({ tuNgay, denNgay, homNay, phamViPhongBanIds, ph
        JOIN chucdanhphongban cdpb ON cdpb.id = nv.chucDanhPhongBanId
        JOIN phongban pb ON pb.id = cdpb.phongBanId`;
 
-  const [[dem]] = await pool.query(`SELECT COUNT(*) AS tongSo ${bangNoi} ${where}`, thamSo);
-  const [[tongHop]] = await pool.query(
-    `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
-            COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
-            COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut,
-            COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS tongChoDuyetOt
-       ${bangNoi}
-       LEFT JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
-       ${where}`,
-    [homNay, tuNgay, denNgay, ...thamSo],
-  );
-  const [items] = await pool.query(
-    `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.hoVaTen, cdpb.phongBanId, pb.tenPhongBan, nv.trangThaiLamViec,
-            COUNT(cc.id) AS soNgayChamCong,
-            COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS soNgayThieuCheckOut,
-            COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS soNgayChoDuyetOt,
-            COALESCE(SUM(cc.soGioLamThucTe), 0) AS tongGioLamThucTe,
-            COALESCE(SUM(cc.soGioLamThemOT), 0) AS tongGioLamThem,
-            COALESCE(SUM(cc.diMuon), 0) AS soLanDiMuon,
-            COALESCE(SUM(cc.veSom), 0) AS soLanVeSom
-       ${bangNoi}
-       LEFT JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
-       ${where}
-      GROUP BY nv.id
-      ORDER BY nv.maNhanVien
-      LIMIT ? OFFSET ?`,
-    [homNay, tuNgay, denNgay, ...thamSo, soLuong, viTri],
-  );
+  // PCN-K-01: lấy trước id nhân viên của trang (ORDER BY + LIMIT trên nhanvien), rồi chỉ gộp công của các id đó;
+  // trước đây gộp công toàn bộ nhân viên rồi mới cắt trang nên chậm tuyến tính theo số nhân viên.
+  const [[[dem]], [[tongHop]], [trangNv]] = await Promise.all([
+    pool.query(`SELECT COUNT(*) AS tongSo ${bangNoi} ${where}`, thamSo),
+    pool.query(
+      `SELECT COALESCE(SUM(cc.diMuon), 0) AS tongDiMuon,
+              COALESCE(SUM(cc.veSom), 0) AS tongVeSom,
+              COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS tongThieuCheckOut,
+              COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS tongChoDuyetOt
+         ${bangNoi}
+         JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
+         ${where}`,
+      [homNay, tuNgay, denNgay, ...thamSo],
+    ),
+    pool.query(`SELECT nv.id ${bangNoi} ${where} ORDER BY nv.maNhanVien LIMIT ? OFFSET ?`, [...thamSo, soLuong, viTri]),
+  ]);
+  let items = [];
+  if (trangNv.length) {
+    [items] = await pool.query(
+      `SELECT nv.id AS nhanVienId, nv.maNhanVien, nv.hoVaTen, cdpb.phongBanId, pb.tenPhongBan, nv.trangThaiLamViec,
+              COUNT(cc.id) AS soNgayChamCong,
+              COALESCE(SUM(cc.gioRa IS NULL AND cc.ngayChamCong < ?), 0) AS soNgayThieuCheckOut,
+              COALESCE(SUM(cc.trangThai = 'CHO_DUYET_OT'), 0) AS soNgayChoDuyetOt,
+              COALESCE(SUM(cc.soGioLamThucTe), 0) AS tongGioLamThucTe,
+              COALESCE(SUM(cc.soGioLamThemOT), 0) AS tongGioLamThem,
+              COALESCE(SUM(cc.diMuon), 0) AS soLanDiMuon,
+              COALESCE(SUM(cc.veSom), 0) AS soLanVeSom
+         ${bangNoi}
+         LEFT JOIN banghichamcong cc ON cc.nhanVienId = nv.id AND cc.ngayChamCong BETWEEN ? AND ?
+        WHERE nv.id IN (?)
+        GROUP BY nv.id
+        ORDER BY nv.maNhanVien`,
+      [homNay, tuNgay, denNgay, trangNv.map((d) => d.id)],
+    );
+  }
   return {
     items: items.map((d) => ({
       ...d,

@@ -8,6 +8,7 @@ import NutBam from '../../components/NutBam';
 import TheThongKe from '../../components/TheThongKe';
 import DanhSachDon from '../../components/nghiPhep/DanhSachDon';
 import HopThoaiTaoDon from '../../components/nghiPhep/HopThoaiTaoDon';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 // Đơn của tôi: quỹ phép năm nay + danh sách đơn, tạo / hủy đơn
 function TrangDonCuaToi() {
@@ -59,7 +60,7 @@ function TrangDonCuaToi() {
         </NutBam>
       </div>
 
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={quy === null ? taiQuy : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <div className="luoiThe" style={{ marginBottom: 16 }}>
         <TheThongKe

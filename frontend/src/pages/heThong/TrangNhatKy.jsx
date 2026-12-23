@@ -7,6 +7,7 @@ import PhanTrang from '../../components/PhanTrang';
 import '../../components/ThanhLoc.css';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
 import useThamSo from '../../hooks/useThamSo';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const taoCot = (nhanHanhDong) => [
   { khoa: 'thoiGianTao', tieuDe: 'Thời gian', hienThi: (d) => dinhDangThoiGian(d.thoiGianTao) },
@@ -119,7 +120,7 @@ function TrangNhatKy() {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       <BangDuLieu
         cot={taoCot(nhanHanhDong)}
         duLieu={ketQua?.items ?? []}

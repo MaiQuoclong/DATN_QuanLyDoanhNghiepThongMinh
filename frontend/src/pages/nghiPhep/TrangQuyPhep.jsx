@@ -13,6 +13,7 @@ import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import { locThamSo, namHienTai as layNamHienTai } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const CO_KHONG = [
   { giaTri: 'true', nhan: 'Có' },
@@ -143,7 +144,7 @@ function BangQuyPhep({ laHR, nhanVienIdCuaToi }) {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={cot}
@@ -314,7 +315,7 @@ function BangLoaiNghiPhep({ laHR }) {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={!dangTai && dsLoai.length === 0 ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={cot}

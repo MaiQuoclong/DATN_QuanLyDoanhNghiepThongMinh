@@ -4,6 +4,7 @@ const khenThuongKyLuatService = require('./khenThuongKyLuatService');
 const kpiService = require('./kpiService');
 const hopDongService = require('./hopDongService');
 const luongService = require('./luongService');
+const phongBanRepository = require('../repositories/phongBanRepository');
 
 // Chuông "Việc cần chú ý": chỉ đếm việc người dùng hiện tại thực sự xử lý được.
 // Tái dùng service sẵn có để quy tắc chuỗi duyệt / phạm vi phòng ban chỉ nằm một chỗ.
@@ -16,7 +17,7 @@ const coVaiTro = (nguoiDung, ...vaiTro) => vaiTro.some((v) => nguoiDung.vaiTro.i
 const coHoSo = (nguoiDung) => Boolean(nguoiDung.nhanVienId);
 
 // Kết quả đếm: số, hoặc { soLuong, vuotTran?, duongDan? }: vuotTran khi đếm qua danh sách bị chặn ở SO_BAN_GHI_TOI_DA,
-// duongDan khi đường dẫn phụ thuộc dữ liệu (thay đường dẫn mặc định của nguồn)
+// duongDan / tieuDe khi phụ thuộc dữ liệu (thay giá trị mặc định của nguồn)
 function demQuaDanhSach({ items, phanTrang }, loc) {
   return { soLuong: items.filter(loc).length, vuotTran: phanTrang.tongSo > SO_BAN_GHI_TOI_DA };
 }
@@ -108,6 +109,21 @@ const NGUON = [
     dem: (nd) => hopDongService.demChoChuyenChinhThuc(nd.nhanVienId),
   },
   {
+    // TH-H-04 (chốt 2026-12-23): phòng đang hoạt động chưa có trưởng -> đơn nghỉ phải chuyển lên phòng cha/giamDoc
+    loai: 'PHONG_CHUA_CO_TRUONG',
+    tieuDe: 'Phòng ban chưa có trưởng bộ phận',
+    duongDan: '/nhanSu/phongBan',
+    apDung: (nd) => coVaiTro(nd, 'HR'),
+    dem: async () => {
+      const ds = (await phongBanRepository.layCayPhongBan()).filter((p) => p.trangThai === 'DANG_HOAT_DONG' && !p.truongBoPhanId);
+      const tieuDe =
+        ds.length === 1
+          ? `Phòng ${ds[0].tenPhongBan.replace(/^Phòng\s+/i, '')} chưa có trưởng bộ phận`
+          : `${ds.length} phòng ban chưa có trưởng bộ phận: ${ds.map((p) => p.tenPhongBan).join(', ')}`;
+      return { soLuong: ds.length, tieuDe };
+    },
+  },
+  {
     loai: 'BANG_LUONG_CHO_DUYET',
     tieuDe: 'Bảng lương chờ duyệt',
     duongDan: '/luong/bangLuong',
@@ -140,7 +156,7 @@ async function layViecCanChuY(nguoiDung) {
     const soLuong = typeof kq.value === 'number' ? kq.value : kq.value.soLuong;
     if (typeof kq.value === 'object' && kq.value.vuotTran) vuotTran.push(loai);
     theoLoai[loai] = soLuong;
-    if (soLuong > 0) items.push({ loai, tieuDe, soLuong, duongDan: kq.value.duongDan ?? duongDan });
+    if (soLuong > 0) items.push({ loai, tieuDe: kq.value.tieuDe ?? tieuDe, soLuong, duongDan: kq.value.duongDan ?? duongDan });
   });
   return {
     tongSo: items.reduce((tong, m) => tong + m.soLuong, 0),

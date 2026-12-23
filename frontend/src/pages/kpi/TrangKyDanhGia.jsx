@@ -10,6 +10,7 @@ import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import NutBam from '../../components/NutBam';
 import { dinhDangNgay } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const TRUONG_KY = [
   { ten: 'tenKyDanhGia', nhan: 'Tên kỳ', batBuoc: true, rongHet: true, goiY: 'VD: KPI Quý 1/2027' },
@@ -89,7 +90,7 @@ function TrangKyDanhGia() {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={!dangTai && ds.length === 0 ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         dangTai={dangTai}

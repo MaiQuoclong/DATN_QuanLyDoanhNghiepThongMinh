@@ -11,6 +11,7 @@ import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import NutBam from '../../components/NutBam';
 import PhanTrang from '../../components/PhanTrang';
 import { dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const DINH_DANG_CHAP_NHAN = '.pdf,.docx,.md';
 const KICH_THUOC_TOI_DA = 10 * 1024 * 1024;
@@ -220,7 +221,7 @@ function TrangTaiLieuQuyChe() {
           />
         </label>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       {canhBao && <div className="thongBao canhBao">{canhBao}</div>}
       {laHR && ketQua && ketQua.chiMucKhaDung === false && (

@@ -114,6 +114,8 @@ beforeAll(async () => {
   const [hd] = await pool.query('SELECT id, trangThai, ngayKetThuc FROM hopdonglaodong');
   const [dnp] = await pool.query('SELECT id, trangThai, lyDo FROM dondexuatnghiphep');
   const [kpi] = await pool.query('SELECT id, trangThai FROM phieudanhgiakpi');
+  // TH-H-03: điều chuyển đổi chỉ tiêu của phiếu KPI nháp (xóa + thêm chi tiết) -> chụp nguyên chi tiết để trả lại
+  const [chiTietKpi] = await pool.query('SELECT * FROM chitietdanhgiakpi');
   const [[maxLshd]] = await pool.query('SELECT COALESCE(MAX(id), 0) AS moc FROM lichsuhopdong');
   anhChup = {
     nv,
@@ -124,6 +126,8 @@ beforeAll(async () => {
     hd,
     dnp,
     kpi,
+    chiTietKpi,
+    maxChiTietKpi: Math.max(0, ...chiTietKpi.map((d) => d.id)),
     maxLichSuHopDong: maxLshd.moc,
     maxNhanVien: Math.max(...nv.map((d) => d.id)),
     maxNguoiDung: Math.max(...nd.map((d) => d.id)),
@@ -169,6 +173,9 @@ afterEach(async () => {
   for (const k of anhChup.kpi) {
     await pool.execute('UPDATE phieudanhgiakpi SET trangThai = ? WHERE id = ?', [k.trangThai, k.id]);
   }
+  await pool.execute('DELETE FROM chitietdanhgiakpi WHERE id > ?', [anhChup.maxChiTietKpi]);
+  for (const c of anhChup.chiTietKpi) await pool.query('INSERT IGNORE INTO chitietdanhgiakpi SET ?', [c]);
+  await pool.query('ALTER TABLE chitietdanhgiakpi AUTO_INCREMENT = 1');
   for (const d of anhChup.cdpb) await datDinhBien(d.id, d.dinhBien);
   await pool.execute('DELETE FROM nguoidungvaitro');
   for (const d of anhChup.ndvt) {

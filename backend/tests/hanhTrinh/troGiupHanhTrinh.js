@@ -124,7 +124,9 @@ async function chupTrangThai() {
   const [cd] = await pool.query('SELECT id, trangThai FROM chucdanh');
   const [cdpb] = await pool.query('SELECT id, trangThai, dinhBien FROM chucdanhphongban');
   const [qp] = await pool.query('SELECT id, tongSoNgayPhep, soNgayDaNghi FROM quyngayphep');
-  return { maxId, nd, ndvt, nv, pb, cd, cdpb, qp };
+  // TH-H-03: điều chuyển NV seed đổi chỉ tiêu phiếu KPI nháp (xóa + thêm chi tiết) -> chụp nguyên chi tiết để trả lại
+  const [ctKpi] = await pool.query('SELECT * FROM chitietdanhgiakpi');
+  return { maxId, nd, ndvt, nv, pb, cd, cdpb, qp, ctKpi };
 }
 
 async function khoiPhucTrangThai(anh) {
@@ -187,6 +189,7 @@ async function khoiPhucTrangThai(anh) {
       r.id,
     ]);
   }
+  for (const r of anh.ctKpi) await pool.query('INSERT IGNORE INTO chitietdanhgiakpi SET ?', [r]);
   for (const bang of BANG_XOA) {
     await pool.query(`ALTER TABLE ${bang} AUTO_INCREMENT = 1`);
   }

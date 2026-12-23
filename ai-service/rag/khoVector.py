@@ -45,6 +45,18 @@ def _layCollection():
         raise LoiKhoVector("Không mở được kho vector") from loi
 
 
+def layTatCaNoiDung() -> tuple[int, list[str]]:
+    """(số đoạn, nội dung mọi đoạn): nguồn từ vựng để khôi phục dấu câu hỏi (rag/chuanHoaCauHoi.py)."""
+    collection = _layCollection()
+    try:
+        soDoan = collection.count()
+        if not soDoan:
+            return 0, []
+        return soDoan, list(collection.get(include=["documents"]).get("documents") or [])
+    except Exception as loi:
+        raise LoiKhoVector("Không đọc được kho vector") from loi
+
+
 def thayDoanTaiLieu(taiLieuId: int, maTaiLieu: str, tieuDe: str, doan: list, vectors: list[list[float]]) -> None:
     """Lập lại chỉ mục một tài liệu: upsert đoạn mới trước, sau đó mới xóa đoạn cũ thừa
     (ghi lỗi giữa chừng không làm mất chỉ mục cũ)."""

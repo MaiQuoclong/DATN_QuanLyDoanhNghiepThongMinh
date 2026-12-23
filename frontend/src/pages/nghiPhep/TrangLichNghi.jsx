@@ -8,6 +8,7 @@ import { layThu, ngayHomNay, thangHienTai } from '../../utils/dinhDang';
 import { locPhongBanTrongPhamVi } from '../../utils/phongBan';
 import { useXacThuc } from '../../context/NguCanhXacThuc';
 import './TrangLichNghi.css';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 function layCacNgay(thang) {
   const [nam, so] = thang.split('-').map(Number);
@@ -111,7 +112,7 @@ function TrangLichNghi() {
         </div>
       </div>
 
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={lich === null ? () => setLamMoi((n) => n + 1) : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       {dangTai && <div className="thongBao">Đang tải lịch nghỉ...</div>}
       {lich?.biCat && <div className="thongBao canhBao">Tháng có quá nhiều đơn, lịch chỉ hiện 1000 đơn đầu; hãy lọc theo phòng ban.</div>}
