@@ -20,10 +20,45 @@
   - **Xong loại G (2026-12-23):** bảng tính tay `docs/kich-ban-kiem-thu/tinh-tay/SL-G.md`, thêm G-15..22. Người dùng duyệt: (1) phạt kỷ luật không làm giảm thu nhập chịu thuế (`tinhLuong.tinhThueChoPhieu` nhận `phatDaApDung`, `apThuongPhat`/`lapPhieu` nhận `phatKyLuat`, `luongRepository.layPhatKyLuatTrongThang`, áp ở `sinhPhieu`, `congThuongPhatVaoPhieuNhap`, sửa phiếu); (2) lương bình quân khi tháng có ≥ 2 hợp đồng giữ 2 số lẻ, làm tròn 1 lần. `backend/tests/kichBan/SL.test.js` 22 test (giả lập đồng hồ 2032 để lập bảng 2031): SL 22/22 DAT. Cập nhật kỳ vọng `luong.test.js` (thuế 3.596.545 → 3.656.545 do khoản phạt 300.000), sửa chú thích sai ở LG-C-03 (loại 4 là nghỉ tang có lương).
     - **Hạn chế đã biết (F, G):** (1) giảm trừ 11.000.000 + biểu 7 bậc: CẦN XÁC MINH văn bản sửa đổi 2025–2026 (có thể giảm trừ 15,5 triệu, biểu 5 bậc); đổi ở `config/thamSoNghiepVu.js`; (2) BH chỉ tính trên lương cơ bản, chưa gồm phụ cấp lương (Luật BHXH 2024 Điều 31), GIAN_LUOC; (3) toàn bộ phụ cấp chịu thuế, chưa miễn ăn ca/điện thoại (TT 111 Điều 2), vì schema không phân loại phụ cấp; (4) người vào làm giữa tháng vẫn đóng BH đủ nếu số ngày không công < 14, CẦN XÁC MINH; (5) khi HR sửa tay phiếu có phạt bị cắt trần 30%, thuế dùng toàn bộ phạt trong tháng, có thể tính dư thuế phần bị cắt; (6) F-05 chỉ kiểm chiều nhật ký → lịch sử hợp đồng vì seed không có nhật ký hợp đồng; (7) `tinhLuong.tinhOtTheoHopDong` dùng `toISOString()`, sẽ lệch ngày nếu tắt `dateStrings`.
   - **Xong loại H (2026-12-23):** `backend/tests/kichBan/TH.test.js` 18 test, TH 18/18 DAT. Đã sửa: (H-07) giamDoc ký đề xuất về chính mình → 403, web báo cần Giám đốc khác ký; (H-09) nghỉ việc chỉ tự hủy đơn nghỉ CHO_DUYET có ngày sau hôm nay (nhật ký `TU_DONG_HUY_DON_NGHI_PHEP`), đơn trước/đúng ngày nghỉ việc vẫn duyệt được (`nghiPhepService.layNgayNghiViec` suy từ nhật ký), hộp đổi trạng thái đếm đơn sẽ hủy/còn treo; (H-03) điều chuyển đổi phiếu KPI nháp kỳ đang mở sang chỉ tiêu vị trí mới (`DOI_CHI_TIEU_PHIEU_KPI`, cảnh báo nếu mất điểm tự chấm nháp; chỉ khóa hàng phiếu, không khóa kỳ để tránh deadlock); (H-04) chuông HR `PHONG_CHUA_CO_TRUONG`; (H-10, nghiêm trọng) `luongService.sinhPhieu` chỉ tính công/OT/đơn nghỉ trong khoảng hợp đồng của tháng. Test cũ khôi phục `chitietdanhgiakpi` sau khi điều chuyển NV seed.
-  - **Xong loại J (2026-12-23):** J-01, 03, 05–11 DAT; J-02, J-04 CHUA_TEST (cần LLM thật: `pytest --llm-that`). Thêm `ai-service/rag/chuanHoaCauHoi.py` (mở rộng viết tắt, khôi phục dấu, cổng từ nội dung): J-03 câu không dấu từ 0/10 lên 10/10. Bộ vàng `ai-service/tests/vang/*.jsonl`, `test_chat_luong_*.py`, `backend/tests/kichBan/AIQ.test.js` 5 test; số đo ở `docs/kich-ban-kiem-thu/ket-qua-aiq.md`.
-  - Số test (DB dựng lại): backend **68 suites, 2636+ test pass**, ai-service 1287 passed / 41 skipped; lint + format sạch, `vite build` pass; schema không đổi.
-  - **Hạn chế đã biết (H, J):** (1) ngày nghỉ việc suy từ nhật ký `DOI_TRANG_THAI_LAM_VIEC` (schema không có cột); (2) J-02/J-04 chưa đo với LLM thật; (3) `dieuChuyen` chưa bọc `chayVoiThuLai`.
-  - Việc tiếp theo, theo thứ tự K → I (H, J đã xong): reviewer rà soát từng loại → sửa lỗi (TH-H-03, 04, 07, 09 đã chốt kỳ vọng 2026-12-23; H-04 đến gốc cây thì chuyển cho giamDoc) → qa-tester viết test. Trước G phải làm bảng tính tay `docs/kich-ban-kiem-thu/tinh-tay/`. Cần người dùng đồng ý trước khi cài `@axe-core/playwright` (I) và `autocannon` (K). Schema không đổi.
+  - **Xong loại J (2026-12-23): 11/11 DAT.**
+    - Thêm `ai-service/rag/chuanHoaCauHoi.py` (mở rộng viết tắt, khôi phục dấu, cổng từ nội dung). Câu hỏi không dấu J-03 tăng từ 0/10 lên 10/10.
+    - Đo với LLM thật (`pytest --llm-that -m llmThat`):
+      - J-02: 9/10 câu ngoài tài liệu trả lời "không tìm thấy".
+      - J-04: lượt đầu 16/30. Nguyên nhân: vượt hạn mức gọi LLM, cách so khớp quá chặt, LLM gõ sai tên bảng. Sau khi sửa đạt 27/30.
+    - Cách sửa J-04:
+      - `kiemTraSql.LoiBangKhongTonTai`: `sinhSql` cho LLM sửa đúng một lần. Bảng có thật nhưng bị cấm thì không thử lại.
+      - So tập kết quả cho phép AI thêm cột.
+      - Giãn cách 4 giây giữa các lần gọi LLM.
+    - Số đo: `docs/kich-ban-kiem-thu/ket-qua-aiq.md`.
+  - **Xong loại K (2026-12-23): 13/14 DAT.** K-10 (OWASP ZAP) CHUA_TEST vì cần Docker.
+    - Test: `backend/tests/kichBan/PCN.test.js` (9 test, K-04..09 và K-12..14).
+    - Đo hiệu năng: `npm run doHieuNang` (`backend/scripts/doHieuNang.js`, 1.000 nhân viên, tự dọn). Kết quả: `docs/kich-ban-kiem-thu/ket-qua-pcn.md`.
+      - Lập lương 1.004 phiếu: 0,7 s.
+      - `/chamCong/bangCong`: p97.5 giảm từ 631 ms xuống 281 ms sau khi `layBangCongThang` chỉ gộp công nhân viên trong trang.
+    - Thư viện: `npm audit fix` vá mysql2 (high), cross-spawn (critical), es-toolkit (high); pypdf lên 7.2.0. Đã cài `autocannon` (người dùng đồng ý).
+  - **Xong loại I (2026-12-23): 14/16 DAT.** `frontend/e2e/ux/UX.spec.js` 13 test, dùng `@axe-core/playwright`. Đánh giá heuristic và số bước tác vụ ở `docs/kich-ban-kiem-thu/danh-gia-ux.md`.
+    - Đã sửa:
+      - Đăng nhập lại sau khi hết phiên bị đưa về trang chủ thay vì trang đang mở (`TrangDangNhap.jsx`).
+      - 4 màu chữ thiếu tương phản (`bienMau.css`).
+      - Thiếu nhãn ở ô lọc, ô tìm kiếm, nút tài khoản. axe giờ báo 0 lỗi mức serious/critical.
+    - I-05 LOI (nhẹ): trang danh sách lỗi tải không có nút "Thử lại".
+    - I-03 CHUA_TEST: cần UAT với người thật.
+  - Số test trên DB dựng lại:
+    - backend 67/67 suites, 2645/2645 test (DB dựng lại).
+    - ai-service 1290 passed / 41 skipped.
+    - frontend: 6 test node, Playwright 5 spec vai trò + 13 UX.
+    - Lint và format sạch, `vite build` pass, schema không đổi.
+  - **Hạn chế đã biết (H–K):**
+    1. Ngày nghỉ việc suy ra từ nhật ký `DOI_TRANG_THAI_LAM_VIEC`, vì schema không có cột này.
+    2. `dieuChuyen` chưa bọc `chayVoiThuLai`.
+    3. I-05: chưa có nút "Thử lại". Cách sửa: component `ThongBaoLoi` có `onThuLai`, dùng ở 24 trang danh sách khi dữ liệu còn null.
+    4. Chuông chưa có mục "phiếu lương mới".
+    5. Đề xuất `KEY (ngayChamCong)` cho `banghichamcong`. **Cần người dùng duyệt vì đổi schema.** Hiện `layChamCongTrongThang` quét toàn bảng.
+    6. Phần "tổng toàn bộ" của bảng công vẫn quét cả tháng, p99 371 ms.
+    7. chromadb 1.5.9 và orjson chưa có bản vá; glob (moderate) chỉ dùng ở dev.
+    8. K-10 ZAP cần Docker.
+    9. I-03 UAT/SUS cần người thật.
+  - Việc tiếp theo: tạo PR `feature/kiem-thu-mo-rong` → `develop` (mô tả theo `.github/pull_request_template.md`). Sau đó cân nhắc làm hạn chế 3, 5, 8.
 - **ĐANG LÀM: Kiểm thử theo kịch bản 5 vai trò (`feature/kiem-thu-kich-ban` từ `develop`, 2026-12-22).** Thiết kế đã duyệt: `docs/thiet-ke/kiem-thu-kich-ban-5-vai-tro.md` (đọc trước khi làm). Nguồn kịch bản: `docs/kich-ban-kiem-thu/README.md` + một file mỗi module (NP mẫu đầy đủ, 12 module còn lại là khung); `ma-tran-666-kich-ban-qa.md` chuyển lưu trữ.
   - Đã xong bước 1-4: `phanQuyen.js` gắn `vaiTroChoPhep` + `maLoi: SAI_VAI_TRO` (`utils/maLoi.js`); `backend/tests/maTran/quetRoute.js` (quét router Express 5) + `maTran/maTranQuyen.js` (154 route, mã `<MODULE>-A-xx`) + `backend/tests/maTranQuyen.test.js` (phần quét 157 test pass không cần DB; phần HTTP 401/403 theo 5 vai trò CHƯA CHẠY vì MariaDB 3307 tắt). Sửa `.claude/agents/reviewer.md`, `qa-tester.md`, hook `chanGhiNgoaiTest.js` (qa-tester ghi thêm `docs/kich-ban-kiem-thu/*.md`, `frontend/e2e/*.spec.js`, chạy `npx playwright test`). Quyết định 6: đổi nhãn khoản trừ kỷ luật thành bồi thường thiệt hại (Điều 129, trần 30% Điều 102, cấm phạt tiền Điều 127) ở `TrangDeXuat.jsx`, `TrangQuyetDinh.jsx`, `TrangBangLuong.jsx`, `ChiTietPhieuLuong.jsx`, cột CSV `luongService.js` "Thưởng/Khấu trừ" (+2 test), quy chế mẫu `QC-LUONG.md` Điều 8, `QC-NOIQUY.md` Điều 9 (cần `npm run lapChiMuc` khi ai-service chạy).
   - **Lượt QA module NP (2026-12-22, qa-tester):** `backend/tests/kichBan/NP.test.js` 41 test (B 15 + C 22 + E 4; NP-B-08 đã có trong maTranQuyen). NP: B 16/16, C 22/22, D 0/4, E 4/8 DAT; không có LOI. Toàn bộ backend trên DB dựng lại: 45/45 suites, 1910/1910 test pass; `--randomize` file mới pass; lint sạch. Kịch bản mới NP-C-23..26 ghi trong NP.md (chưa có test).
