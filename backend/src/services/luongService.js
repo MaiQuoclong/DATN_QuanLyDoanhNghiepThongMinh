@@ -14,6 +14,7 @@ const {
   tinhNgayCong,
   tinhChiTietPhieu,
   tinhThueChoPhieu,
+  layThamSoThue,
   tinhLuongOtMienThue,
   tinhOtTheoHopDong,
   lapPhieu,
@@ -34,8 +35,9 @@ function canHoSo(nguoiDung) {
   if (!nguoiDung.nhanVienId) throw new LoiUngDung(403, 'Tài khoản chưa có hồ sơ nhân viên nên không thể thao tác bảng lương');
 }
 
-function themChiTiet(phieu, ngayCongChuan) {
-  return { ...phieu, ...tinhChiTietPhieu(phieu, ngayCongChuan) };
+// thang ('YYYY-MM'): kèm giảm trừ bản thân áp cho tháng đó để phiếu hiển thị đúng quy định của kỳ tính thuế
+function themChiTiet(phieu, ngayCongChuan, thang) {
+  return { ...phieu, ...tinhChiTietPhieu(phieu, ngayCongChuan), giamTruBanThan: layThamSoThue(thang).giamTruBanThan };
 }
 
 // Tổng thưởng KPI theo nhân viên từ các phiếu KPI nghiệm thu trong tháng (lương HĐ lấy từ phiếu lương / hợp đồng).
@@ -222,6 +224,7 @@ async function sinhPhieu(bangId, thang, ketNoi) {
         luongOtMienThue: otTheoHd?.luongOtMienThue ?? null,
         thuongPhat: (thuongPhat.get(nv.nhanVienId) ?? 0) + (thuongKpi.get(nv.nhanVienId) ?? 0),
         phatKyLuat: phatKyLuat.get(nv.nhanVienId) ?? 0,
+        thangTinhThue: thang,
       },
       ngayCongChuan,
     );
@@ -309,7 +312,7 @@ async function layChiTietBang(id, boLoc, nguoiDung) {
   const { items, tongSo } = await luongRepository.layPhieuTheoBang(id, boLoc);
   return {
     bangLuong: { ...chiTiet, lyDoTraLaiGanNhat, duocDuyet },
-    items: (await themTachThuong(items)).map((p) => themChiTiet(p, chiTiet.ngayCongChuan)),
+    items: (await themTachThuong(items)).map((p) => themChiTiet(p, chiTiet.ngayCongChuan, chiTiet.thangNam)),
     phanTrang: { trang: boLoc.trang, kichThuoc: boLoc.kichThuoc, tongSo },
   };
 }
@@ -377,8 +380,10 @@ async function tinhLaiBang(nguoiDung, id, diaChiIP) {
 // Ngày công, OT, phụ cấp, bảo hiểm không đổi; thuế TNCN tính lại.
 // soTienThem: số hoặc hàm (phieu) => số (thưởng KPI cần lương HĐ của phiếu). Không có phiếu hoặc khoản = 0 -> null.
 async function congThuongPhatVaoPhieuNhap(bang, nhanVienId, soTienThem, ketNoi) {
-  const phieu = await luongRepository.khoaPhieuCuaNhanVienTrongBang(bang.id, nhanVienId, ketNoi);
-  if (!phieu) return null;
+  const phieuDb = await luongRepository.khoaPhieuCuaNhanVienTrongBang(bang.id, nhanVienId, ketNoi);
+  if (!phieuDb) return null;
+  // Thuế theo quy định của tháng bảng lương (giảm trừ, biểu thuế đổi theo kỳ tính thuế)
+  const phieu = { ...phieuDb, thangTinhThue: maThang(bang.thang, bang.nam) };
   const them = typeof soTienThem === 'function' ? soTienThem(phieu) : soTienThem;
   if (!them) return null;
   const thang = maThang(bang.thang, bang.nam);
@@ -589,8 +594,9 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
     // Khóa bảng trước phiếu (cùng thứ tự với tính lại / gửi duyệt) để không sửa được khi bảng vừa chuyển trạng thái
     const bang = await khoaBangTonTai(banDau.bangTongHopLuongId, ketNoi);
     chanKhacTrangThai(bang, 'BAN_NHAP', 'Chỉ sửa được phiếu khi bảng lương đang ở bản nháp');
-    const phieu = await luongRepository.layPhieuTheoId(id, ketNoi, true);
-    if (!phieu) throw new LoiUngDung(404, 'Không tìm thấy phiếu lương');
+    const phieuDb = await luongRepository.layPhieuTheoId(id, ketNoi, true);
+    if (!phieuDb) throw new LoiUngDung(404, 'Không tìm thấy phiếu lương');
+    const phieu = { ...phieuDb, thangTinhThue: maThang(bang.thang, bang.nam) };
     const ngayCongChuan = demNgayCongChuan(maThang(bang.thang, bang.nam));
     if (moi.soNgayCongThucTe !== undefined && moi.soNgayCongThucTe > ngayCongChuan) {
       throw new LoiUngDung(400, `Số ngày công không được vượt quá số ngày công chuẩn (${ngayCongChuan})`);
@@ -716,13 +722,13 @@ async function layPhieu(nguoiDung, id) {
   const thangStr = maThang(phieu.thang, phieu.nam);
   const { tuNgay, denNgay } = khoangNgayCuaThang(thangStr);
   const chiTietCong = await luongRepository.layChiTietCongPhieu(phieu.nhanVienId, tuNgay, denNgay);
-  return { ...themChiTiet(coTach, demNgayCongChuan(thangStr)), chiTietCong };
+  return { ...themChiTiet(coTach, demNgayCongChuan(thangStr), thangStr), chiTietCong };
 }
 
 async function layPhieuCuaToi(nguoiDung, nam) {
   if (!nguoiDung.nhanVienId) return [];
   const cacPhieu = await luongRepository.layPhieuDaDuyetCuaNhanVien(nguoiDung.nhanVienId, nam);
-  return (await themTachThuong(cacPhieu)).map((p) => themChiTiet(p, demNgayCongChuan(maThang(p.thang, p.nam))));
+  return (await themTachThuong(cacPhieu)).map((p) => themChiTiet(p, demNgayCongChuan(maThang(p.thang, p.nam)), maThang(p.thang, p.nam)));
 }
 
 // ===================== Báo cáo & xuất Excel =====================
@@ -742,7 +748,7 @@ async function layBaoCaoQuyLuong(nam) {
     bang.set(khoa, muc);
   };
   for (const goc of cacPhieu) {
-    const p = themChiTiet(goc, demNgayCongChuan(maThang(goc.thang, goc.nam)));
+    const p = themChiTiet(goc, demNgayCongChuan(maThang(goc.thang, goc.nam)), maThang(goc.thang, goc.nam));
     cong(theoThang, p.thang, { thang: p.thang }, p);
     cong(theoPhongBan, p.phongBanId, { phongBanId: p.phongBanId, tenPhongBan: p.tenPhongBan }, p);
   }
@@ -790,7 +796,7 @@ async function xuatExcel(id, nguoiDung, diaChiIP) {
     'Thực lĩnh',
   ];
   const dong = (await themTachThuong(items)).map((goc) => {
-    const p = themChiTiet(goc, ngayCongChuan);
+    const p = themChiTiet(goc, ngayCongChuan, thangNam);
     return [
       p.maNhanVien,
       p.hoVaTen,

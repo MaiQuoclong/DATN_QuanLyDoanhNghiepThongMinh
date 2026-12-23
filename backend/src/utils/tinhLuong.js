@@ -68,12 +68,22 @@ function tinhBaoHiem(luongCoBan, soNgayCong, ngayCongChuan, loaiHopDong = null) 
   return lamTronDong(mucDong * (bhxh + bhyt + bhtn));
 }
 
+// Tham số thuế TNCN (giảm trừ bản thân + biểu thuế) áp cho tháng lương 'YYYY-MM'.
+// Không truyền tháng: dùng quy định mới nhất (đang áp dụng).
+function layThamSoThue(thangTinhThue) {
+  const dsKy = THAM_SO_LUONG.thueTNCNTheoKy;
+  if (!thangTinhThue) return dsKy[0][1];
+  const thang = String(thangTinhThue).slice(0, 7);
+  const ky = dsKy.find(([batDau]) => batDau <= thang) ?? dsKy[dsKy.length - 1];
+  return ky[1];
+}
+
 // Thuế TNCN lũy tiến từng phần trên thu nhập tính thuế (đã trừ bảo hiểm và giảm trừ bản thân)
-function tinhThueTNCN(thuNhapTinhThue) {
+function tinhThueTNCN(thuNhapTinhThue, thangTinhThue = null) {
   if (thuNhapTinhThue <= 0) return 0;
   let thue = 0;
   let mucDuoi = 0;
-  for (const [mucTren, thueSuat] of THAM_SO_LUONG.bieuThueTNCN) {
+  for (const [mucTren, thueSuat] of layThamSoThue(thangTinhThue).bieuThue) {
     if (thuNhapTinhThue <= mucDuoi) break;
     thue += (Math.min(thuNhapTinhThue, mucTren) - mucDuoi) * thueSuat;
     mucDuoi = mucTren;
@@ -167,7 +177,9 @@ function tinhThueChoPhieu(phieu, ngayCongChuan, luongOtMienThue = null, phatDaAp
     luongOtMienThue !== null
       ? Number(luongOtMienThue || 0)
       : lamTronDong((Number(phieu.luongLamThemOT ?? 0) * (THAM_SO_LUONG.heSoLamThem - 1)) / THAM_SO_LUONG.heSoLamThem);
-  return tinhThueTNCN(tongThuNhap - mienThueOt - Number(phieu.khauTruBaoHiem) - THAM_SO_LUONG.giamTruBanThan);
+  // phieu.thangTinhThue ('YYYY-MM'): tháng của bảng lương, quyết định giảm trừ và biểu thuế áp dụng
+  const { giamTruBanThan } = layThamSoThue(phieu.thangTinhThue);
+  return tinhThueTNCN(tongThuNhap - mienThueOt - Number(phieu.khauTruBaoHiem) - giamTruBanThan, phieu.thangTinhThue);
 }
 
 // Phụ cấp theo hợp đồng chia theo ngày công thực tế
@@ -216,6 +228,7 @@ function lapPhieu(
     luongOtMienThue: otMienThueTinhSan = null,
     thuongPhat,
     phatKyLuat = 0,
+    thangTinhThue = null,
   },
   ngayCongChuan,
 ) {
@@ -237,6 +250,7 @@ function lapPhieu(
     thuongKPI: 0,
     tongPhuCap: tinhPhuCap(mucPhuCap, soNgayCongThucTe, ngayCongChuan),
     khauTruBaoHiem: tinhBaoHiem(luongDongBaoHiem, soNgayCongTinhBaoHiem, ngayCongChuan, loaiHopDong),
+    thangTinhThue,
   };
   return apThuongPhat(phieu, thuongPhat, ngayCongChuan, luongOtMienThue, phatKyLuat);
 }
@@ -267,6 +281,7 @@ module.exports = {
   tinhBaoHiem,
   tinhPhuCap,
   tinhThueTNCN,
+  layThamSoThue,
   tinhChiTietPhieu,
   tinhThueChoPhieu,
   tinhLuongOtMienThue,
