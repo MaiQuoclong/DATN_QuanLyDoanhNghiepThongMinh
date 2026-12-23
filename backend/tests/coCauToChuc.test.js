@@ -966,6 +966,20 @@ describe('Chạy song song: chức danh và bổ nhiệm', () => {
     }
   });
 
+  // Hạn chế H–K số 2: dieuChuyen chạy trong chayTransaction (tự chạy lại khi deadlock, tối đa 3 lần);
+  // nhiều HR điều chuyển cùng lúc vào vị trí còn 2 chỗ không được vượt định biên và không trả 500.
+  test('5 điều chuyển đồng thời vào vị trí định biên 2: đúng 2 thành công, không 500, không vượt định biên', async () => {
+    const pb = await taoPhongBan();
+    const vt = await taoViTri(pb.id, 5, 2);
+    const dsNv = [];
+    for (let i = 0; i < 5; i += 1) dsNv.push(await taoNv(5));
+    const ketQua = await Promise.all(dsNv.map((nvId) => dieuChuyenNv(nvId, vt.id)));
+    for (const r of ketQua) expect([200, 409]).toContain(r.status);
+    expect(ketQua.filter((r) => r.status === 200)).toHaveLength(2);
+    const [d] = await pool.execute('SELECT COUNT(*) AS n FROM nhanvien WHERE chucDanhPhongBanId = ?', [vt.id]);
+    expect(Number(d[0].n)).toBe(2);
+  });
+
   test('ngừng chức danh cùng lúc tạo vị trí dùng chức danh đó: không 500, không cả hai cùng thành công', async () => {
     for (let lan = 0; lan < 4; lan += 1) {
       const pb = await taoPhongBan();

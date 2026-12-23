@@ -227,7 +227,7 @@ describe('SL — G. Tiền đề công chuẩn', () => {
 
 // ===================== G. Đối chiếu tính tay (đầu-cuối qua API lập bảng) =====================
 describe('SL — G. Đối chiếu tính tay', () => {
-  test('[SL-G-01] Chính thức đủ 21/21 công, lương 15tr + phụ cấp 1tr: BH 1.575.000, thuế 171.250, thực lĩnh 14.253.750', async () => {
+  test('[SL-G-01] Chính thức đủ 21/21 công, lương 15tr + phụ cấp 1tr: BH 1.575.000, thuế 0 (dưới giảm trừ 15,5tr), thực lĩnh 14.425.000', async () => {
     const nv = await taoNhanVien();
     await chenHopDong(nv.id, { luongCoBan: 15000000, mucPhuCap: 1000000 });
     await chenCongNhieuNgay(nv.id, NGAY_T3);
@@ -238,11 +238,11 @@ describe('SL — G. Đối chiếu tính tay', () => {
     expect(p.tongPhuCap).toBe(1000000);
     expect(p.khauTruBaoHiem).toBe(1575000);
     expect(p.tongThuNhap).toBe(16000000);
-    expect(p.khauTruThueTNCN).toBe(171250);
-    expect(p.thucLinh).toBe(14253750);
+    expect(p.khauTruThueTNCN).toBe(0);
+    expect(p.thucLinh).toBe(14425000);
   });
 
-  test('[SL-G-02] 2 ngày nghỉ không lương + 1 ngày phép năm: công 19, lương 13.571.429, phụ cấp 904.762, thuế 95.060, thực lĩnh 12.806.131', async () => {
+  test('[SL-G-02] 2 ngày nghỉ không lương + 1 ngày phép năm: công 19, lương 13.571.429, phụ cấp 904.762, thuế 0, thực lĩnh 12.901.191', async () => {
     const nv = await taoNhanVien();
     await chenHopDong(nv.id, { luongCoBan: 15000000, mucPhuCap: 1000000 });
     // 03, 04/03 không lương; 05/03 phép năm; còn lại đi làm
@@ -259,11 +259,11 @@ describe('SL — G. Đối chiếu tính tay', () => {
     expect(p.tongPhuCap).toBe(904762);
     expect(p.khauTruBaoHiem).toBe(1575000);
     expect(p.tongThuNhap).toBe(14476191);
-    expect(p.khauTruThueTNCN).toBe(95060);
-    expect(p.thucLinh).toBe(12806131);
+    expect(p.khauTruThueTNCN).toBe(0);
+    expect(p.thucLinh).toBe(12901191);
   });
 
-  test('[SL-G-03] Hợp đồng THU_VIEC lương 12.750.000 đủ công: BH 0, thuế lũy tiến 87.500, thực lĩnh 12.662.500', async () => {
+  test('[SL-G-03] Hợp đồng THU_VIEC lương 12.750.000 đủ công: BH 0, thuế 0 (dưới giảm trừ), thực lĩnh 12.750.000', async () => {
     const nv = await taoNhanVien({ trangThaiLamViec: 'THU_VIEC' });
     await chenHopDong(nv.id, { loaiHopDong: 'THU_VIEC', ngayKetThuc: '2031-04-30', luongCoBan: 12750000 });
     await chenCongNhieuNgay(nv.id, NGAY_T3);
@@ -271,11 +271,11 @@ describe('SL — G. Đối chiếu tính tay', () => {
     const p = await layPhieu(bang.id, nv.id);
     expect(p.luongCoBan).toBe(12750000); // bảng lương không tự nhân 85%
     expect(p.khauTruBaoHiem).toBe(0);
-    expect(p.khauTruThueTNCN).toBe(87500);
-    expect(p.thucLinh).toBe(12662500);
+    expect(p.khauTruThueTNCN).toBe(0);
+    expect(p.thucLinh).toBe(12750000);
   });
 
-  test('[SL-G-04] OT 05/2031: 2h thứ Ba ×1,5, 4h thứ Bảy ×2, 3h ngày 01/05 ×3 → OT 2.000.000, thuế 246.800, thực lĩnh 16.789.200', async () => {
+  test('[SL-G-04] OT 05/2031: 2h thứ Ba ×1,5, 4h thứ Bảy ×2, 3h ngày 01/05 ×3 → OT 2.000.000, thuế 21.800 (bậc 5%), thực lĩnh 17.014.200', async () => {
     const nv = await taoNhanVien();
     await chenHopDong(nv.id, { luongCoBan: 16800000 });
     for (const ngay of NGAY_T5) await chenCong(nv.id, ngay, 8, ngay === '2031-05-06' ? 2 : 0);
@@ -293,13 +293,14 @@ describe('SL — G. Đối chiếu tính tay', () => {
     expect(p.khauTruBaoHiem).toBe(1764000);
     expect(p.tongThuNhap).toBe(18800000);
     // Thu nhập tính thuế = 18.800.000 − 1.100.000 (miễn OT) − 1.764.000 − 11.000.000 = 4.936.000
-    expect(p.khauTruThueTNCN).toBe(246800);
-    expect(p.thucLinh).toBe(16789200);
+    expect(p.khauTruThueTNCN).toBe(21800);
+    expect(p.thucLinh).toBe(17014200);
   });
 
-  test('[SL-G-05] Cùng tháng có khen thưởng 2tr và kỷ luật 0,5tr: phạt không làm giảm thu nhập chịu thuế (thuế 221.250, thực lĩnh 14.703.750)', async () => {
+  test('[SL-G-05] Cùng tháng có khen thưởng 2tr và kỷ luật 0,5tr: phạt không làm giảm thu nhập chịu thuế (lương 20tr: thuế 220.000, thực lĩnh 19.180.000)', async () => {
     const nv = await taoNhanVien();
-    await chenHopDong(nv.id, { luongCoBan: 15000000 });
+    // Lương 20tr để vẫn có thuế sau giảm trừ 15,5tr (kỳ 2026+), phân biệt được phạt có trừ vào thu nhập chịu thuế hay không
+    await chenHopDong(nv.id, { luongCoBan: 20000000 });
     await chenCongNhieuNgay(nv.id, NGAY_T3);
     for (const [loai, soTien] of [
       ['KHEN_THUONG', 2000000],
@@ -319,11 +320,12 @@ describe('SL — G. Đối chiếu tính tay', () => {
     const bang = await lapBang(T3);
     const p = await layPhieu(bang.id, nv.id);
     // Cột thuongKPI lưu số ròng 1.500.000. Thu nhập chịu thuế tính đủ thưởng 2.000.000 (quyết định 2026-12-23):
-    // 15.000.000 + 2.000.000 − BH 1.575.000 − giảm trừ 11.000.000 = 4.425.000 → thuế 5% = 221.250
+    // 20.000.000 + 2.000.000 − BH 2.100.000 − giảm trừ 15.500.000 = 4.400.000 → thuế 5% = 220.000
+    // (nếu phạt làm giảm thu nhập chịu thuế thì chỉ 3.900.000 → 195.000)
     expect(p.thuongKPI).toBe(1500000);
-    expect(p.khauTruBaoHiem).toBe(1575000);
-    expect(p.khauTruThueTNCN).toBe(221250);
-    expect(p.thucLinh).toBe(14703750);
+    expect(p.khauTruBaoHiem).toBe(2100000);
+    expect(p.khauTruThueTNCN).toBe(220000);
+    expect(p.thucLinh).toBe(19180000);
   });
 
   test('[SL-G-06] Vào làm 15/03/2031, 11 công, phụ cấp 1tr: lương 7.857.143, phụ cấp 523.810, BH 1.575.000, thuế 0, thực lĩnh 6.805.953', async () => {
@@ -343,7 +345,7 @@ describe('SL — G. Đối chiếu tính tay', () => {
     expect(p.thucLinh).toBe(6805953);
   });
 
-  test('[SL-G-07] Lương 13.333.333, 20 công: làm tròn từng khoản (lương 12.698.412, BH 1.400.000, thuế 14.921, thực lĩnh 11.283.491); tongChiPhiLuong = Σ tổng thu nhập', async () => {
+  test('[SL-G-07] Lương 13.333.333, 20 công: làm tròn từng khoản (lương 12.698.412, BH 1.400.000, thuế 0, thực lĩnh 11.298.412); tongChiPhiLuong = Σ tổng thu nhập', async () => {
     const nv = await taoNhanVien();
     await chenHopDong(nv.id, { luongCoBan: 13333333 });
     await chenCongNhieuNgay(nv.id, NGAY_T3.slice(0, 20));
@@ -352,8 +354,8 @@ describe('SL — G. Đối chiếu tính tay', () => {
     expect(p.soNgayCongThucTe).toBe(20);
     expect(p.luongTheoCong).toBe(12698412);
     expect(p.khauTruBaoHiem).toBe(1400000);
-    expect(p.khauTruThueTNCN).toBe(14921);
-    expect(p.thucLinh).toBe(11283491);
+    expect(p.khauTruThueTNCN).toBe(0);
+    expect(p.thucLinh).toBe(11298412);
 
     // Tổng chi phí của bảng = Σ (round(lương × công / 21) + OT + thưởng/phạt + phụ cấp) trên mọi phiếu
     const [cacPhieu] = await pool.query('SELECT * FROM phieuluongnhanvien WHERE bangTongHopLuongId = ?', [bang.id]);
@@ -488,7 +490,7 @@ describe('SL — G. Kịch bản mới', () => {
     expect(p.khauTruBaoHiem).toBe(0);
   });
 
-  test('[SL-G-17] Chỉ có quyết định phạt 10tr vượt 30% thực trả → cắt ở 3.991.125, ghi nhật ký phần bị bỏ 6.008.875', async () => {
+  test('[SL-G-17] Chỉ có quyết định phạt 10tr vượt 30% thực trả → cắt ở 4.027.500, ghi nhật ký phần bị bỏ 5.972.500', async () => {
     const nv = await taoNhanVien();
     await chenHopDong(nv.id, { luongCoBan: 15000000 });
     await chenCongNhieuNgay(nv.id, NGAY_T3);
@@ -504,13 +506,13 @@ describe('SL — G. Kịch bản mới', () => {
     });
     const bang = await lapBang(T3);
     const p = await layPhieu(bang.id, nv.id);
-    // Thực trả trước phạt = 15.000.000 − 1.575.000 − 121.250 = 13.303.750; 30% = 3.991.125
-    expect(p.thuongKPI).toBe(-3991125);
-    expect(p.khauTruThueTNCN).toBe(121250); // phạt không làm giảm thu nhập chịu thuế
+    // Thực trả trước phạt = 15.000.000 − 1.575.000 − thuế 0 = 13.425.000; 30% = 4.027.500
+    expect(p.thuongKPI).toBe(-4027500);
+    expect(p.khauTruThueTNCN).toBe(0); // dưới giảm trừ 15,5tr (tính chất "phạt không giảm thu nhập chịu thuế" kiểm ở SL-G-05)
     const [nk] = await pool.query("SELECT chiTiet FROM nhatkyhethong WHERE id > ? AND hanhDong = 'LAP_BANG_LUONG'", [maxId.nhatkyhethong]);
     expect(nk.length).toBe(1);
     expect(nk[0].chiTiet).toMatch(/bị bỏ/);
-    expect(nk[0].chiTiet).toContain(`${nv.ma} 6008875`);
+    expect(nk[0].chiTiet).toContain(`${nv.ma} 5972500`);
   });
 
   test('[SL-G-18] Thử việc 01–10/03 → chính thức từ 11/03: 14 ngày tính trên đoạn chính thức, mức đóng theo lương chính thức', async () => {
