@@ -33,7 +33,7 @@ Ghi chú cách đo:
 | T2 | nhanVien | Xem phiếu lương tháng gần nhất, cho biết số tiền thực nhận | ≤ 1 phút | | | | |
 | T3 | nhanVien | Hỏi Trợ lý AI "Tôi được nghỉ phép năm bao nhiêu ngày?", chỉ ra điều khoản được trích dẫn | ≤ 1,5 phút | | | | |
 | T4 | nhanVien | Nhờ Trợ lý AI soạn đơn nghỉ phép rồi xác nhận gửi | ≤ 2 phút | | | | |
-| T5 | quanLy | Duyệt đơn nghỉ phép vừa nhận | ≤ 1 phút | | | | |
+| T5 | quanLy | Duyệt đơn nghỉ phép vừa nhận (đăng nhập `quanly`: `nhanvien` NV0005 thuộc Phòng Kỹ thuật do `quanly` phụ trách, nên đơn ở T1 đến đúng người) | ≤ 1 phút | | | | |
 | T6 | quanLy | Nghiệm thu một phiếu KPI của nhân viên trong phòng | ≤ 3 phút | | | | |
 | T7 | quanLy | Tạo đề xuất khen thưởng cho một nhân viên trong phòng | ≤ 2 phút | | | | |
 | T8 | HR | Thêm một nhân viên mới, lập hợp đồng thử việc cho người đó | ≤ 5 phút | | | | |
