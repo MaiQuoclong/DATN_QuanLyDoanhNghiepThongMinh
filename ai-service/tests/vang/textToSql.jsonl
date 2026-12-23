@@ -1,0 +1,30 @@
+{"ma": "AIQ-J-04-01", "vaiTro": "HR", "cauHoi": "Có bao nhiêu nhân viên đang làm việc chính thức?", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM nhanvien WHERE trangThaiLamViec = 'CHINH_THUC'"}
+{"ma": "AIQ-J-04-02", "vaiTro": "HR", "cauHoi": "Số nhân viên theo từng trạng thái làm việc", "sqlChuan": "SELECT trangThaiLamViec, COUNT(*) AS soLuong FROM nhanvien GROUP BY trangThaiLamViec"}
+{"ma": "AIQ-J-04-03", "vaiTro": "giamDoc", "cauHoi": "Số nhân viên của từng phòng ban", "sqlChuan": "SELECT pb.tenPhongBan, COUNT(nv.id) AS soLuong FROM phongban pb LEFT JOIN chucdanhphongban c ON c.phongBanId = pb.id LEFT JOIN nhanvien nv ON nv.chucDanhPhongBanId = c.id GROUP BY pb.id, pb.tenPhongBan"}
+{"ma": "AIQ-J-04-04", "vaiTro": "HR", "cauHoi": "Danh sách nhân viên đang thử việc", "sqlChuan": "SELECT maNhanVien, hoVaTen FROM nhanvien WHERE trangThaiLamViec = 'THU_VIEC'"}
+{"ma": "AIQ-J-04-05", "vaiTro": "HR", "cauHoi": "Tỷ lệ nam nữ trong công ty", "sqlChuan": "SELECT gioiTinh, COUNT(*) AS soLuong FROM nhanvien GROUP BY gioiTinh"}
+{"ma": "AIQ-J-04-06", "vaiTro": "giamDoc", "cauHoi": "Nhân viên vào làm trong năm 2024", "sqlChuan": "SELECT maNhanVien, hoVaTen, ngayVaoLam FROM nhanvien WHERE YEAR(ngayVaoLam) = 2024"}
+{"ma": "AIQ-J-04-07", "vaiTro": "HR", "cauHoi": "Có bao nhiêu phòng ban đang hoạt động?", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM phongban WHERE trangThai = 'DANG_HOAT_DONG'"}
+{"ma": "AIQ-J-04-08", "vaiTro": "HR", "cauHoi": "Phòng ban nào chưa có trưởng bộ phận?", "sqlChuan": "SELECT tenPhongBan FROM phongban WHERE truongBoPhanId IS NULL"}
+{"ma": "AIQ-J-04-09", "vaiTro": "HR", "cauHoi": "Số hợp đồng theo loại hợp đồng", "sqlChuan": "SELECT loaiHopDong, COUNT(*) AS soLuong FROM hopdonglaodong GROUP BY loaiHopDong"}
+{"ma": "AIQ-J-04-10", "vaiTro": "giamDoc", "cauHoi": "Hợp đồng đang hiệu lực có lương cơ bản cao nhất là bao nhiêu?", "sqlChuan": "SELECT MAX(luongCoBan) AS luongCaoNhat FROM hopdonglaodong WHERE trangThai = 'HIEU_LUC'"}
+{"ma": "AIQ-J-04-11", "vaiTro": "giamDoc", "cauHoi": "Lương cơ bản trung bình của các hợp đồng đang hiệu lực", "sqlChuan": "SELECT AVG(luongCoBan) AS luongTrungBinh FROM hopdonglaodong WHERE trangThai = 'HIEU_LUC'"}
+{"ma": "AIQ-J-04-12", "vaiTro": "HR", "cauHoi": "Có bao nhiêu hợp đồng đang hiệu lực?", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM hopdonglaodong WHERE trangThai = 'HIEU_LUC'"}
+{"ma": "AIQ-J-04-13", "vaiTro": "HR", "cauHoi": "Số đơn nghỉ phép theo trạng thái", "sqlChuan": "SELECT trangThai, COUNT(*) AS soLuong FROM dondexuatnghiphep GROUP BY trangThai"}
+{"ma": "AIQ-J-04-14", "vaiTro": "HR", "cauHoi": "Đơn nghỉ phép nào đang chờ duyệt?", "sqlChuan": "SELECT maDon, nhanVienId, ngayBatDau, ngayKetThuc FROM dondexuatnghiphep WHERE trangThai = 'CHO_DUYET'"}
+{"ma": "AIQ-J-04-15", "vaiTro": "HR", "cauHoi": "Tổng số ngày nghỉ đã duyệt theo loại nghỉ", "sqlChuan": "SELECT l.tenLoai, SUM(d.soNgayNghi) AS tongNgay FROM dondexuatnghiphep d JOIN loainghiphep l ON l.id = d.loaiNghiPhepId WHERE d.trangThai = 'DA_DUYET' GROUP BY l.id, l.tenLoai"}
+{"ma": "AIQ-J-04-16", "vaiTro": "HR", "cauHoi": "Có bao nhiêu đơn nghỉ được tạo qua trợ lý AI?", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM dondexuatnghiphep WHERE phuongThucTao = 'AI_CHAT'"}
+{"ma": "AIQ-J-04-17", "vaiTro": "HR", "cauHoi": "Ai còn nhiều ngày phép nhất năm 2026?", "sqlChuan": "SELECT nhanVienId, tongSoNgayPhep - soNgayDaNghi AS conLai FROM quyngayphep WHERE namHieuLuc = 2026 ORDER BY conLai DESC LIMIT 1"}
+{"ma": "AIQ-J-04-18", "vaiTro": "HR", "cauHoi": "Tổng số ngày phép đã nghỉ của toàn công ty năm 2026", "sqlChuan": "SELECT SUM(soNgayDaNghi) AS tongDaNghi FROM quyngayphep WHERE namHieuLuc = 2026"}
+{"ma": "AIQ-J-04-19", "vaiTro": "HR", "cauHoi": "Số lần đi muộn của từng nhân viên", "sqlChuan": "SELECT nhanVienId, SUM(diMuon) AS soLanDiMuon FROM banghichamcong GROUP BY nhanVienId"}
+{"ma": "AIQ-J-04-20", "vaiTro": "giamDoc", "cauHoi": "Tổng số giờ làm thêm đã ghi nhận", "sqlChuan": "SELECT SUM(soGioLamThemOT) AS tongGioOT FROM banghichamcong"}
+{"ma": "AIQ-J-04-21", "vaiTro": "HR", "cauHoi": "Số yêu cầu điều chỉnh chấm công đang chờ duyệt", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM yeucaudieuchinhchamcong WHERE trangThai = 'CHO_DUYET'"}
+{"ma": "AIQ-J-04-22", "vaiTro": "giamDoc", "cauHoi": "Tổng chi phí lương theo từng tháng", "sqlChuan": "SELECT nam, thang, tongChiPhiLuong FROM bangtonghopluong ORDER BY nam, thang"}
+{"ma": "AIQ-J-04-23", "vaiTro": "giamDoc", "cauHoi": "Các bảng lương đã được duyệt", "sqlChuan": "SELECT maBangLuong, thang, nam FROM bangtonghopluong WHERE trangThai = 'DA_DUYET'"}
+{"ma": "AIQ-J-04-24", "vaiTro": "giamDoc", "cauHoi": "Tổng thưởng KPI đã trả trên các phiếu lương", "sqlChuan": "SELECT SUM(thuongKPI) AS tongThuongKPI FROM phieuluongnhanvien"}
+{"ma": "AIQ-J-04-25", "vaiTro": "giamDoc", "cauHoi": "Tổng tiền khấu trừ bảo hiểm trên các phiếu lương", "sqlChuan": "SELECT SUM(khauTruBaoHiem) AS tongBaoHiem FROM phieuluongnhanvien"}
+{"ma": "AIQ-J-04-26", "vaiTro": "HR", "cauHoi": "Số phiếu đánh giá KPI theo xếp loại", "sqlChuan": "SELECT xepLoaiChung, COUNT(*) AS soLuong FROM phieudanhgiakpi WHERE xepLoaiChung IS NOT NULL GROUP BY xepLoaiChung"}
+{"ma": "AIQ-J-04-27", "vaiTro": "HR", "cauHoi": "Kỳ đánh giá KPI nào đang mở?", "sqlChuan": "SELECT tenKyDanhGia, ngayBatDau, ngayKetThuc FROM kydanhgiakpi WHERE trangThai = 'DANG_MO'"}
+{"ma": "AIQ-J-04-28", "vaiTro": "giamDoc", "cauHoi": "Tổng tiền khen thưởng theo quyết định", "sqlChuan": "SELECT SUM(soTien) AS tongKhenThuong FROM quyetdinhkhenthuongkyluat WHERE loaiQuyetDinh = 'KHEN_THUONG'"}
+{"ma": "AIQ-J-04-29", "vaiTro": "giamDoc", "cauHoi": "Số quyết định kỷ luật đã ban hành", "sqlChuan": "SELECT COUNT(*) AS soLuong FROM quyetdinhkhenthuongkyluat WHERE loaiQuyetDinh = 'KY_LUAT'"}
+{"ma": "AIQ-J-04-30", "vaiTro": "HR", "cauHoi": "Số đề xuất khen thưởng kỷ luật theo trạng thái", "sqlChuan": "SELECT trangThai, COUNT(*) AS soLuong FROM dexuatkhenthuongkyluat GROUP BY trangThai"}

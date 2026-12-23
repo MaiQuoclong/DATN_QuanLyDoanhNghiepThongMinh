@@ -13,15 +13,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 #      CSDL_HOST_TEST=127.0.0.1 CSDL_CONG_TEST=3307 CSDL_MAT_KHAU_TEST=<AI_CSDL_MAT_KHAU> .venv/Scripts/python -m pytest -m csdl -v
 def pytest_configure(config):
     config.addinivalue_line("markers", "csdl: test tích hợp MariaDB thật (cần CSDL_MAT_KHAU_TEST)")
+    config.addinivalue_line("markers", "llmThat: đo chất lượng AI với LLM + embedding thật theo .env (chỉ chạy khi có --llm-that)")
+
+
+# AIQ (docs/kich-ban-kiem-thu/AIQ.md): mặc định đo bằng LLM giả lập / embedding giả (CI);
+# `pytest --llm-that -m llmThat` chạy bộ câu hỏi vàng với LLM, embedding và CSDL thật theo .env, ghi kết quả
+# vào docs/kich-ban-kiem-thu/ket-qua-aiq.md.
+def pytest_addoption(parser):
+    parser.addoption("--llm-that", action="store_true", default=False, help="Chạy test chất lượng AI với LLM thật")
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--llm-that"):
+        return
+    boQua = pytest.mark.skip(reason="cần --llm-that (LLM + embedding thật)")
+    for item in items:
+        if "llmThat" in item.keywords:
+            item.add_marker(boQua)
 
 
 KHOA_TEST = "khoa-noi-bo-dung-cho-test-dai-toi-thieu-32-ky-tu"
 
 
 @pytest.fixture(autouse=True)
-def cachLyMoiTruong(tmp_path, monkeypatch):
+def cachLyMoiTruong(tmp_path, monkeypatch, request):
     """Mọi test: kho vector, lịch sử chat, embedding không dùng giá trị .env thật của máy dev
     (cauHinh gọi load_dotenv khi import) → kết quả giống nhau trên máy dev và CI, không ghi vào repo."""
+    if "llmThat" in request.keywords:
+        # Đo với cấu hình thật (.env) nhưng vẫn không ghi kho vector / lịch sử vào repo
+        monkeypatch.setenv("DUONG_DAN_CHROMA", str(tmp_path / "chromaThat"))
+        monkeypatch.setenv("DUONG_DAN_LICH_SU", str(tmp_path / "lichSu.db"))
+        return
     monkeypatch.setenv("MO_HINH_NHUNG", "gia")
     monkeypatch.setenv("DUONG_DAN_CHROMA", str(tmp_path / "chromaMacDinh"))
     monkeypatch.setenv("DUONG_DAN_LICH_SU", str(tmp_path / "lichSu.db"))

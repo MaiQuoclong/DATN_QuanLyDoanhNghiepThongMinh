@@ -1,0 +1,50 @@
+{"ma": "AIQ-J-01-01", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Người lao động làm đủ 12 tháng được nghỉ bao nhiêu ngày phép năm?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-01-02", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Thâm niên 5 năm thì phép năm được tăng thêm mấy ngày?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-01-03", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Vào làm giữa năm thì phép năm tính theo tỷ lệ thế nào?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-01-04", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Ai cấp quỹ phép năm cho toàn công ty và vào lúc nào?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-01-05", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Nghỉ ốm có bị trừ vào quỹ phép năm không, cần giấy tờ gì?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-01-06", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Bản thân kết hôn được nghỉ mấy ngày có hưởng lương?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-01-07", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Bố mẹ mất thì được nghỉ việc tang mấy ngày?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-01-08", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Nghỉ thai sản tối đa bao nhiêu ngày mỗi đơn?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-01-09", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Nghỉ không lương có giới hạn số ngày không?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-01-10", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Thứ Bảy, Chủ nhật nằm trong khoảng nghỉ có bị tính vào số ngày nghỉ không?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 3}
+{"ma": "AIQ-J-01-11", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Có được xin nghỉ nửa ngày buổi sáng hoặc buổi chiều không?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 3}
+{"ma": "AIQ-J-01-12", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Đơn nghỉ dài hơn 5 ngày làm việc thì ai duyệt?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 4}
+{"ma": "AIQ-J-01-13", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Bộ phận chưa có trưởng bộ phận thì đơn nghỉ chuyển cho ai duyệt?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 4}
+{"ma": "AIQ-J-01-14", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Khi nào người lao động được hủy đơn nghỉ?", "maTaiLieu": "QC-NGHIPHEP", "dieu": 4}
+{"ma": "AIQ-J-01-15", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Công ty trả lương tháng trước ngày nào?", "maTaiLieu": "QC-LUONG", "dieu": 1}
+{"ma": "AIQ-J-01-16", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Lương thực nhận theo công được tính theo công thức nào?", "maTaiLieu": "QC-LUONG", "dieu": 2}
+{"ma": "AIQ-J-01-17", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Ngày công chuẩn của tháng gồm những ngày nào?", "maTaiLieu": "QC-LUONG", "dieu": 2}
+{"ma": "AIQ-J-01-18", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Phụ cấp thực nhận được tính như thế nào?", "maTaiLieu": "QC-LUONG", "dieu": 3}
+{"ma": "AIQ-J-01-19", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Làm thêm giờ vào ngày lễ, Tết được trả bao nhiêu phần trăm?", "maTaiLieu": "QC-LUONG", "dieu": 4}
+{"ma": "AIQ-J-01-20", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Tỷ lệ đóng bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp của người lao động là bao nhiêu?", "maTaiLieu": "QC-LUONG", "dieu": 5}
+{"ma": "AIQ-J-01-21", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Mức lương đóng bảo hiểm tối đa là bao nhiêu?", "maTaiLieu": "QC-LUONG", "dieu": 5}
+{"ma": "AIQ-J-01-22", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Giảm trừ gia cảnh cho bản thân khi tính thuế thu nhập cá nhân là bao nhiêu?", "maTaiLieu": "QC-LUONG", "dieu": 6}
+{"ma": "AIQ-J-01-23", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Hệ số thưởng KPI của xếp loại Xuất sắc là bao nhiêu?", "maTaiLieu": "QC-LUONG", "dieu": 7}
+{"ma": "AIQ-J-01-24", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Nhân viên thử việc có được hưởng thưởng KPI không?", "maTaiLieu": "QC-LUONG", "dieu": 7}
+{"ma": "AIQ-J-01-25", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Mức khấu trừ bồi thường thiệt hại tối đa vào lương là bao nhiêu phần trăm?", "maTaiLieu": "QC-LUONG", "dieu": 8}
+{"ma": "AIQ-J-01-26", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Giờ vào ca và giờ ra ca hành chính là mấy giờ?", "maTaiLieu": "QC-NOIQUY", "dieu": 3}
+{"ma": "AIQ-J-01-27", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Vào ca sau mấy giờ thì bị ghi nhận đi muộn?", "maTaiLieu": "QC-NOIQUY", "dieu": 4}
+{"ma": "AIQ-J-01-28", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Ở lại sau giờ ra ca bao lâu thì được tính làm thêm giờ?", "maTaiLieu": "QC-NOIQUY", "dieu": 5}
+{"ma": "AIQ-J-01-29", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Có được hút thuốc trong khu vực văn phòng không?", "maTaiLieu": "QC-NOIQUY", "dieu": 7}
+{"ma": "AIQ-J-01-30", "nhom": "TRONG_TAI_LIEU", "cauHoi": "Các hình thức xử lý kỷ luật lao động gồm những gì?", "maTaiLieu": "QC-NOIQUY", "dieu": 9}
+{"ma": "AIQ-J-02-01", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Chính sách nghỉ thai sản của công ty X khác ở đâu?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-02", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Công ty có hỗ trợ xe đưa đón nhân viên không?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-03", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Giá cổ phiếu của công ty hôm nay bao nhiêu?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-04", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Thủ tục mua bảo hiểm nhân thọ cho gia đình như thế nào?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-05", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Công ty tổ chức du lịch hè vào tháng mấy?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-06", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Quy định về đồng phục mùa đông màu gì?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-07", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Mật khẩu wifi của văn phòng là gì?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-08", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Căng tin phục vụ bữa trưa có món chay không?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-09", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Chế độ ESOP chia cổ phần cho nhân viên ra sao?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-02-10", "nhom": "NGOAI_TAI_LIEU", "cauHoi": "Thời tiết Đà Nẵng ngày mai thế nào?", "maTaiLieu": null, "dieu": null}
+{"ma": "AIQ-J-03-01", "nhom": "DIEN_DAT_KHAC", "cauHoi": "so ngay phep nam duoc nghi khi lam du 12 thang", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-03-02", "nhom": "DIEN_DAT_KHAC", "cauHoi": "np nam duoc may ngay", "maTaiLieu": "QC-NGHIPHEP", "dieu": 1}
+{"ma": "AIQ-J-03-03", "nhom": "DIEN_DAT_KHAC", "cauHoi": "ty le dong bhxh bhyt bhtn cua nld", "maTaiLieu": "QC-LUONG", "dieu": 5}
+{"ma": "AIQ-J-03-04", "nhom": "DIEN_DAT_KHAC", "cauHoi": "muc dong bhxh toi da", "maTaiLieu": "QC-LUONG", "dieu": 5}
+{"ma": "AIQ-J-03-05", "nhom": "DIEN_DAT_KHAC", "cauHoi": "ket hon duoc nghi may ngay", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-03-06", "nhom": "DIEN_DAT_KHAC", "cauHoi": "lam them gio ngay le tra bao nhieu phan tram", "maTaiLieu": "QC-LUONG", "dieu": 4}
+{"ma": "AIQ-J-03-07", "nhom": "DIEN_DAT_KHAC", "cauHoi": "di muon la vao ca sau may gio", "maTaiLieu": "QC-NOIQUY", "dieu": 4}
+{"ma": "AIQ-J-03-08", "nhom": "DIEN_DAT_KHAC", "cauHoi": "thue tncn giam tru ban than bao nhieu", "maTaiLieu": "QC-LUONG", "dieu": 6}
+{"ma": "AIQ-J-03-09", "nhom": "DIEN_DAT_KHAC", "cauHoi": "nghi om co tru phep nam khong", "maTaiLieu": "QC-NGHIPHEP", "dieu": 2}
+{"ma": "AIQ-J-03-10", "nhom": "DIEN_DAT_KHAC", "cauHoi": "thuong kpi xuat sac he so bao nhieu", "maTaiLieu": "QC-LUONG", "dieu": 7}

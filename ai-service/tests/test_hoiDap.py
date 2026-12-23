@@ -173,16 +173,18 @@ def test_hauKiemGiuThutLeDanhSach():
 
 
 def test_lichSuNhieuHon6TinChiGui6TinGanNhat(daLapChiMuc, llmGia, monkeypatch):
-    monkeypatch.setenv("NGUONG_DIEM_RAG", "-1")  # embedding giả: câu hỏi tùy ý vẫn có đoạn truy hồi
+    monkeypatch.setenv(
+        "NGUONG_DIEM_RAG", "-1"
+    )  # embedding giả: câu hỏi tùy ý vẫn có đoạn truy hồi (câu có từ "nghỉ phép" để qua cổng từ nội dung AIQ-J-02)
     # 4 lượt = 8 tin; lượt thứ 5 chỉ gửi 6 tin gần nhất (lượt 2..4) + câu hỏi mới
     for i in range(4):
         llmGia["traLoi"] = f"Trả lời {i} [1]."
-        hoi(daLapChiMuc, phienId=21, cauHoi=f"Câu {i}")
-    hoi(daLapChiMuc, phienId=21, cauHoi="Câu mới")
+        hoi(daLapChiMuc, phienId=21, cauHoi=f"Câu {i} về nghỉ phép")
+    hoi(daLapChiMuc, phienId=21, cauHoi="Câu mới về nghỉ phép")
     tinNhan = llmGia["loiGoi"][-1]["tinNhan"]
     assert len(tinNhan) == 7
     assert [t["role"] for t in tinNhan] == ["user", "assistant"] * 3 + ["user"]
-    assert tinNhan[0]["content"] == "Câu 1"
+    assert tinNhan[0]["content"] == "Câu 1 về nghỉ phép"
     assert all("Câu 0" not in t["content"] and "Trả lời 0" not in t["content"] for t in tinNhan)
     assert "Câu mới" in tinNhan[-1]["content"]
 
