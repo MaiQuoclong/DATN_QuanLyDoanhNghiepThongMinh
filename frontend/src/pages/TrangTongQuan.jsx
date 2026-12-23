@@ -113,6 +113,15 @@ const THE_VIEC_CAN_XU_LY = [
     bieuTuong: Award,
   },
   {
+    loai: 'PHONG_CHUA_CO_TRUONG',
+    vaiTro: ['HR'],
+    duongDan: '/nhanSu/phongBan',
+    tieuDe: 'Phòng ban chưa có trưởng',
+    moTa: 'Đơn nghỉ đang chuyển lên phòng cha/Giám đốc',
+    bieuTuong: FileWarning,
+    mauCanhBao: 'do',
+  },
+  {
     loai: 'BANG_LUONG_CHO_DUYET',
     vaiTro: ['giamDoc'],
     duongDan: '/luong/bangLuong',

@@ -109,8 +109,27 @@ async function sinhPhieu(bangId, thang, ketNoi) {
 
   // D5: Tính trước soNgayCongThucTe, luongCoBanAp và mucPhuCapAp cho từng nhân viên để thưởng KPI dùng chung luongCoBanAp
   const duLieuNv = cacNhanVien.map((nv) => {
-    const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId);
-    const donNghiNv = donNghi.filter((d) => d.nhanVienId === nv.nhanVienId);
+    // TH-H-10: chỉ tính công / OT / đơn nghỉ nằm trong thời gian có hợp đồng của tháng
+    // (nghỉ việc ngày 15 thì công sót lại sau ngày 15 không được trả lương)
+    const khoangHd = (hopDongTheoNv.get(nv.nhanVienId) ?? []).map((hd) => ({
+      dau: hd.ngayBatDau > tuNgay ? hd.ngayBatDau : tuNgay,
+      cuoi: hd.ngayKetThuc && hd.ngayKetThuc < denNgay ? hd.ngayKetThuc : denNgay,
+    }));
+    const trongHopDong = (ngay) => !khoangHd.length || khoangHd.some((k) => ngay >= k.dau && ngay <= k.cuoi);
+    const banGhi = chamCong.filter((c) => c.nhanVienId === nv.nhanVienId && trongHopDong(c.ngayChamCong));
+    const donNghiNv = donNghi
+      .filter((d) => d.nhanVienId === nv.nhanVienId)
+      .flatMap((d) =>
+        khoangHd.length
+          ? khoangHd
+              .filter((k) => d.ngayBatDau <= k.cuoi && d.ngayKetThuc >= k.dau)
+              .map((k) => ({
+                ...d,
+                ngayBatDau: d.ngayBatDau < k.dau ? k.dau : d.ngayBatDau,
+                ngayKetThuc: d.ngayKetThuc > k.cuoi ? k.cuoi : d.ngayKetThuc,
+              }))
+          : [d],
+      );
     const soNgayCongThucTe = tinhNgayCong(thang, new Map(banGhi.map((c) => [c.ngayChamCong, c.soGioLamThucTe])), donNghiNv);
     const tongGioLamThem = banGhi.reduce((s, b) => s + Number(b.soGioLamThemOT || 0), 0);
 

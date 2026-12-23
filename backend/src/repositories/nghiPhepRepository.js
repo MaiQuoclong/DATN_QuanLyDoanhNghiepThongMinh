@@ -346,13 +346,17 @@ async function layDanhSachDon({
   return { items: items.map(chuanHoaDon), tongSo: Number(dem.tongSo) };
 }
 
-// Nhân viên nghỉ việc: hủy mọi đơn CHO_DUYET, trả số đơn đã hủy
-async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi) {
-  const [kq] = await ketNoi.execute(
-    "UPDATE dondexuatnghiphep SET trangThai = 'DA_HUY', lyDoTuChoi = ? WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET'",
-    [lyDo, nhanVienId],
+// TH-H-09 (chốt 2026-12-23): khi nghỉ việc chỉ hủy đơn CHO_DUYET có ngày bắt đầu SAU ngày nghỉ việc;
+// đơn trước hoặc đúng ngày nghỉ việc giữ CHO_DUYET để quản lý vẫn duyệt được. Trả danh sách mã đơn đã hủy.
+async function huyDonChoDuyetCuaNhanVien(nhanVienId, lyDo, ketNoi, sauNgay) {
+  if (!sauNgay) throw new Error('huyDonChoDuyetCuaNhanVien: thiếu sauNgay');
+  const [dong] = await ketNoi.execute(
+    "SELECT id, maDon FROM dondexuatnghiphep WHERE nhanVienId = ? AND trangThai = 'CHO_DUYET' AND ngayBatDau > ? FOR UPDATE",
+    [nhanVienId, sauNgay],
   );
-  return kq.affectedRows;
+  if (!dong.length) return [];
+  await ketNoi.query("UPDATE dondexuatnghiphep SET trangThai = 'DA_HUY', lyDoTuChoi = ? WHERE id IN (?)", [lyDo, dong.map((d) => d.id)]);
+  return dong.map((d) => d.maDon);
 }
 
 async function demDonChoDuyetCuaNhanVien(nhanVienId, ketNoi) {

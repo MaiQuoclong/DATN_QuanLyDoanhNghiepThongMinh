@@ -169,6 +169,14 @@ function TrangDeXuat() {
         </NutBam>,
       );
     }
+    // TH-H-07: Giám đốc là người được đề xuất -> ẩn nút Ký, báo cần Giám đốc khác ký
+    if (laGiamDoc && d.trangThai === 'CHO_KY' && veToi(d)) {
+      cacNut.push(
+        <span key="khongTuKy" role="note">
+          Bạn là người được đề xuất nên không thể ký quyết định này, cần một Giám đốc khác ký.
+        </span>,
+      );
+    }
     if (toiDuocKy(d)) {
       cacNut.push(
         <NutBam key="ky" onClick={() => setCheDo('ky')}>

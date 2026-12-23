@@ -23,15 +23,31 @@ const CHUYEN_TRANG_THAI = {
 // Khớp VAI_TRO_CAP_CAO ở backend (nguoiDungService)
 const VAI_TRO_CAP_CAO = ['Admin', 'giamDoc', 'HR'];
 
-// Khớp backend: nghỉ việc bắt buộc lý do, có hiệu lực ngay hôm nay
-function nhacNghiViec({ trangThaiLamViec, lyDo }) {
+// Khớp backend: nghỉ việc bắt buộc lý do, có hiệu lực ngay hôm nay.
+// TH-H-09: viecTon = { soDonHuy, soDonTreo, soDieuChinh } đếm trước khi gửi -> báo số đơn sẽ tự hủy / còn treo
+function nhacNghiViec({ trangThaiLamViec, lyDo }, viecTon) {
   if (trangThaiLamViec !== 'DA_NGHI_VIEC') return null;
   if (!lyDo.trim()) return { loai: 'canhBao', noiDung: 'Vui lòng nhập lý do nghỉ việc.', khoaGui: true };
+  const dongViecTon = viecTon
+    ? ` Sẽ tự hủy ${viecTon.soDonHuy} đơn nghỉ chờ duyệt có ngày sau hôm nay; còn treo ${viecTon.soDonTreo} đơn nghỉ và ${viecTon.soDieuChinh} yêu cầu điều chỉnh công (trước hoặc đúng ngày nghỉ việc) cần quản lý xử lý.`
+    : '';
   return {
     loai: 'canhBao',
-    noiDung:
-      'Nghỉ việc có hiệu lực từ hôm nay. Nếu đã nghỉ từ trước, hãy chấm dứt hợp đồng với đúng ngày đó rồi mới đổi trạng thái. Nếu ngày nghỉ chưa tới, chỉ chấm dứt hợp đồng với ngày đó và đợi đến ngày mới đổi trạng thái.',
+    noiDung: `Nghỉ việc có hiệu lực từ hôm nay. Nếu đã nghỉ từ trước, hãy chấm dứt hợp đồng với đúng ngày đó rồi mới đổi trạng thái. Nếu ngày nghỉ chưa tới, chỉ chấm dứt hợp đồng với ngày đó và đợi đến ngày mới đổi trạng thái.${dongViecTon}`,
   };
+}
+
+const homNayVn = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+// Đơn nghỉ / yêu cầu điều chỉnh công CHO_DUYET của một nhân viên (lọc theo mã rồi khớp đúng id)
+async function demViecTon(nhanVien) {
+  const thamSo = { params: { trangThai: 'CHO_DUYET', tuKhoa: nhanVien.maNhanVien, kichThuoc: 100 } };
+  const [don, dieuChinh] = await Promise.all([goiApi.get('/donNghiPhep', thamSo), goiApi.get('/dieuChinhCong', thamSo)]);
+  const cuaNv = (ds) => (ds.data?.items ?? []).filter((d) => d.nhanVienId === nhanVien.id);
+  const homNay = homNayVn();
+  const dsDon = cuaNv(don);
+  const soDonHuy = dsDon.filter((d) => String(d.ngayBatDau).slice(0, 10) > homNay).length;
+  return { soDonHuy, soDonTreo: dsDon.length - soDonHuy, soDieuChinh: cuaNv(dieuChinh).length };
 }
 
 // chiCuaToi: người không phải HR/giamDoc xem hồ sơ của mình -> /hopDong/cuaToi (route /hopDong chỉ cho HR, giamDoc)
@@ -150,6 +166,7 @@ function ChiTietNhanVien({ id }) {
   const [canhBao, setCanhBao] = useState('');
   const [tab, setTab] = useState('thongTin');
   const [thaoTac, setThaoTac] = useState(null);
+  const [viecTon, setViecTon] = useState(null);
   const [viTri, setViTri] = useState([]);
   const [matKhauTam, setMatKhauTam] = useState(null);
 
@@ -160,6 +177,17 @@ function ChiTietNhanVien({ id }) {
       .catch((e) => baoLoi(e.message));
   }, [id, baoLoi]);
   useEffect(taiHoSo, [taiHoSo]);
+  // TH-H-09: mở hộp đổi trạng thái -> đếm đơn sẽ tự hủy / còn treo để hiện trong cảnh báo nghỉ việc
+  useEffect(() => {
+    if (thaoTac !== 'trangThai' || !hoSo) return undefined;
+    let daHuy = false;
+    demViecTon(hoSo)
+      .then((kq) => !daHuy && setViecTon(kq))
+      .catch(() => !daHuy && setViecTon(null));
+    return () => {
+      daHuy = true;
+    };
+  }, [thaoTac, hoSo]);
 
   // Lập hợp đồng có thể kèm chuyển chính thức -> tải lại hồ sơ, bỏ cảnh báo của thao tác trước (VD chưa có hợp đồng)
   const daLapHopDong = () => {
@@ -302,7 +330,7 @@ function ChiTietNhanVien({ id }) {
       {thaoTac === 'trangThai' && (
         <HopThoaiBieuMau
           tieuDe="Đổi trạng thái lao động"
-          moTa="Chuyển sang Đã nghỉ việc sẽ tự động khóa tài khoản, chấm dứt toàn bộ hợp đồng đang hiệu lực, hủy đơn nghỉ chờ duyệt và chuyển phiếu KPI chờ duyệt về bản nháp. Tái tuyển quay lại làm việc sẽ tự mở khóa tài khoản nếu bị khóa do nghỉ việc."
+          moTa="Chuyển sang Đã nghỉ việc sẽ tự động khóa tài khoản, chấm dứt toàn bộ hợp đồng đang hiệu lực, hủy đơn nghỉ chờ duyệt có ngày sau hôm nay (đơn trước đó vẫn chờ quản lý duyệt) và chuyển phiếu KPI chờ duyệt về bản nháp. Tái tuyển quay lại làm việc sẽ tự mở khóa tài khoản nếu bị khóa do nghỉ việc."
           truong={[
             {
               ten: 'trangThaiLamViec',
@@ -314,9 +342,12 @@ function ChiTietNhanVien({ id }) {
             },
             { ten: 'lyDo', nhan: 'Lý do', kieu: 'textarea', ghiChu: 'Bắt buộc khi chuyển sang Đã nghỉ việc' },
           ]}
-          thongBaoTheoGiaTri={nhacNghiViec}
+          thongBaoTheoGiaTri={(giaTri) => nhacNghiViec(giaTri, viecTon)}
           onGui={capNhat('/doiTrangThai')}
-          onDong={() => setThaoTac(null)}
+          onDong={() => {
+            setThaoTac(null);
+            setViecTon(null);
+          }}
         />
       )}
       {thaoTac === 'dieuChuyen' && (

@@ -12,6 +12,7 @@ const { laNgayHopLe } = require('../middlewares/kiemTraDuLieu');
 const { ngayHomNay, khoangNgayCuaThang } = require('../utils/ngayThang');
 const { TRANG_THAI_LOAI_NGHI_PHEP } = require('../utils/trangThai');
 const { tinhMucNgayNam, kiemTraVuotMucNam } = require('../utils/gioiHanNghiPhep');
+const { HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, mauTimDoiTrangThai } = require('../utils/mauNhatKy');
 
 const TRANG_THAI_KHONG_NGHI_PHEP = ['TAM_NGHI', 'DA_NGHI_VIEC'];
 const SO_NGAY_TOI_DA_CUA_O = 180; // S4: nâng trần lên 180 ngày cho loại nghỉ Thai sản (cột DECIMAL(4,1) chứa tới 999.9), bước 0.5 ngày
@@ -634,6 +635,13 @@ async function tinhLaiDiMuonVeSom(nhanVienId, ngay, ketNoi) {
   await chamCongRepository.capNhatBanGhi(banGhi.id, { diMuon, veSom }, ketNoi);
 }
 
+// Ngày nghỉ việc suy ra từ nhật ký đổi trạng thái gần nhất sang DA_NGHI_VIEC (schema không lưu cột này)
+async function layNgayNghiViec(maNhanVien, ketNoi) {
+  const dong = await nhatKyRepository.layChiTietHanhDongGanNhat(HANH_DONG_DOI_TRANG_THAI_LAM_VIEC, mauTimDoiTrangThai(maNhanVien), ketNoi);
+  if (!dong || !/-> DA_NGHI_VIEC/.test(dong.chiTiet ?? '')) return null;
+  return String(dong.thoiGianTao).slice(0, 10);
+}
+
 // Duyệt (transaction): đơn DA_DUYET + cộng quyngayphep.soNgayDaNghi nếu loại trừ quỹ phép năm
 async function duyetDon(nguoiDungGoc, id, diaChiIP) {
   const nguoiDung = await kemQuyenTuDuyet(nguoiDungGoc);
@@ -642,7 +650,13 @@ async function duyetDon(nguoiDungGoc, id, diaChiIP) {
   await chayVoiThuLai(() =>
     chayTransaction(async (ketNoi) => {
       const { hoSo, donKhoa } = await khoaDonChoDuyet(nguoiDung, don, ketNoi);
-      if (hoSo.trangThaiLamViec === 'DA_NGHI_VIEC') throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, chỉ có thể từ chối đơn');
+      // TH-H-09: người đã nghỉ việc chỉ còn đơn trước hoặc đúng ngày nghỉ việc được duyệt
+      if (hoSo.trangThaiLamViec === 'DA_NGHI_VIEC') {
+        const ngayNghiViec = await layNgayNghiViec(hoSo.maNhanVien, ketNoi);
+        if (!ngayNghiViec || donKhoa.ngayBatDau > ngayNghiViec) {
+          throw new LoiUngDung(409, 'Nhân viên đã nghỉ việc, chỉ có thể từ chối đơn');
+        }
+      }
       await chanThangDaChot(donKhoa.ngayBatDau, donKhoa.ngayKetThuc, ketNoi);
       // C4 & A4: đơn nghỉ cả ngày (hoặc đơn 0.5 ngày thứ 2 ghép đủ 1 ngày) không được duyệt nếu đã check-in ngày đó
       const laNuaNgay = donKhoa.ngayBatDau === donKhoa.ngayKetThuc && donKhoa.soNgayNghi === 0.5;

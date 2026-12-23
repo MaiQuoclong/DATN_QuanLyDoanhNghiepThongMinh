@@ -393,6 +393,32 @@ async function layThoiGianHienTai(ketNoi = pool) {
   return d.bayGio;
 }
 
+// TH-H-03: phiếu nháp (BAN_NHAP) thuộc kỳ đang mở của một nhân viên, khóa ghi để thay chỉ tiêu khi điều chuyển.
+// Đọc kỳ không khóa rồi chỉ khóa hàng phiếu, tránh khóa kydanhgiakpi ngược thứ tự với luồng đóng kỳ (deadlock).
+async function khoaPhieuNhapKyMoCuaNhanVien(nhanVienId, ketNoi) {
+  const [ung] = await ketNoi.execute(
+    `SELECT p.id, k.tenKyDanhGia FROM phieudanhgiakpi p JOIN kydanhgiakpi k ON k.id = p.kyDanhGiaId
+      WHERE p.nhanVienId = ? AND p.trangThai = 'BAN_NHAP' AND k.trangThai = 'DANG_MO'`,
+    [nhanVienId],
+  );
+  if (!ung.length) return [];
+  const [khoa] = await ketNoi.query("SELECT id FROM phieudanhgiakpi WHERE id IN (?) AND trangThai = 'BAN_NHAP' FOR UPDATE", [
+    ung.map((d) => d.id),
+  ]);
+  const conNhap = new Set(khoa.map((d) => d.id));
+  return ung.filter((d) => conNhap.has(d.id));
+}
+
+// Xóa chi tiết phiếu nháp, trả số chỉ tiêu đã có điểm tự chấm (để cảnh báo mất dữ liệu)
+async function xoaChiTietPhieu(phieuId, ketNoi) {
+  const [[dem]] = await ketNoi.execute(
+    'SELECT COUNT(*) AS soDiem FROM chitietdanhgiakpi WHERE phieuDanhGiaKPIId = ? AND diemTuCham IS NOT NULL',
+    [phieuId],
+  );
+  await ketNoi.execute('DELETE FROM chitietdanhgiakpi WHERE phieuDanhGiaKPIId = ?', [phieuId]);
+  return Number(dem.soDiem);
+}
+
 // Nhân viên nghỉ việc: phiếu CHO_DUYET thuộc kỳ đang mở về BAN_NHAP (không chặn đóng kỳ), nối ghi chú vào nhận xét
 async function chuyenPhieuChoDuyetVeNhapKhiNghiViec(nhanVienId, ghiChu, ketNoi) {
   const [kq] = await ketNoi.execute(
@@ -407,6 +433,8 @@ async function chuyenPhieuChoDuyetVeNhapKhiNghiViec(nhanVienId, ghiChu, ketNoi) 
 }
 
 module.exports = {
+  khoaPhieuNhapKyMoCuaNhanVien,
+  xoaChiTietPhieu,
   layDanhSachKy,
   layKyTheoId,
   khoaKy,
