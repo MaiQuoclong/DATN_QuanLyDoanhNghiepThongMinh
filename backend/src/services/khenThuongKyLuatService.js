@@ -432,7 +432,8 @@ function kiemTraNgayBanHanh(ngayBanHanh, ngayVaoLam = null) {
 
 // Người ký phải là giamDoc đang làm việc và không phải người nhận quyết định
 async function kiemTraNguoiKy(nguoiKyDuyetId, nhanVienId, ketNoi) {
-  const nk = await ktklRepository.layNhanVienCoBan(nguoiKyDuyetId, ketNoi);
+  // Khóa chia sẻ dòng người ký: Giám đốc vừa nghỉ việc đồng thời thì chờ rồi đọc trạng thái mới (hạn chế NS 3)
+  const nk = await ktklRepository.layNhanVienCoBan(nguoiKyDuyetId, ketNoi, true);
   if (!nk || !nk.laGiamDoc || !TRANG_THAI_DUOC_KTKL.includes(nk.trangThaiLamViec) || nk.trangThaiTaiKhoan !== 'DANG_HOAT_DONG') {
     throw new LoiUngDung(400, 'Người ký phải là Giám đốc đang làm việc');
   }
@@ -575,7 +576,7 @@ async function huyQuyetDinh(nguoiDung, id, body, diaChiIP) {
       }
       // Rà soát A2: chỉ người ký được hủy; người ký đã nghỉ/mất vai trò giamDoc/khóa tài khoản thì Giám đốc khác hủy thay
       if (qd.nguoiKyDuyetId !== nguoiDung.nhanVienId) {
-        const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi);
+        const nguoiKy = await ktklRepository.layNhanVienCoBan(qd.nguoiKyDuyetId, ketNoi, true);
         const nguoiKyConHieuLuc =
           nguoiKy?.laGiamDoc && TRANG_THAI_DUOC_KTKL.includes(nguoiKy.trangThaiLamViec) && nguoiKy.trangThaiTaiKhoan === 'DANG_HOAT_DONG';
         if (nguoiKyConHieuLuc) {
