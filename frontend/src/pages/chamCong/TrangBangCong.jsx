@@ -19,6 +19,9 @@ import { ChuThichThoiGian } from '../../components/chamCong/ThanhThoiGianCong';
 import { dinhDangThoiGian, locThamSo, thangHienTai } from '../../utils/dinhDang';
 import ThongBaoLoi from '../../components/ThongBaoLoi';
 
+// Tổng toàn phạm vi cũ hơn 60 giây thì tính lại kể cả khi chỉ chuyển trang
+const TUOI_TOI_DA_TONG = 60_000;
+
 const COT_BANG_CONG = [
   {
     khoa: 'hoVaTen',
@@ -277,19 +280,25 @@ function TrangBangCong() {
   // Bộ lọc ứng với tổng toàn phạm vi đang hiển thị: chỉ chuyển trang thì không cần tính lại tổng cả tháng (kemTong=0).
   // lamMoiTong = true sau thao tác làm đổi số liệu (xử lý thiếu check-out, duyệt OT, chốt công).
   const khoaTong = useRef(null);
+  // Thời điểm tính tổng gần nhất: tổng cũ hơn TUOI_TOI_DA_TONG thì chuyển trang cũng tính lại,
+  // để số liệu không đứng yên khi người khác vừa duyệt OT/chốt công (hạn chế 9)
+  const thoiDiemTong = useRef(0);
   const tai = useCallback(
     (lamMoiTong = false) => {
       lanGoi.current += 1;
       const lan = lanGoi.current;
       const khoa = JSON.stringify({ thang, tuKhoa, loc });
-      const kemTong = lamMoiTong === true || khoaTong.current !== khoa;
+      const kemTong = lamMoiTong === true || khoaTong.current !== khoa || Date.now() - thoiDiemTong.current > TUOI_TOI_DA_TONG;
       goiApi
         .get('/chamCong/bangCong', {
           params: locThamSo({ thang, tuKhoa, ...loc, trang, kichThuoc: 20, ...(kemTong ? {} : { kemTong: 0 }) }),
         })
         .then((kq) => {
           if (lan !== lanGoi.current) return;
-          if (kemTong) khoaTong.current = khoa;
+          if (kemTong) {
+            khoaTong.current = khoa;
+            thoiDiemTong.current = Date.now();
+          }
           setKetQua((cu) => (kemTong ? kq.data : { ...kq.data, tongToanBo: cu?.tongToanBo ?? null }));
           baoLoi('');
         })
@@ -299,6 +308,15 @@ function TrangBangCong() {
     },
     [thang, tuKhoa, loc, trang, baoLoi],
   );
+
+  // Quay lại tab (người dùng vừa thao tác ở cửa sổ khác) thì tải lại cả tổng nếu tổng đã cũ
+  useEffect(() => {
+    const khiHien = () => {
+      if (document.visibilityState === 'visible' && Date.now() - thoiDiemTong.current > TUOI_TOI_DA_TONG) tai(true);
+    };
+    document.addEventListener('visibilitychange', khiHien);
+    return () => document.removeEventListener('visibilitychange', khiHien);
+  }, [tai]);
 
   // Chờ người dùng gõ xong mới gọi API; đổi bộ lọc thì bỏ ngay phản hồi đang chờ
   useEffect(() => {
