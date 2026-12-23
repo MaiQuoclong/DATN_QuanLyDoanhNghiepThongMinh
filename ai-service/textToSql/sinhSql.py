@@ -13,7 +13,7 @@ from llm.claudeClient import LoiLlm, goiLlm
 from cauHinh import layCauHinh
 from textToSql import ketNoiCsdl
 from textToSql.bieuDo import goiYBieuDo
-from textToSql.kiemTraSql import LoiSqlKhongHopLe, kiemTraVaVietLai
+from textToSql.kiemTraSql import LoiBangKhongTonTai, LoiSqlKhongHopLe, kiemTraVaVietLai
 from textToSql.moTaSchema import CA_NHAN, HE_THONG, PHONG_BAN, moTaChoLlm
 
 KET_QUA, TU_CHOI, DU_PHONG = "KET_QUA", "TU_CHOI", "DU_PHONG"
@@ -241,6 +241,21 @@ def xuLyBaoCao(
         try:
             sqlChay = kiemTraVaVietLai(sqlGoc, cheDoPhamVi, phongBanIds, cauHinh.gioiHanDong, nhanVienIdNguoiHoi)
         except LoiSqlKhongHopLe as loi:
+            # AIQ-J-04: LLM gõ sai tên bảng (vd. "quyedinh...") -> cho sửa một lần; câu mới vẫn qua bộ kiểm tra.
+            # Từ chối vì quyền/phạm vi thì không thử lại.
+            if lanThu == 0 and isinstance(loi, LoiBangKhongTonTai):
+                tinNhan = tinNhan + [
+                    {"role": "assistant", "content": json.dumps(duLieu, ensure_ascii=False)},
+                    {
+                        "role": "user",
+                        "content": "Câu SQL dùng tên bảng không có trong schema. Chỉ dùng đúng tên bảng đã mô tả, sửa và trả lại đúng định dạng JSON.",
+                    },
+                ]
+                try:
+                    duLieu = _goiLlmSinhSql(heThong, tinNhan, hanChot)
+                except (LoiLlm, LoiSqlKhongHopLe):
+                    return _phanHoi(TU_CHOI, lyDo=str(loi))
+                continue
             return _phanHoi(TU_CHOI, lyDo=str(loi))
         thoiGianSql = None
         if hanChot is not None:

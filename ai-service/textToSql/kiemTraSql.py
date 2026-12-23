@@ -159,6 +159,19 @@ class LoiSqlKhongHopLe(Exception):
     """SQL bị từ chối; message là lý do tiếng Việt hiển thị cho người dùng."""
 
 
+# 25 bảng thật của database/schema.sql: phân biệt "bảng không tồn tại" (LLM gõ sai) với "bảng có thật nhưng không được phép"
+BANG_TRONG_SCHEMA = frozenset(
+    "banghichamcong bangtonghopluong chitietdanhgiakpi chitieukpi chucdanh chucdanhphongban dexuatkhenthuongkyluat "
+    "dondexuatnghiphep hopdonglaodong kydanhgiakpi lichsuhopdong loainghiphep nguoidung nguoidungvaitro nhanvien "
+    "nhatkyhethong phientrochuyenai phieudanhgiakpi phieuluongnhanvien phongban quyetdinhkhenthuongkyluat quyngayphep "
+    "tailieuquyche vaitro yeucaudieuchinhchamcong".split()
+)
+
+
+class LoiBangKhongTonTai(LoiSqlKhongHopLe):
+    """Tên bảng không có trong schema (thường do LLM gõ sai): sinhSql cho LLM sửa đúng một lần (AIQ-J-04)."""
+
+
 def _phanTich(sql: str) -> exp.Expression:
     if not sql or not sql.strip():
         raise LoiSqlKhongHopLe("Không sinh được câu truy vấn")
@@ -285,6 +298,8 @@ def _kiemTraBangCot(goc: exp.Expression, cheDoPhamVi: str) -> list[exp.Table]:
             # Chỉ nêu tên khi là bảng thật trong schema; tên lạ do LLM sinh không hiện nguyên văn
             if ten in BANG:
                 raise LoiSqlKhongHopLe(f"Không được truy vấn bảng {ten}")
+            if ten not in BANG_TRONG_SCHEMA:
+                raise LoiBangKhongTonTai("Câu truy vấn dùng bảng không được hỗ trợ")
             raise LoiSqlKhongHopLe("Câu truy vấn dùng bảng không được hỗ trợ")
         bangThat.append(bang)
     if len(bangThat) > SO_BANG_TOI_DA:
