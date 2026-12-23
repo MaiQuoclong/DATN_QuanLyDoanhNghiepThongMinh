@@ -202,7 +202,7 @@ async function layCuaToi(nguoiDung, thang = thangCua(ngayHomNay())) {
 
 // ===================== Bảng công tháng & chốt công =====================
 
-async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBanId, tuKhoa, trang, kichThuoc }) {
+async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBanId, tuKhoa, trang, kichThuoc, kemTong = true }) {
   const { tuNgay, denNgay } = khoangNgayCuaThang(thang);
   const { items, tongSo, tongToanBo } = await chamCongRepository.layBangCongThang({
     tuNgay,
@@ -213,6 +213,7 @@ async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBan
     tuKhoa,
     viTri: (trang - 1) * kichThuoc,
     soLuong: kichThuoc,
+    kemTong,
   });
   const chot = await chamCongRepository.layThongTinChot(thang);
   return {
@@ -220,6 +221,7 @@ async function layBangCong(nguoiDung, { thang = thangCua(ngayHomNay()), phongBan
     soNgayCongChuan: demNgayCongChuan(thang),
     daChot: Boolean(chot),
     chot,
+    // null khi kemTong = false (giao diện giữ tổng của lần tải trước)
     tongToanBo,
     items,
     phanTrang: { trang, kichThuoc, tongSo },

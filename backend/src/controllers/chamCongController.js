@@ -34,6 +34,8 @@ async function layBangCong(req, res) {
     tuKhoa: layTuKhoa(req.query.tuKhoa),
     trang,
     kichThuoc,
+    // kemTong=0: chỉ chuyển trang, giao diện giữ tổng toàn phạm vi đã có -> bỏ qua câu tổng hợp cả tháng
+    kemTong: req.query.kemTong !== '0',
   });
   return thanhCong(res, ketQua, 'Lấy bảng công tháng thành công');
 }

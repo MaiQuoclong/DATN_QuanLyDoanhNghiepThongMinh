@@ -274,20 +274,31 @@ function TrangBangCong() {
 
   // Chỉ nhận phản hồi của lần gọi mới nhất: đổi tháng nhanh không để số liệu và cờ "đã chốt" của tháng cũ ghi đè
   const lanGoi = useRef(0);
-  const tai = useCallback(() => {
-    lanGoi.current += 1;
-    const lan = lanGoi.current;
-    goiApi
-      .get('/chamCong/bangCong', { params: locThamSo({ thang, tuKhoa, ...loc, trang, kichThuoc: 20 }) })
-      .then((kq) => {
-        if (lan !== lanGoi.current) return;
-        setKetQua(kq.data);
-        baoLoi('');
-      })
-      .catch((e) => {
-        if (lan === lanGoi.current) baoLoi(e.message);
-      });
-  }, [thang, tuKhoa, loc, trang, baoLoi]);
+  // Bộ lọc ứng với tổng toàn phạm vi đang hiển thị: chỉ chuyển trang thì không cần tính lại tổng cả tháng (kemTong=0).
+  // lamMoiTong = true sau thao tác làm đổi số liệu (xử lý thiếu check-out, duyệt OT, chốt công).
+  const khoaTong = useRef(null);
+  const tai = useCallback(
+    (lamMoiTong = false) => {
+      lanGoi.current += 1;
+      const lan = lanGoi.current;
+      const khoa = JSON.stringify({ thang, tuKhoa, loc });
+      const kemTong = lamMoiTong === true || khoaTong.current !== khoa;
+      goiApi
+        .get('/chamCong/bangCong', {
+          params: locThamSo({ thang, tuKhoa, ...loc, trang, kichThuoc: 20, ...(kemTong ? {} : { kemTong: 0 }) }),
+        })
+        .then((kq) => {
+          if (lan !== lanGoi.current) return;
+          if (kemTong) khoaTong.current = khoa;
+          setKetQua((cu) => (kemTong ? kq.data : { ...kq.data, tongToanBo: cu?.tongToanBo ?? null }));
+          baoLoi('');
+        })
+        .catch((e) => {
+          if (lan === lanGoi.current) baoLoi(e.message);
+        });
+    },
+    [thang, tuKhoa, loc, trang, baoLoi],
+  );
 
   // Chờ người dùng gõ xong mới gọi API; đổi bộ lọc thì bỏ ngay phản hồi đang chờ
   useEffect(() => {
@@ -398,7 +409,7 @@ function TrangBangCong() {
         }}
         phanPhai={<span />}
       />
-      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
+      <ThongBaoLoi loi={loi} onThuLai={() => tai(true)} />
       <BangDuLieu
         cot={COT_BANG_CONG}
         khoaDong="nhanVienId"
@@ -414,7 +425,7 @@ function TrangBangCong() {
           thang={thang}
           onDong={() => setDangXem(null)}
           onDaCapNhat={() => {
-            tai();
+            tai(true);
             viec?.taiLai(); // số trên chuông giảm ngay, không đợi lượt tải định kỳ
           }}
         />
@@ -426,7 +437,7 @@ function TrangBangCong() {
           onDaChot={(tb) => {
             setDangChot(false);
             baoThanhCong(tb);
-            tai();
+            tai(true);
           }}
         />
       )}
@@ -441,7 +452,7 @@ function TrangBangCong() {
             const kq = await goiApi.delete(`/chamCong/chotCong/${thang}`, { data: giaTri });
             setDangMoChot(false);
             baoThanhCong(kq.message);
-            tai();
+            tai(true);
           }}
           onDong={() => setDangMoChot(false)}
         />
