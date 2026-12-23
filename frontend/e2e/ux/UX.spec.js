@@ -36,12 +36,22 @@ test.describe('UX-I tự động', () => {
     await page.goto('/nghiPhep');
     await expect(page.locator('.thongBao.loi').first()).toContainText('Lỗi hệ thống, vui lòng thử lại sau');
     await expect(page.locator('main h1, main h2').first()).toBeVisible();
+    // Có nút "Thử lại": backend hồi phục -> bấm là tải lại được, thông báo lỗi biến mất
+    const thuLaiDon = page.locator('.thongBao.loi').getByRole('button', { name: 'Thử lại' });
+    await expect(thuLaiDon).toBeVisible();
     await page.unroute('**/api/v1/donNghiPhep**');
+    await thuLaiDon.click();
+    await expect(page.locator('.thongBao.loi')).toHaveCount(0);
+    await expect(page.locator('table tbody tr').first()).toBeVisible();
     // Mất mạng: request bị hủy -> câu mặc định của goiApi
     await page.route('**/api/v1/nhanVien?*', (route) => route.abort('internetdisconnected'));
     await page.goto('/nhanSu/danhSach');
     await expect(page.locator('.thongBao.loi').first()).toContainText('Không kết nối được máy chủ');
     await expect(page.locator('nav, aside').first()).toBeVisible();
+    await page.unroute('**/api/v1/nhanVien?*');
+    await page.locator('.thongBao.loi').getByRole('button', { name: 'Thử lại' }).click();
+    await expect(page.locator('.thongBao.loi')).toHaveCount(0);
+    await expect(page.getByText('Nguyễn').first()).toBeVisible();
   });
 
   test('[UX-I-06] AI service tắt: trợ lý báo tạm thời không khả dụng, phần còn lại vẫn dùng được', async ({ page }) => {
