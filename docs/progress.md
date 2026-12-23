@@ -30,33 +30,35 @@
       - So tập kết quả cho phép AI thêm cột.
       - Giãn cách 4 giây giữa các lần gọi LLM.
     - Số đo: `docs/kich-ban-kiem-thu/ket-qua-aiq.md`.
-  - **Xong loại K (2026-12-23): 13/14 DAT.** K-10 (OWASP ZAP) CHUA_TEST vì cần Docker.
+  - **Xong loại K (2026-12-23): 14/14 DAT.** K-10 OWASP ZAP baseline: 0 High (báo cáo `docs/kich-ban-kiem-thu/zap/`).
     - Test: `backend/tests/kichBan/PCN.test.js` (9 test, K-04..09 và K-12..14).
     - Đo hiệu năng: `npm run doHieuNang` (`backend/scripts/doHieuNang.js`, 1.000 nhân viên, tự dọn). Kết quả: `docs/kich-ban-kiem-thu/ket-qua-pcn.md`.
       - Lập lương 1.004 phiếu: 0,7 s.
       - `/chamCong/bangCong`: p97.5 giảm từ 631 ms xuống 281 ms sau khi `layBangCongThang` chỉ gộp công nhân viên trong trang.
     - Thư viện: `npm audit fix` vá mysql2 (high), cross-spawn (critical), es-toolkit (high); pypdf lên 7.2.0. Đã cài `autocannon` (người dùng đồng ý).
-  - **Xong loại I (2026-12-23): 14/16 DAT.** `frontend/e2e/ux/UX.spec.js` 13 test, dùng `@axe-core/playwright`. Đánh giá heuristic và số bước tác vụ ở `docs/kich-ban-kiem-thu/danh-gia-ux.md`.
+  - **Xong loại I (2026-12-23): 15/16 DAT** (I-05 sửa xong cùng ngày). `frontend/e2e/ux/UX.spec.js` 13 test, dùng `@axe-core/playwright`. Đánh giá heuristic và số bước tác vụ ở `docs/kich-ban-kiem-thu/danh-gia-ux.md`.
     - Đã sửa:
       - Đăng nhập lại sau khi hết phiên bị đưa về trang chủ thay vì trang đang mở (`TrangDangNhap.jsx`).
       - 4 màu chữ thiếu tương phản (`bienMau.css`).
       - Thiếu nhãn ở ô lọc, ô tìm kiếm, nút tài khoản. axe giờ báo 0 lỗi mức serious/critical.
-    - I-05 LOI (nhẹ): trang danh sách lỗi tải không có nút "Thử lại".
+    - I-05 đã sửa (2026-12-23): component `ThongBaoLoi` có nút "Thử lại" khi trang danh sách lỗi tải → DAT.
     - I-03 CHUA_TEST: cần UAT với người thật.
   - Số test trên DB dựng lại:
     - backend 67/67 suites, 2645/2645 test (DB dựng lại).
     - ai-service 1290 passed / 41 skipped.
     - frontend: 6 test node, Playwright 5 spec vai trò + 13 UX.
+    - Chạy lại 2026-12-23 (sau sửa I-05): backend 67/67 suites, 2645/2645 test; ai-service 1290 passed / 41 skipped; frontend node 6/6; lint backend và frontend sạch. Playwright (`cd frontend && npx playwright test`) 18/18 pass. Lưu ý: chạy từ gốc repo sẽ dùng nhầm bản playwright khác.
     - Lint và format sạch, `vite build` pass, schema không đổi.
   - **Hạn chế đã biết (H–K):**
     1. Ngày nghỉ việc suy ra từ nhật ký `DOI_TRANG_THAI_LAM_VIEC`, vì schema không có cột này.
     2. `dieuChuyen` chưa bọc `chayVoiThuLai`.
-    3. I-05: chưa có nút "Thử lại". Cách sửa: component `ThongBaoLoi` có `onThuLai`, dùng ở 24 trang danh sách khi dữ liệu còn null.
+    3. ~~I-05: chưa có nút "Thử lại"~~ — đã sửa 2026-12-23.
     4. Chuông chưa có mục "phiếu lương mới".
     5. Đề xuất `KEY (ngayChamCong)` cho `banghichamcong`. **Cần người dùng duyệt vì đổi schema.** Hiện `layChamCongTrongThang` quét toàn bảng.
     6. Phần "tổng toàn bộ" của bảng công vẫn quét cả tháng, p99 371 ms.
     7. chromadb 1.5.9 và orjson chưa có bản vá; glob (moderate) chỉ dùng ở dev.
-    8. K-10 ZAP cần Docker.
+    8. K-10 ZAP: frontend thiếu header bảo mật (CSP, X-Frame-Options, SRI: Medium; COEP/COOP/CORP, Permissions-Policy, nosniff: Low) do server tĩnh của Vite. Cách sửa khi triển khai: thêm header ở nginx/server tĩnh, giống helmet của backend.
+    10. I-05 (nhẹ, reviewer): nút "Thử lại" chỉ hiện khi dữ liệu còn null/rỗng. Lỗi khi đổi bộ lọc sau lần tải đầu thì không có nút; lỗi 403/404 vẫn có nút; `TrangDeXuat` Thử lại không tải lại `/nguoiKy`; hộp thoại `HopThoaiPhieuKpi`, `HopThoaiHopDong` chưa có nút. Cách sửa: tách state `loiTai` do hàm tải đặt (kèm mã lỗi, chỉ hiện nút khi lỗi ≥500 hoặc mất mạng).
     9. I-03 UAT/SUS cần người thật.
   - Việc tiếp theo: tạo PR `feature/kiem-thu-mo-rong` → `develop` (mô tả theo `.github/pull_request_template.md`). Sau đó cân nhắc làm hạn chế 3, 5, 8.
 - **ĐANG LÀM: Kiểm thử theo kịch bản 5 vai trò (`feature/kiem-thu-kich-ban` từ `develop`, 2026-12-22).** Thiết kế đã duyệt: `docs/thiet-ke/kiem-thu-kich-ban-5-vai-tro.md` (đọc trước khi làm). Nguồn kịch bản: `docs/kich-ban-kiem-thu/README.md` + một file mỗi module (NP mẫu đầy đủ, 12 module còn lại là khung); `ma-tran-666-kich-ban-qa.md` chuyển lưu trữ.
