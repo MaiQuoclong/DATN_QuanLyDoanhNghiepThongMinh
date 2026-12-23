@@ -1,7 +1,7 @@
 // Đo hiệu năng loại K (docs/kich-ban-kiem-thu/PCN.md K-01..03) trên dữ liệu phình ~1.000 nhân viên.
 // Chạy: npm run doHieuNang  (cần MariaDB; tự sinh dữ liệu, đo, ghi docs/kich-ban-kiem-thu/ket-qua-pcn.md rồi DỌN SẠCH).
 // Dữ liệu tạm nằm ở phòng ban riêng mã TAI*, hợp đồng/chấm công tháng cô lập 2020-06 (trước toàn bộ seed),
-// dọn theo MAX(id) chụp lúc đầu + đặt lại AUTO_INCREMENT, không ghi vào seed.sql. Lệnh `node scripts/doHieuNang.js don` chỉ dọn.
+// dọn theo mã TAI*/tháng 2020-06 kèm mốc MAX(id), không ghi vào seed.sql. Không chạy khi đang chạy test. Lệnh `node scripts/doHieuNang.js don` chỉ dọn.
 require('dotenv').config({ quiet: true });
 const fs = require('fs');
 const path = require('path');
@@ -34,14 +34,30 @@ async function chupMoc() {
   return moc;
 }
 
+// Chỉ xóa đúng dữ liệu do script sinh (mã TAI*, tháng 2020-06), kết hợp mốc id để không chạm dữ liệu seed
+// hay bản ghi người khác tạo trên web/test chạy cùng lúc.
 async function don() {
   if (!fs.existsSync(TEP_MOC)) return console.log('Không có mốc dọn (chưa sinh dữ liệu).');
   const moc = JSON.parse(fs.readFileSync(TEP_MOC, 'utf8'));
-  await pool.query('UPDATE phongban SET truongBoPhanId = NULL WHERE id > ?', [moc.phongban]);
-  for (const b of BANG) {
-    await pool.query(`DELETE FROM ${b} WHERE id > ?`, [moc[b]]);
-    await pool.query(`ALTER TABLE ${b} AUTO_INCREMENT = 1`);
+  const nvTai = "SELECT id FROM nhanvien WHERE maNhanVien LIKE 'TAI%' AND id > ?";
+  const [bang] = await pool.query('SELECT id FROM bangtonghopluong WHERE thang = 6 AND nam = 2020 AND id > ?', [moc.bangtonghopluong]);
+  if (bang.length) {
+    const ids = bang.map((d) => d.id);
+    await pool.query('DELETE FROM phieuluongnhanvien WHERE bangTongHopLuongId IN (?)', [ids]);
+    await pool.query('DELETE FROM bangtonghopluong WHERE id IN (?)', [ids]);
   }
+  await pool.query(`DELETE FROM banghichamcong WHERE nhanVienId IN (${nvTai})`, [moc.nhanvien]);
+  await pool.query(`DELETE FROM dondexuatnghiphep WHERE maDon LIKE 'DTAI%' AND nhanVienId IN (${nvTai})`, [moc.nhanvien]);
+  await pool.query(`DELETE FROM hopdonglaodong WHERE maHopDong LIKE 'HDTAI%' AND nhanVienId IN (${nvTai})`, [moc.nhanvien]);
+  await pool.query("DELETE FROM nhatkyhethong WHERE id > ? AND (chiTiet LIKE '2020-06%' OR chiTiet LIKE '%BL2020-06%')", [
+    moc.nhatkyhethong,
+  ]);
+  await pool.query("DELETE FROM nhanvien WHERE maNhanVien LIKE 'TAI%' AND id > ?", [moc.nhanvien]);
+  await pool.query("DELETE c FROM chucdanhphongban c JOIN phongban p ON p.id = c.phongBanId WHERE p.maPhongBan = 'TAI' AND p.id > ?", [
+    moc.phongban,
+  ]);
+  await pool.query("DELETE FROM phongban WHERE maPhongBan = 'TAI' AND id > ?", [moc.phongban]);
+  for (const b of BANG) await pool.query(`ALTER TABLE ${b} AUTO_INCREMENT = 1`);
   fs.unlinkSync(TEP_MOC);
   console.log('Đã dọn dữ liệu tải.');
 }

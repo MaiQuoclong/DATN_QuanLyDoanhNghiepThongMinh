@@ -184,15 +184,16 @@ describe('PCN-K Khả năng phục hồi', () => {
   });
 
   test('[PCN-K-13] mất kết nối MariaDB giữa chừng: lỗi quy về 503 tiếng Việt, pool tự kết nối lại', async () => {
-    // Giết mọi kết nối đang mở của pool (giả lập CSDL khởi động lại), giữ lại một kết nối riêng để ra lệnh KILL
-    const ketNoiRieng = await pool.getConnection();
-    const [[{ id: idRieng }]] = await ketNoiRieng.query('SELECT CONNECTION_ID() AS id');
-    const [ds] = await ketNoiRieng.query(
-      'SELECT ID FROM information_schema.PROCESSLIST WHERE DB = DATABASE() AND ID <> ? AND USER = CURRENT_USER()',
-      [idRieng],
-    );
-    for (const { ID } of ds) await ketNoiRieng.query(`KILL ${Number(ID)}`).catch(() => {});
-    ketNoiRieng.release();
+    // Chỉ giết các kết nối của chính pool trong test (không đụng backend dev hay tiến trình khác cùng tài khoản):
+    // mượn 3 kết nối để lấy CONNECTION_ID, trả lại pool rồi KILL từ một kết nối riêng ngoài pool
+    const muon = await Promise.all([1, 2, 3].map(() => pool.getConnection()));
+    const ids = [];
+    for (const kn of muon) ids.push((await kn.query('SELECT CONNECTION_ID() AS id'))[0][0].id);
+    muon.forEach((kn) => kn.release());
+    const mysql = require('mysql2/promise');
+    const rieng = await mysql.createConnection({ ...pool.pool.config.connectionConfig });
+    for (const id of ids) await rieng.query(`KILL ${Number(id)}`).catch(() => {});
+    await rieng.end();
     const ketQua = [];
     for (let i = 0; i < 12; i += 1) ketQua.push((await lay('/nhanVien/toi', token.nhanvien)).status);
     // Request rơi vào kết nối chết có thể nhận 503; sau đó pool tạo kết nối mới, không cần khởi động lại backend
