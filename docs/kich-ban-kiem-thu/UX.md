@@ -11,7 +11,7 @@ Dòng I-01..I-03 là đánh giá thủ công. Kết quả ghi vào `docs/kich-ba
 |---|---|---|---|---|---|
 | UX-I-01 | Chấm 10 heuristic Nielsen cho 8 màn hình chính (đăng nhập, tổng quan, nhân viên, chấm công, nghỉ phép, bảng lương, KPI, trợ lý AI) | bảng điểm 0–4; mọi vấn đề mức 3–4 được sửa hoặc ghi "Hạn chế đã biết" | Nielsen 1994 | [danh-gia-ux.md](danh-gia-ux.md): đánh giá chuyên gia; 2 vấn đề mức 3 và 2 đã sửa (quay về trang cũ sau đăng nhập, độ tương phản); còn mức 2: thiếu nút "Thử lại" | DAT |
 | UX-I-02 | Đếm số bước của tác vụ chính: xin nghỉ, duyệt đơn, chốt lương, xem phiếu lương | xin nghỉ ≤ 4 thao tác; mỗi tác vụ đều có đường tắt từ chuông "Việc cần chú ý" | design-system.md | danh-gia-ux.md: xin nghỉ 4 thao tác; duyệt đơn và duyệt lương có đường tắt từ chuông; xem phiếu lương chưa có mục chuông (mức 1) | DAT |
-| UX-I-03 | UAT với 3–5 người đóng vai 5 vai trò, cuối buổi điền thang SUS | SUS ≥ 68; ghi lại thời gian và số lỗi thao tác của từng tác vụ | Brooke 1996 | Cần người dùng tổ chức UAT 3–5 người thật; mẫu ghi ở danh-gia-ux.md | CHUA_TEST |
+| UX-I-03 | UAT với 3–5 người đóng vai 5 vai trò, cuối buổi điền thang SUS | SUS ≥ 68; ghi lại thời gian và số lỗi thao tác của từng tác vụ | Brooke 1996 | Cần người dùng tổ chức UAT 3–5 người thật; biểu mẫu [mau-uat-sus.md](mau-uat-sus.md) | CHUA_TEST |
 
 ## I. Tự động (Playwright)
 | Mã | Nội dung | Kỳ vọng | Căn cứ | Test (file › tên) | Trạng thái |

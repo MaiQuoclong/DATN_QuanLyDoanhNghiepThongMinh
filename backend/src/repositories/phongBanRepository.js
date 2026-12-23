@@ -64,7 +64,12 @@ async function layPhongBanCuaViTri(chucDanhPhongBanId, ketNoi = pool) {
 // Chỉ khóa chucdanhphongban: nếu JOIN ... FOR UPDATE sẽ khóa kèm phongban/chucdanh theo thứ tự tùy kế hoạch
 // thực thi, ngược với luồng sửa/ngừng chức danh (chucdanh -> chucdanhphongban). Trạng thái phòng ban/chức danh đọc riêng.
 async function khoaViTri(chucDanhPhongBanId, ketNoi) {
-  const [khoa] = await ketNoi.execute('SELECT id FROM chucdanhphongban WHERE id = ? FOR UPDATE', [chucDanhPhongBanId]);
+  // Cột của chính dòng vị trí lấy từ lần đọc có khóa (current read): SELECT thường sau đó đọc ảnh chụp REPEATABLE READ,
+  // nếu transaction đã đọc trước (vd. phạm vi quản trị) thì có thể ra trạng thái cũ dù người khác vừa ngừng vị trí (NS 3)
+  const [khoa] = await ketNoi.execute(
+    'SELECT id, phongBanId, chucDanhId, dinhBien, ghiChu, trangThai FROM chucdanhphongban WHERE id = ? FOR UPDATE',
+    [chucDanhPhongBanId],
+  );
   if (!khoa.length) return null;
   const [dong] = await ketNoi.execute(
     `SELECT cdpb.id, cdpb.phongBanId, cdpb.chucDanhId, cdpb.dinhBien, cdpb.ghiChu, cdpb.trangThai,
@@ -76,7 +81,7 @@ async function khoaViTri(chucDanhPhongBanId, ketNoi) {
       WHERE cdpb.id = ?`,
     [chucDanhPhongBanId],
   );
-  return dong[0] ?? null;
+  return dong[0] ? { ...dong[0], ...khoa[0] } : null;
 }
 
 // Chỉ khóa các dòng vị trí theo id tăng dần, KHÔNG đọc thường: SELECT thường trước khi khóa nhanvien sẽ chốt

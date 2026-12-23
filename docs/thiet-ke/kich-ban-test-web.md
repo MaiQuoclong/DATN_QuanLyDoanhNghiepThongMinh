@@ -33,7 +33,7 @@ Frontend **không có** `.env.example`: Vite proxy `/api` sang `http://localhost
 | `AI_SERVICE_URL` | `http://localhost:8000` |
 | `AI_CSDL_MAT_KHAU` | Mật khẩu user `aiReadonly`, ≥ 12 ký tự, `<tu-dat-mat-khau>` (tự đặt, trùng `CSDL_MAT_KHAU` của ai-service). Để trống thì Báo cáo AI không chạy |
 | `AI_SERVICE_KEY` | Chuỗi hex 64 ký tự vừa sinh |
-| `AI_TIMEOUT_MS` | `30000` |
+| `AI_TIMEOUT_MS` | `30000` (phải lớn hơn `LLM_TIMEOUT_GIAY` của ai-service; xem ghi chú thời gian chờ bên dưới) |
 | `THU_MUC_TAI_LIEU` | Để trống (mặc định `backend/uploads/quyChe`) |
 
 **`ai-service/.env`**
@@ -47,6 +47,9 @@ Frontend **không có** `.env.example`: Vite proxy `/api` sang `http://localhost
 | `MO_HINH_LLM` | `claude-haiku-5-5` |
 | `THU_MUC_TAI_LIEU` | `../backend/uploads/quyChe` |
 | `MO_HINH_NHUNG` | `intfloat/multilingual-e5-base` (đặt `gia` thì RAG trả lời không có nghĩa) |
+| `LLM_TIMEOUT_GIAY` | `25` mặc định |
+
+> **Thời gian chờ AI (đọc trước buổi demo):** ba tầng cắt nối tiếp nhau: LLM (`LLM_TIMEOUT_GIAY`, mặc định 25 s) → backend (`AI_TIMEOUT_MS`, mặc định 30 s) → trình duyệt (40 s, hằng số trong `useTroLyAi.js`, `TrangBaoCaoAi.jsx`, `TheSoLieuNhanh.jsx`). Tầng sau phải lớn hơn tầng trước, nếu không người dùng nhận lỗi hết giờ dù LLM vẫn đang trả lời. Báo cáo dữ liệu có thể gọi LLM 2 lần (sửa SQL một lần, giãn 4 s). Chỉ tăng `LLM_TIMEOUT_GIAY` lên 45 mà không tăng hai tầng sau thì **không có tác dụng**.
 
 ### 0.3 Cài đặt và dựng CSDL
 ```powershell
@@ -62,7 +65,7 @@ python -m venv .venv
 ### 0.4 Khởi động: 3 cửa sổ PowerShell, theo thứ tự
 | Cửa sổ | Lệnh | Kiểm tra |
 |---|---|---|
-| 1 – ai-service | `cd e:\DATN\SourceCode\ai-service; .\.venv\Scripts\python main.py` (uvicorn 127.0.0.1:8000) | Chờ log `[ai-service] Đã nạp model embedding ...`. Mở http://127.0.0.1:8000/sucKhoe → `mayChu: HOAT_DONG`, `llm: DA_CAU_HINH` |
+| 1 – ai-service | `cd e:\DATN\SourceCode\ai-service; .\.venv\Scripts\python main.py` (uvicorn 127.0.0.1:8000) | Chờ log `[ai-service] Đã nạp model embedding ...`. Mở http://127.0.0.1:8000/sucKhoe → `mayChu: HOAT_DONG`, `llm: DA_CAU_HINH`, `nhung: SAN_SANG`. Nếu `nhung: LOI` và `lapChiMuc` báo "Chưa cài sentence-transformers": service đang chạy bằng Python hệ thống (gõ `python main.py`), không phải `.venv` → tắt và chạy lại đúng lệnh này |
 | 2 – backend | `cd e:\DATN\SourceCode\backend; npm run dev` | http://localhost:5000/api/v1/sucKhoe trả `success: true` |
 | 3 – frontend | `cd e:\DATN\SourceCode\frontend; npm run dev` | Mở http://localhost:5173 |
 
@@ -300,7 +303,7 @@ Dữ liệu seed: tháng trước có 2 yêu cầu điều chỉnh công `CHO_DU
 | 11 | `admin` | Nhật ký hệ thống | Có `CHOT_CONG_THANG`, `DUYET_BANG_LUONG`, `KY_QUYET_DINH_KTKL` |
 
 ## 5. Checklist
-- [ ] 0. Ba service chạy, 2 `/sucKhoe` OK, `lapChiMuc` 3/3
+- [ ] 0. Ba service chạy, 2 `/sucKhoe` OK (ai-service `nhung: SAN_SANG`), `lapChiMuc` 3/3
 - [ ] F1 Đăng nhập / khóa / mở khóa / phân quyền / mật khẩu tạm / đổi mật khẩu
 - [ ] F2 Thêm NV, lập / điều chỉnh / gia hạn HĐ, lịch sử HĐ
 - [ ] F3 Check-in/out, điều chỉnh công, duyệt / từ chối, chốt công

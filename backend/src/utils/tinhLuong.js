@@ -2,6 +2,11 @@ const { THAM_SO_LUONG, THAM_SO_KPI } = require('../config/thamSoNghiepVu');
 const { layNgayLamViec } = require('./tinhNgayNghi');
 const { laCuoiTuan, laNgayLeBaoGomCuoiTuan } = require('./ngayLe');
 
+// Date -> 'YYYY-MM-DD' theo giờ địa phương: toISOString() đổi sang UTC nên ở múi giờ +7 lùi một ngày khi tắt dateStrings
+function chuoiNgayDiaPhuong(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 // Hệ số làm thêm theo loại ngày của bản ghi chấm công (Điều 98: lễ kể cả rơi cuối tuần vẫn tính 300%)
 function heSoLamThemCuaNgay(ngay) {
   if (laNgayLeBaoGomCuoiTuan(ngay)) return THAM_SO_LUONG.heSoLamThemNgayLe;
@@ -126,7 +131,7 @@ function tinhOtTheoHopDong(banGhiChamCong, dsHopDong, luongMacDinh, ngayCongChua
   let tongTienOt100 = 0;
   for (const b of banGhiHopLe) {
     const gio = Number(b.soGioLamThemOT || 0);
-    const ngay = b.ngayChamCong instanceof Date ? b.ngayChamCong.toISOString().slice(0, 10) : String(b.ngayChamCong).slice(0, 10);
+    const ngay = b.ngayChamCong instanceof Date ? chuoiNgayDiaPhuong(b.ngayChamCong) : String(b.ngayChamCong).slice(0, 10);
     const hdNgay = hopDong.find((h) => h.ngayBatDau <= ngay && (!h.ngayKetThuc || ngay <= h.ngayKetThuc));
     const luongNgay = Number(hdNgay?.luongCoBan ?? luongMacDinh);
     const donGiaGio = luongNgay / ngayCongChuan / THAM_SO_LUONG.soGioCongMotNgay;

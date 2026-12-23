@@ -41,13 +41,13 @@ Quy ước đếm: một thao tác là một lần bấm hoặc chọn. Không t
 | Xin nghỉ | nhanVien | "+" → "Tạo đơn nghỉ phép" → chọn loại nghỉ → chọn 2 ngày → "Gửi" | 4 bấm + 2 chọn ngày (ngưỡng ≤ 4 thao tác bấm: **đạt**) | Không cần, vì người dùng chủ động tạo. Có đường tắt ở nút "+" và Trợ lý AI ("xin nghỉ ngày mai") |
 | Duyệt đơn | quanLy / giamDoc | Chuông → "Đơn nghỉ phép chờ duyệt" → bấm đơn → "Duyệt" | 4 | Có (`/nghiPhep/duyetDon`) |
 | Chốt lương | HR, rồi giamDoc | HR: Lương → "Lập bảng" → chọn tháng → "Lập" → "Gửi duyệt" → xác nhận. GĐ: Chuông → "Bảng lương chờ duyệt" → bấm bảng → "Duyệt" → xác nhận | HR 6, GĐ 5 | Có, cho bước duyệt (`/luong/bangLuong`) |
-| Xem phiếu lương | nhanVien | Menu Lương → bấm dòng kỳ lương | 2 | Không. Chuông không có mục "phiếu lương mới" (Hạn chế đã biết, mức 1) |
+| Xem phiếu lương | nhanVien | Menu Lương → bấm dòng kỳ lương | 2 | Có. Chuông `PHIEU_LUONG_MOI` khi bảng lương vừa được duyệt (thêm 2026-12-23) |
 
 ## UX-I-03. UAT và SUS
 
 Chưa thực hiện. Cần 3–5 người thật đóng 5 vai trò, ghi thời gian và lỗi thao tác, cuối buổi điền thang SUS (Brooke 1996). Việc này người dùng phải tự tổ chức, phiên phát triển không thay được.
 
-Mẫu ghi kết quả cho từng người tham gia:
+Biểu mẫu đầy đủ (chuẩn bị, 14 tác vụ theo 5 vai trò, phiếu SUS 10 câu, cách tính điểm): [mau-uat-sus.md](mau-uat-sus.md). Tổng hợp kết quả vào bảng dưới:
 
 | Người | Vai trò | Tác vụ | Thời gian | Số lỗi thao tác | SUS |
 |---|---|---|---|---|---|

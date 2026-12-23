@@ -744,6 +744,40 @@ describe('Rà soát Commit 5 (C5.1 - C5.4)', () => {
     expect(giamCongVuotTran.body.message).toMatch(/30%/);
   });
 
+  test('suaPhieu hồi quy: phạt bị cắt trần 30% -> thuế chỉ cộng phần phạt thực áp dụng; phiếu không phạt thuế đúng công thức', async () => {
+    const thang = '2020-10';
+    const ngay = ngayLamViec(thang);
+    for (const x of ngay.slice(0, 15)) {
+      await chenCong(8, x);
+      await chenCong(3, x);
+    }
+    await chenQuyetDinh(8, 'KY_LUAT', 50000000, '2020-10-15'); // vượt xa trần 30% -> bị cắt
+    const bang = await lapBangOk(thang);
+    const p8 = await layPhieuDb(bang.id, 8);
+    const p3 = await layPhieuDb(bang.id, 3);
+    const phatApDung = -Number(p8.thuongKPI);
+    expect(phatApDung).toBeGreaterThan(0);
+    expect(phatApDung).toBeLessThan(50000000); // phatBiCat > 0
+    const giamTru = layThamSoThue(thang).giamTruBanThan;
+
+    // Sửa phụ cấp (không nhập thuế) -> thuế tính trên thu nhập cộng lại đúng phần phạt thực áp dụng
+    const sua8 = await goi('patch', `/phieuLuong/${p8.id}`, token.hr).send({ tongPhuCap: Number(p8.tongPhuCap) + 100000 });
+    expect(sua8.status).toBe(200);
+    const d8 = sua8.body.data;
+    expect(d8.thuongKPI).toBe(-phatApDung);
+    const thueDung = tinhThueTNCN(d8.tongThuNhap + phatApDung - d8.khauTruBaoHiem - giamTru, thang);
+    const thueSaiCu = tinhThueTNCN(d8.tongThuNhap + 50000000 - d8.khauTruBaoHiem - giamTru, thang);
+    expect(d8.khauTruThueTNCN).toBe(thueDung);
+    expect(d8.khauTruThueTNCN).toBeLessThan(thueSaiCu);
+    expect(Number((await layPhieuDb(bang.id, 8)).khauTruThueTNCN)).toBe(thueDung);
+
+    // Phiếu không có phạt: thuế theo công thức thường, không bị ảnh hưởng
+    const sua3 = await goi('patch', `/phieuLuong/${p3.id}`, token.hr).send({ tongPhuCap: Number(p3.tongPhuCap) + 100000 });
+    expect(sua3.status).toBe(200);
+    const d3 = sua3.body.data;
+    expect(d3.khauTruThueTNCN).toBe(tinhThueTNCN(d3.tongThuNhap - d3.khauTruBaoHiem - giamTru, thang));
+  });
+
   test('C5.2: sửa phiếu (đổi thuongKPI) vẫn giữ đúng phần miễn thuế OT 200% cuối tuần từ chấm công', async () => {
     const thang = '2020-06'; // 2020-06-06 là Thứ 7 (OT 200% -> miễn 50% tiền OT)
     const ngay = ngayLamViec(thang);
