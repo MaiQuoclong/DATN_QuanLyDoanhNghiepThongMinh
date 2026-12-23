@@ -122,6 +122,7 @@ function DanhSachDon({ cheDo, lamMoi, onDaXuLy }) {
               setTrang(1);
             }}
             title="Lọc theo tháng có ngày nghỉ"
+            aria-label="Lọc theo tháng có ngày nghỉ"
           />
         }
       />

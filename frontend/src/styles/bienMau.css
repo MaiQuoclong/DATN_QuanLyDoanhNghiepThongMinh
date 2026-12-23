@@ -13,16 +13,16 @@
   --mauThe: #ffffff;
   --mauVien: #e8eaed;
   --mauChu: #1f2329;
-  --mauChuPhu: #6b7280;
+  --mauChuPhu: #5f6672; /* UX-I-11: đủ tương phản 4.5:1 trên nền #f4f5f7 */
 
-  --mauThanhCong: #16a34a; /* Hoạt động / Đã duyệt */
+  --mauThanhCong: #15803d; /* Hoạt động / Đã duyệt */
   --mauThanhCongNhat: #dcfce7;
-  --mauCanhBao: #ea8a0c; /* Chờ duyệt / Cảnh báo */
+  --mauCanhBao: #b45309; /* Chờ duyệt / Cảnh báo */
   --mauCanhBaoDam: #92400e;
   --mauCanhBaoNhat: #fef3c7;
   --mauLoi: #dc2626; /* Từ chối / Vi phạm */
   --mauLoiNhat: #fee2e2;
-  --mauTrungTinh: #9ca3af; /* Bản nháp / Đã hủy */
+  --mauTrungTinh: #646b76; /* Bản nháp / Đã hủy */
   --mauTrungTinhNhat: #f3f4f6;
 
   --caoThanhTren: 60px;

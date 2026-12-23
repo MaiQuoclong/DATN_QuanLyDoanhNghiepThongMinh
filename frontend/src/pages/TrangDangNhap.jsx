@@ -16,7 +16,9 @@ function TrangDangNhap() {
 
   // Chờ khôi phục phiên xong để không nháy form đăng nhập khi đã có token
   if (dangTai) return <div className="manHinhCho">Đang tải phiên đăng nhập...</div>;
-  if (nguoiDung) return <Navigate to="/" replace />;
+  // UX-I-09: dangNhap() đặt nguoiDung trước khi guiForm kịp điều hướng -> nhánh này chạy trước,
+  // nên phải quay về trang đang mở dở (state.tu) chứ không về trang chủ.
+  if (nguoiDung) return <Navigate to={nguoiDung.batBuocDoiMatKhau ? '/doiMatKhau' : (state?.tu ?? '/')} replace />;
 
   const capNhat = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
