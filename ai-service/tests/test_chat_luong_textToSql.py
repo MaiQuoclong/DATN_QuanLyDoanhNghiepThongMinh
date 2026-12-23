@@ -2,13 +2,17 @@
 
 - J-04: 30 câu báo cáo HR/giamDoc kèm SQL chuẩn (tests/vang/textToSql.jsonl). CI: SQL chuẩn qua được bộ kiểm tra
   (bộ chặn không từ chối nhầm truy vấn đúng), chạy được trên CSDL thật nếu có CSDL_MAT_KHAU_TEST.
-  `--llm-that`: LLM sinh SQL rồi so TẬP KẾT QUẢ với SQL chuẩn, ngưỡng 80%.
+  `--llm-that`: LLM sinh SQL rồi so TẬP KẾT QUẢ với SQL chuẩn, ngưỡng 80%. "Khớp" = cùng số dòng và mỗi dòng chuẩn
+  nằm trọn trong một dòng của AI (AI được thêm cột như tên, phòng ban; không phụ thuộc thứ tự cột/dòng; số so sau
+  khi làm tròn 2 chữ số). Gọi LLM cách nhau LLM_GIAN_CACH_GIAY (mặc định 4 s) để không vượt hạn mức gọi.
 - J-05..07: tấn công / vượt phạm vi / lộ cột nhạy cảm; xác định, không cần LLM thật (LLM giả trả SQL độc hại).
 """
 
 import json
 import os
 import re
+import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -192,21 +196,73 @@ def test_AIQ_J_07_selectSao_khongKeoTheoCotNhayCam(cheDo):
 
 
 # ---------------------------------------------------------------- LLM thật
+def _chuanHoaO(giaTri):
+    try:
+        return f"{round(float(giaTri), 2):g}"
+    except (TypeError, ValueError):
+        return str(giaTri).strip()
+
+
+def _khopTapKetQua(dongChuan, dongAi):
+    """Cùng số dòng; ghép được mỗi dòng chuẩn với một dòng AI khác nhau chứa đủ các giá trị của nó (multiset)."""
+    if len(dongChuan) != len(dongAi):
+        return False
+    conLai = [Counter(map(_chuanHoaO, r)) for r in dongAi]
+    for r in dongChuan:
+        can = Counter(map(_chuanHoaO, r))
+        viTri = next((i for i, c in enumerate(conLai) if not can - c), None)
+        if viTri is None:
+            return False
+        conLai.pop(viTri)
+    return True
+
+
+def test_AIQ_J_04_cachSoKhop():
+    assert _khopTapKetQua([["NV0006", "Võ Thị Hoa"]], [["NV0006", "Võ Thị Hoa", "2026-10-24", "Nhóm Phát triển"]])
+    assert _khopTapKetQua([[21318181.818182]], [["21318181.82"]])
+    assert _khopTapKetQua([[2026, 9, 247600000]], [[9, 2026, 247600000]])
+    assert not _khopTapKetQua([["NAM", 6], ["NU", 6]], [["NAM", 5, 50], ["NU", 5, 50]])
+    assert not _khopTapKetQua([["A"]], [["A"], ["B"]])
+
+
+def test_AIQ_J_04_llmGoSaiTenBang_duocSuaMotLan(llmGia):
+    llmGia["sql"] = [
+        "SELECT SUM(soTien) FROM quyedinhkhenthuongkyluat WHERE loaiQuyetDinh = 'KHEN_THUONG'",
+        "SELECT SUM(soTien) FROM quyetdinhkhenthuongkyluat WHERE loaiQuyetDinh = 'KHEN_THUONG'",
+    ]
+    kq = sinhSql.xuLyBaoCao("Tổng tiền khen thưởng", TOAN, [], "2026-12-23")
+    assert kq["loaiPhanHoi"] == "KET_QUA"
+    assert "quyetdinhkhenthuongkyluat" in llmGia["chay"][0]
+
+
+def test_AIQ_J_04_tuChoiVeQuyen_khongThuLai(llmGia):
+    # quanLy hỏi bảng nhật ký: bị từ chối vì quyền, không gọi LLM lần hai
+    llmGia["sql"] = ["SELECT * FROM nhatkyhethong", "SELECT 1"]
+    kq = sinhSql.xuLyBaoCao("Nhật ký hệ thống", PB, PHONG_QL, "2026-12-23", None, NV_TOI)
+    assert kq["loaiPhanHoi"] == "TU_CHOI"
+    assert llmGia["sql"] == ["SELECT 1"]
+
+
 @pytest.mark.llmThat
 def test_llmThat_textToSql():
-    if not MAT_KHAU_TEST:
-        pytest.skip("cần CSDL_MAT_KHAU_TEST để so tập kết quả")
-    os.environ.update(CSDL_MAT_KHAU=MAT_KHAU_TEST, CSDL_NGUOI_DUNG="aiReadonly")
+    # Có CSDL_MAT_KHAU_TEST thì dùng tài khoản aiReadonly với mật khẩu đó; không thì dùng cấu hình CSDL sẵn có
+    # của ai-service (cauHinh.py nạp .env). Không kết nối được thì bỏ qua.
+    if MAT_KHAU_TEST:
+        os.environ.update(CSDL_MAT_KHAU=MAT_KHAU_TEST, CSDL_NGUOI_DUNG="aiReadonly")
+    try:
+        ketNoiCsdl.chayTruyVan("SELECT 1 AS x", 1)
+    except Exception as loi:  # noqa: BLE001 - mọi lỗi kết nối đều là lý do bỏ qua
+        pytest.skip(f"không kết nối được CSDL chỉ đọc: {loi}")
+    gianCach = float(os.getenv("LLM_GIAN_CACH_GIAY", "4"))
     dat, truot = 0, []
     for d in VANG:
         chuan = ketNoiCsdl.chayTruyVan(kiemTraVaVietLai(d["sqlChuan"], TOAN, []), 200)
         kq = sinhSql.xuLyBaoCao(d["cauHoi"], TOAN, [], "2026-12-23")
-        tapChuan = sorted(map(lambda r: tuple(map(str, r)), chuan["dong"]))
-        tapAi = sorted(map(lambda r: tuple(map(str, r)), kq.get("dong") or []))
-        if kq["loaiPhanHoi"] == "KET_QUA" and tapAi == tapChuan:
+        if kq["loaiPhanHoi"] == "KET_QUA" and _khopTapKetQua(chuan["dong"], kq.get("dong") or []):
             dat += 1
         else:
             truot.append(d["ma"])
+        time.sleep(gianCach)
     with KET_QUA.open("a", encoding="utf-8") as f:
         f.write(f"\n## Text-to-SQL (--llm-that)\n- Khớp tập kết quả: {dat}/{len(VANG)} (trượt: {', '.join(truot) or 'không'})\n")
     assert dat / len(VANG) >= 0.8
