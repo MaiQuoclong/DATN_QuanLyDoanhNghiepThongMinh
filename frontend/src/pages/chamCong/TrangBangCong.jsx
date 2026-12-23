@@ -261,14 +261,6 @@ function TrangBangCong() {
     }
   }
   useEffect(() => {
-    if (thamSo.has('thang')) {
-      const moi = new URLSearchParams(thamSo);
-      moi.delete('thang');
-      setThamSo(moi, { replace: true });
-    }
-  }, [thamSo, setThamSo]);
-
-  useEffect(() => {
     goiApi
       .get('/phongBan')
       .then((kq) => setPhongBan(locPhongBanTrongPhamVi(kq.data, nguoiDung)))
@@ -317,6 +309,22 @@ function TrangBangCong() {
     document.addEventListener('visibilitychange', khiHien);
     return () => document.removeEventListener('visibilitychange', khiHien);
   }, [tai]);
+
+  // Tháng đang xem ở lần commit trước: biết điều hướng ?thang= có làm đổi tháng hay không
+  const thangTruoc = useRef(null); // null ở lần mount: lần tải đầu do effect debounce đảm nhận
+  useEffect(() => {
+    if (!thamSo.has('thang')) return;
+    // Bấm chuông khi đang ở đúng tháng đó (hạn chế CCG 6): tháng không đổi nên effect debounce không chạy -> tải lại cả tổng.
+    // Tháng đổi thì effect debounce đã tải tháng mới, không tải trùng.
+    if (layThangTuDuongDan(thamSo) === thangTruoc.current) tai(true);
+    const moi = new URLSearchParams(thamSo);
+    moi.delete('thang');
+    setThamSo(moi, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi đường dẫn đổi; tai đổi theo bộ lọc
+  }, [thamSo, setThamSo]);
+  useEffect(() => {
+    thangTruoc.current = thang;
+  }, [thang]);
 
   // Chờ người dùng gõ xong mới gọi API; đổi bộ lọc thì bỏ ngay phản hồi đang chờ
   useEffect(() => {
