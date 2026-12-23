@@ -1245,7 +1245,7 @@ describe('NS-C: cho nghỉ việc', () => {
     expect(res.status).toBe(200);
     for (const mau of [
       /Bảng lương nháp .*BL2031-01/,
-      /hủy 1 đơn nghỉ phép chờ duyệt/,
+      /hủy 1 đơn nghỉ phép có ngày sau ngày nghỉ việc/,
       /1 phiếu KPI chờ duyệt về bản nháp/,
       /1 yêu cầu điều chỉnh công/,
       /1 đề xuất KTKL/,

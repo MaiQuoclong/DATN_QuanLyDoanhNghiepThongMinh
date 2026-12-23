@@ -211,7 +211,14 @@ describe('theoLoai / vuotTran (dùng chung cho trang Tổng quan)', () => {
     admin: ['KPI_CAN_TU_CHAM'], // Admin seed có hồ sơ nhân viên
     nhanvien: ['KPI_CAN_TU_CHAM'],
     quanly: ['DON_NGHI_CHO_DUYET', 'DIEU_CHINH_CONG_CHO_DUYET', 'OT_CHO_DUYET', 'KPI_CAN_TU_CHAM', 'KPI_CAN_NGHIEM_THU'],
-    hr: ['DIEU_CHINH_CONG_CHO_DUYET', 'DE_XUAT_CHO_XU_LY', 'KPI_CAN_TU_CHAM', 'HOP_DONG_SAP_HET_HAN', 'CHO_CHUYEN_CHINH_THUC'],
+    hr: [
+      'DIEU_CHINH_CONG_CHO_DUYET',
+      'DE_XUAT_CHO_XU_LY',
+      'KPI_CAN_TU_CHAM',
+      'HOP_DONG_SAP_HET_HAN',
+      'CHO_CHUYEN_CHINH_THUC',
+      'PHONG_CHUA_CO_TRUONG',
+    ],
     giamdoc: [
       'BANG_LUONG_CHO_DUYET',
       'DON_NGHI_CHO_DUYET',

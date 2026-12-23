@@ -86,6 +86,7 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
       'DIEU_CHINH_CONG_CHO_DUYET',
       'HOP_DONG_SAP_HET_HAN',
       'KPI_CAN_TU_CHAM',
+      'PHONG_CHUA_CO_TRUONG',
     ]);
 
     const rGd = await goi('get', '/viecCanChuY', token.giamdoc);
@@ -113,7 +114,7 @@ describe('DM — B. Phạm vi dữ liệu / IDOR', () => {
     const hrKhongHs = await taoTaiKhoanKhongHoSo(['HR']);
     const rHr = await goi('get', '/viecCanChuY', hrKhongHs.token);
     expect(rHr.status).toBe(200);
-    expect(Object.keys(rHr.body.data.theoLoai)).toEqual(['HOP_DONG_SAP_HET_HAN']);
+    expect(Object.keys(rHr.body.data.theoLoai).sort()).toEqual(['HOP_DONG_SAP_HET_HAN', 'PHONG_CHUA_CO_TRUONG']);
   });
 
   test('[DM-B-03] GET /thamSo trả đầy đủ tham số quy chế công khai, không lộ dữ liệu nhạy cảm', async () => {
