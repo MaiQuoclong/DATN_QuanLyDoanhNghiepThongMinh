@@ -14,6 +14,7 @@ from cauHinh import layCauHinh
 from lichSu import khoLichSu
 from llm.claudeClient import LoiLlm, goiLlm
 from rag import khoVector, nhung
+from rag.chuanHoaCauHoi import chuanHoaCauHoi, coTuNoiDungChung
 
 SO_DOAN_TRUY_HOI = 8  # lấy dư để còn đủ đoạn sau khi lọc tài liệu đã xóa
 SO_DOAN_NGU_CANH = 5
@@ -101,6 +102,8 @@ def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict
     taiLieuHienCo {id: maTaiLieu}: khớp cả mã, vì sau `khoiTaoCsdl` id tự tăng có thể cấp lại cho tài liệu
     khác trong khi vector của tài liệu cũ cùng id vẫn còn trong Chroma → không trích dẫn nhầm tài liệu cũ."""
     idsLoc = list(taiLieuHienCo.keys()) if taiLieuHienCo is not None else taiLieuIdsHienCo
+    # AIQ-J-03: câu không dấu / viết tắt -> mở rộng viết tắt + khôi phục dấu theo từ vựng quy chế
+    cauHoi = chuanHoaCauHoi(cauHoi)
     ketQua = khoVector.timKiem(nhung.nhungCauHoi(cauHoi), SO_DOAN_TRUY_HOI, taiLieuIdsHienCo=idsLoc)
     if taiLieuHienCo is not None:
         ketQua = [k for k in ketQua if taiLieuHienCo.get(k["taiLieuId"]) == k["maTaiLieu"]]
@@ -108,7 +111,9 @@ def truyHoi(cauHoi: str, taiLieuIdsHienCo: list[int] | None, taiLieuHienCo: dict
         hopLe = set(taiLieuIdsHienCo)
         ketQua = [k for k in ketQua if k["taiLieuId"] in hopLe]
     nguong = layCauHinh().nguongDiemRag
-    datNguong = [k for k in ketQua if k["diem"] >= nguong]
+    # AIQ-J-02: đạt ngưỡng vector nhưng không chung từ nội dung nào (chỉ khớp "công ty", "nhân viên"...) -> loại,
+    # để câu hỏi ngoài quy chế rơi vào KHONG_TIM_THAY thay vì trích một điều khoản không liên quan
+    datNguong = [k for k in ketQua if k["diem"] >= nguong and coTuNoiDungChung(cauHoi, k.get("noiDung") or "")]
     datNguong.sort(key=lambda k: _tinhDiemKetHop(cauHoi, k), reverse=True)
     return datNguong[:SO_DOAN_NGU_CANH]
 
