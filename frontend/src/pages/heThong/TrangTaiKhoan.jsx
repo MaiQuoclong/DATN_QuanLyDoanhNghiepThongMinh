@@ -12,6 +12,7 @@ import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoai from '../../components/HopThoai';
 import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import { dinhDangThoiGian, locThamSo, thanhLuaChon } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const DS_VAI_TRO = ['Admin', 'giamDoc', 'quanLy', 'HR', 'nhanVien'];
 
@@ -266,7 +267,7 @@ function TrangTaiKhoan() {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       <BangDuLieu
         cot={COT}
         khoaDong="nguoiDungId"

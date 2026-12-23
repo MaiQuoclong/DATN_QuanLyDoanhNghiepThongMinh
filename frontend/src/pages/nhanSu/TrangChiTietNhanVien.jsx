@@ -12,6 +12,7 @@ import { DauHoSo, LuoiThongTinHoSo } from '../../components/TheHoSo';
 import { COT_HOP_DONG, HopThoaiChiTietHopDong, HopThoaiLapHopDong } from '../../components/hopDong/HopThoaiHopDong';
 import { NHAN_GIOI_TINH, NHAN_TRANG_THAI_LAM_VIEC, thanhLuaChon } from '../../utils/dinhDang';
 import { layLuaChonViTri } from './TrangDanhSachNhanVien';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 // Trạng thái được chuyển tới, khớp máy trạng thái ở backend (nhanVienService.CHUYEN_TRANG_THAI_HOP_LE)
 const CHUYEN_TRANG_THAI = {
@@ -63,7 +64,12 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
     const yeuCau = chiCuaToi
       ? goiApi.get('/hopDong/cuaToi').then((kq) => kq.data)
       : goiApi.get('/hopDong', { params: { nhanVienId: nhanVien.id, kichThuoc: 100 } }).then((kq) => kq.data.items);
-    yeuCau.then(setDanhSach).catch((e) => setLoi(e.message));
+    yeuCau
+      .then((ds) => {
+        setDanhSach(ds);
+        setLoi('');
+      })
+      .catch((e) => setLoi(e.message));
     goiApi
       .get('/hopDong/lichSuLuong', { params: chiCuaToi ? undefined : { nhanVienId: nhanVien.id } })
       .then((kq) => setLichSuLuong(kq.data ?? []))
@@ -110,7 +116,7 @@ function TabHopDong({ nhanVien, laHR, chiCuaToi, onDaLapHopDong }) {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={danhSach === null ? tai : undefined} />
       <BangDuLieu
         cot={COT_HOP_DONG}
         duLieu={danhSach ?? []}
@@ -173,7 +179,10 @@ function ChiTietNhanVien({ id }) {
   const taiHoSo = useCallback(() => {
     goiApi
       .get(`/nhanVien/${id}`)
-      .then((kq) => setHoSo(kq.data))
+      .then((kq) => {
+        setHoSo(kq.data);
+        baoLoi('');
+      })
       .catch((e) => baoLoi(e.message));
   }, [id, baoLoi]);
   useEffect(taiHoSo, [taiHoSo]);
@@ -241,7 +250,7 @@ function ChiTietNhanVien({ id }) {
     }
   };
 
-  if (loi && !hoSo) return <div className="thongBao loi">{loi}</div>;
+  if (loi && !hoSo) return <ThongBaoLoi loi={loi} onThuLai={taiHoSo} />;
   if (!hoSo) return <div className="chuPhu">Đang tải hồ sơ...</div>;
 
   return (

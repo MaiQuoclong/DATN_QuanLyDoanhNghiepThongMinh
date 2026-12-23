@@ -13,6 +13,7 @@ import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import HopThoaiPhieuKpi from '../../components/kpi/HopThoaiPhieuKpi';
 import { locThamSo } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const TRANG_THAI = [
   { giaTri: 'BAN_NHAP', nhan: 'Bản nháp' },
@@ -185,7 +186,7 @@ function TrangDanhGiaKpi() {
         }}
         phanPhai={<span />}
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       {!dsKy.length && !loi && <div className="thongBao canhBao">Chưa có kỳ đánh giá nào. HR mở kỳ ở tab Kỳ đánh giá.</div>}
       <BangDuLieu

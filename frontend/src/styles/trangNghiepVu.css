@@ -75,6 +75,12 @@ textarea {
   background: var(--mauLoiNhat);
   color: var(--mauLoi);
 }
+.thongBao.coNutThuLai {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .thongBao.thanhCong {
   background: var(--mauThanhCongNhat);
   color: var(--mauThanhCong);

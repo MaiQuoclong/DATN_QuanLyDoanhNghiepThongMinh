@@ -12,6 +12,7 @@ import HopThoaiBieuMau from '../../components/HopThoaiBieuMau';
 import HopThoaiXacNhan from '../../components/HopThoaiXacNhan';
 import OChonNhanVien from '../../components/OChonNhanVien';
 import './TrangPhongBan.css';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 function HopThoaiBoNhiem({ chiTiet, nguoiDung, onDong, onDaBoNhiem }) {
   const [nhanVienId, setNhanVienId] = useState('');
@@ -168,7 +169,11 @@ function TrangPhongBan() {
         setChiTiet(kq.data);
         setLoi('');
       })
-      .catch((e) => setLoi(e.message));
+      .catch((e) => {
+        // Bỏ chi tiết phòng cũ để không hiện nhầm phòng, và để có nút Thử lại
+        setChiTiet(null);
+        setLoi(e.message);
+      });
   }, [dangChon]);
   useEffect(taiChiTiet, [taiChiTiet]);
 
@@ -251,7 +256,7 @@ function TrangPhongBan() {
           </div>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={danhSach.length === 0 ? taiDanhSach : chiTiet === null ? taiChiTiet : undefined} />
       {canhBao && <div className="thongBao canhBao">{canhBao}</div>}
 
       {(laHR || laGiamDoc) && (

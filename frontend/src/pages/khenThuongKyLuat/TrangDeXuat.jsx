@@ -15,6 +15,7 @@ import ThanhLoc from '../../components/ThanhLoc';
 import { dinhDangThoiGian, dinhDangTien, locThamSo, ngayHomNay, thanhLuaChon } from '../../utils/dinhDang';
 import { NHAN_LOAI_KTKL } from './TrangQuyetDinh';
 import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const KICH_THUOC = 20;
 const NHAN_TRANG_THAI = { CHO_DUYET: 'Chờ HR xử lý', CHO_KY: 'Chờ Giám đốc ký', DA_DUYET: 'Đã ký quyết định', TU_CHOI: 'Từ chối' };
@@ -252,7 +253,7 @@ function TrangDeXuat() {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={kq === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <ThanhLoc
         tuKhoa={tuKhoa}

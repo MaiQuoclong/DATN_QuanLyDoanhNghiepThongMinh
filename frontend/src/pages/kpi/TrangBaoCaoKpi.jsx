@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import goiApi from '../../services/goiApi';
 import BangDuLieu from '../../components/BangDuLieu';
 import TheThongKe from '../../components/TheThongKe';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 // Thứ tự và màu xếp loại (tốt -> kém), khớp THAM_SO_KPI ở backend
 const XEP_LOAI = [
@@ -19,20 +20,28 @@ function TrangBaoCaoKpi() {
   const [dangTaiKy, setDangTaiKy] = useState(true);
   const [kyId, setKyId] = useState('');
   const [baoCao, setBaoCao] = useState(null);
-  const [loi, setLoi] = useState('');
+  // Tách lỗi của hai lần tải chạy song song: lần này thành công không xóa mất lỗi của lần kia
+  const [loiKy, setLoiKy] = useState('');
+  const [loiBaoCao, setLoiBaoCao] = useState('');
+  const loi = loiKy || loiBaoCao;
+  // Tăng để chạy lại các lần tải (nút "Thử lại" khi lỗi tải)
+  const [khoaTaiLai, setKhoaTaiLai] = useState(0);
+  const taiLai = () => setKhoaTaiLai((n) => n + 1);
 
   useEffect(() => {
     goiApi
       .get('/kyDanhGiaKPI')
       .then((kq) => {
         setDsKy(kq.data);
+        setLoiKy('');
         // Mặc định kỳ gần nhất đã có phiếu nghiệm thu
         const ky = kq.data.find((k) => k.soPhieuDaDuyet > 0) ?? kq.data[0];
-        if (ky) setKyId(String(ky.id));
+        // Thử lại không ghi đè kỳ người dùng đã chọn
+        if (ky) setKyId((cu) => cu || String(ky.id));
       })
-      .catch((e) => setLoi(e.message))
+      .catch((e) => setLoiKy(e.message))
       .finally(() => setDangTaiKy(false));
-  }, []);
+  }, [khoaTaiLai]);
 
   useEffect(() => {
     if (!kyId) return;
@@ -42,17 +51,17 @@ function TrangBaoCaoKpi() {
       .then((kq) => {
         if (daHuy) return;
         setBaoCao(kq.data);
-        setLoi('');
+        setLoiBaoCao('');
       })
       .catch((e) => {
         if (daHuy) return;
         setBaoCao(null);
-        setLoi(e.message);
+        setLoiBaoCao(e.message);
       });
     return () => {
       daHuy = true;
     };
-  }, [kyId]);
+  }, [kyId, khoaTaiLai]);
 
   const tong = baoCao?.tongHop;
   const duLieuBieuDo = (baoCao?.theoPhongBan ?? []).map((pb) => ({
@@ -85,7 +94,7 @@ function TrangBaoCaoKpi() {
           </select>
         </label>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={baoCao === null ? taiLai : undefined} />
       {!loi && !dangTaiKy && dsKy.length === 0 && <div className="thongBao canhBao">Chưa có kỳ đánh giá nào</div>}
       {tong && (
         <>

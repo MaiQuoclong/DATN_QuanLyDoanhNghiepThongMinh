@@ -6,6 +6,7 @@ import PhanTrang from '../PhanTrang';
 import ThanhLoc from '../ThanhLoc';
 import HopThoaiChiTietDon from './HopThoaiChiTietDon';
 import { dinhDangNgay, locThamSo, moTaNguoiDuyetDuKien, NHAN_TRANG_THAI_DON, thanhLuaChon } from '../../utils/dinhDang';
+import ThongBaoLoi from '../ThongBaoLoi';
 
 const COT_DON = [
   { khoa: 'maDon', tieuDe: 'Mã đơn' },
@@ -126,7 +127,7 @@ function DanhSachDon({ cheDo, lamMoi, onDaXuLy }) {
           />
         }
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? () => tai() : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={laDuyet ? COT_CO_NHAN_VIEN : COT_DON}

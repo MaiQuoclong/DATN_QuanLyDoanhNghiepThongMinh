@@ -5,6 +5,7 @@ import BangDuLieu from '../../components/BangDuLieu';
 import ChipTrangThai from '../../components/ChipTrangThai';
 import HopThoaiPhieuKpi from '../../components/kpi/HopThoaiPhieuKpi';
 import { dinhDangNgay } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 // Tab Phiếu của tôi (mọi vai trò): tự chấm phiếu nháp, gửi nghiệm thu, xem kết quả
 function TrangPhieuKpiCuaToi() {
@@ -57,7 +58,7 @@ function TrangPhieuKpiCuaToi() {
           <div className="chuPhu">Tự chấm điểm các chỉ tiêu rồi gửi nghiệm thu · bấm một dòng để mở phiếu</div>
         </div>
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={!dangTai && dsPhieu.length === 0 ? tai : undefined} />
       <BangDuLieu
         dangTai={dangTai}
         cot={cot}

@@ -14,6 +14,7 @@ import ThanhLoc from '../../components/ThanhLoc';
 import TheThongKe from '../../components/TheThongKe';
 import useBangLuongTheoThang, { thongDiepThangLuong } from '../../hooks/useBangLuongTheoThang';
 import { dinhDangNgay, dinhDangTien, locThamSo, namHienTai, ngayHomNay, thanhLuaChon } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 export const NHAN_LOAI_KTKL = { KHEN_THUONG: 'Khen thưởng', KY_LUAT: 'Kỷ luật' };
 const KICH_THUOC = 20;
@@ -120,7 +121,7 @@ function TrangQuyetDinh() {
           </NutBam>
         )}
       </div>
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={kq === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       {tk && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>

@@ -6,6 +6,7 @@ import useThongBao from '../../hooks/useThongBao';
 import NutBam from '../../components/NutBam';
 import HopThoai from '../../components/HopThoai';
 import { DauHoSo, LuoiThongTinHoSo } from '../../components/TheHoSo';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const TRUONG_LIEN_HE = [
   { ten: 'soDienThoai', nhan: 'Số điện thoại', goiY: '0905xxxxxx' },
@@ -59,7 +60,7 @@ function TrangHoSoCuaToi() {
   };
 
   if (!coHoSo) return <div className="thongBao canhBao">Tài khoản này chưa liên kết hồ sơ nhân viên.</div>;
-  if (loi) return <div className="thongBao loi">{loi}</div>;
+  if (loi) return <ThongBaoLoi loi={loi} onThuLai={taiHoSo} />;
   if (!hoSo) return <div className="chuPhu">Đang tải hồ sơ...</div>;
 
   return (

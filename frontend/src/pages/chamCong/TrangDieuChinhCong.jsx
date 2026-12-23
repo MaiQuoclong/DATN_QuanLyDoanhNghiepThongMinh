@@ -16,6 +16,7 @@ import PhanTrang from '../../components/PhanTrang';
 import ThanhLoc from '../../components/ThanhLoc';
 import HopThoaiDieuChinhCong from '../../components/chamCong/HopThoaiDieuChinhCong';
 import { dinhDangGio, dinhDangNgay, dinhDangThoiGian, locThamSo } from '../../utils/dinhDang';
+import ThongBaoLoi from '../../components/ThongBaoLoi';
 
 const NGUOI_DUYET = ['HR', 'giamDoc', 'quanLy'];
 const BO_LOC = [
@@ -311,7 +312,7 @@ function DanhSachYeuCau({ cheDo, onMoTao }) {
           />
         }
       />
-      {loi && <div className="thongBao loi">{loi}</div>}
+      <ThongBaoLoi loi={loi} onThuLai={ketQua === null ? tai : undefined} />
       {thongBao && <div className="thongBao thanhCong">{thongBao}</div>}
       <BangDuLieu
         cot={laDuyet ? COT_CO_NHAN_VIEN : COT_YEU_CAU}
