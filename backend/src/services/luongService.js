@@ -674,9 +674,19 @@ async function suaPhieu(nguoiDung, id, body, diaChiIP) {
     }
     // Nếu HR không tự nhập thuế TNCN (vd giảm trừ người phụ thuộc) thì tự tính lại theo thu nhập mới
     // Phạt kỷ luật trong tháng không làm giảm thu nhập chịu thuế (SL-G-05); không vượt phần đang trừ trong thuongKPI ròng.
-    const phatKyLuat = (await luongRepository.layPhatKyLuatTrongThang(tuNgay, denNgay, ketNoi)).get(phieu.nhanVienId) ?? 0;
+    const [phatTheoNv, thuongPhatThang, phieuKpiThang] = await Promise.all([
+      luongRepository.layPhatKyLuatTrongThang(tuNgay, denNgay, ketNoi),
+      luongRepository.layThuongPhatTrongThang(tuNgay, denNgay, ketNoi),
+      luongRepository.layKpiNghiemThuTrongThang(tuNgay, denNgay, { ketNoi }),
+    ]);
+    const phatKyLuat = phatTheoNv.get(phieu.nhanVienId) ?? 0;
+    // Phần phạt bị cắt do trần 30% không thực trừ nên không cộng lại vào thu nhập chịu thuế (hạn chế F/G 5):
+    // thưởng gốc = nguồn thưởng/phạt ròng + phạt; phạt thực áp dụng = thưởng gốc − thưởngKPI ròng trên phiếu, kẹp [0, phạt].
+    const thuongKpiThang = tongThuongKpiTheoNhanVien(phieuKpiThang, new Map([[phieu.nhanVienId, phieu.luongCoBan]]));
+    const thuongGoc = (thuongPhatThang.get(phieu.nhanVienId) ?? 0) + (thuongKpiThang.get(phieu.nhanVienId) ?? 0) + phatKyLuat;
+    const phatDaApDung = Math.min(phatKyLuat, Math.max(0, thuongGoc - Number(sauSua.thuongKPI)));
     if (moi.khauTruThueTNCN === undefined) {
-      sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan, luongOtMienThue, phatKyLuat);
+      sauSua.khauTruThueTNCN = tinhThueChoPhieu(sauSua, ngayCongChuan, luongOtMienThue, phatDaApDung);
     }
     if (tinhChiTietPhieu(sauSua, ngayCongChuan).thucLinh < 0) {
       throw new LoiUngDung(400, 'Các khoản khấu trừ vượt quá thu nhập: thực lĩnh không được âm');
